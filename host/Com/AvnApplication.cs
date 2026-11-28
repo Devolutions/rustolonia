@@ -59,7 +59,8 @@ public partial class AvnApplication : IAvnApplication
         {
             await Avalonia.Browser.BrowserAppBuilder.StartBrowserAppAsync(
                 CreateAppBuilder(),
-                BrowserMainDivId);
+                BrowserMainDivId,
+                BrowserOptions());
             var started = handler.OnStarted();
             if (started < 0)
                 Marshal.ThrowExceptionForHR(started);
@@ -69,6 +70,17 @@ public partial class AvnApplication : IAvnApplication
             Console.Error.WriteLine($"Rustolonia browser host failed to start: {e}");
         }
     }
+
+#if AVN_HOST_NETWASM
+    // NetWasm links Emscripten's WebGL functions as stand-ins that create no
+    // context, so Skia renders on the CPU into a 2D canvas.
+    private static Avalonia.Browser.BrowserPlatformOptions BrowserOptions() => new()
+    {
+        RenderingMode = new[] { Avalonia.Browser.BrowserRenderingMode.Software2D },
+    };
+#else
+    private static Avalonia.Browser.BrowserPlatformOptions? BrowserOptions() => null;
+#endif
 #elif AVN_HOST_LINUX_DRM
     public int Run(IAvnAppHandler? handler)
     {

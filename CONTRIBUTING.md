@@ -96,6 +96,15 @@ cargo check --manifest-path .\rust\Cargo.toml --target wasm32-unknown-emscripten
 pwsh .\rust\build-browser.ps1 -Serve
 ```
 
+The experimental NetWasm browser host (`host/NetWasm`) needs neither the
+workload nor Emscripten. `build-netwasm.ps1` builds it. A Release build takes
+about 50 minutes, and `-DotnetArgs '-p:NetWasmOptimization=O0'` cuts a rebuild
+to about 10 (see `rust/PLATFORMS.md#browser-netwasm-experimental`):
+
+```powershell
+pwsh .\rust\build-netwasm.ps1 -Serve
+```
+
 ## Change the source of truth
 
 Edit projection policy, schemas and generators rather than generated C#, Rust

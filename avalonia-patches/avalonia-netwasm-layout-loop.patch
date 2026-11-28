@@ -1,0 +1,17 @@
+diff --git a/src/Avalonia.Base/Layout/LayoutManager.cs b/src/Avalonia.Base/Layout/LayoutManager.cs
+index 23bda101ea..bc1c944deb 100644
+--- a/src/Avalonia.Base/Layout/LayoutManager.cs
++++ b/src/Avalonia.Base/Layout/LayoutManager.cs
+@@ -159,7 +159,11 @@ public virtual void ExecuteLayoutPass()
+ 
+                         // The layout is now stable: bring-into-view requests can execute against final bounds.
+                         // Executing them typically changes scroll offsets, which invalidates layout again.
+-                        if (!ProcessBringIntoViewRequests() || (_toMeasure.Count == 0 && _toArrange.Count == 0))
++                        // The condition is evaluated into a local: at O0, NetWasm 0.15 sends a break on a
++                        // short-circuit condition in a loop inside try/finally back to the start of the loop
++                        // (https://github.com/zion-sati/NetWasm/issues/272).
++                        var done = !ProcessBringIntoViewRequests() || (_toMeasure.Count == 0 && _toArrange.Count == 0);
++                        if (done)
+                         {
+                             break;
+                         }

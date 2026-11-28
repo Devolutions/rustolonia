@@ -1,0 +1,181 @@
+diff --git a/src/Avalonia.Controls/CommandBar/CommandBar.cs b/src/Avalonia.Controls/CommandBar/CommandBar.cs
+index 0930aedcd9..bc3baa70ac 100644
+--- a/src/Avalonia.Controls/CommandBar/CommandBar.cs
++++ b/src/Avalonia.Controls/CommandBar/CommandBar.cs
+@@ -680,92 +680,101 @@ private void UpdateDynamicOverflow()
+                     }
+                     else
+                     {
+-                        var itemWidth = DefaultLabelPosition switch
+-                        {
+-                            CommandBarDefaultLabelPosition.Right     => ItemWidthRight,
+-                            CommandBarDefaultLabelPosition.Collapsed => ItemWidthCollapsed,
+-                            _                                        => ItemWidthBottom
+-                        };
+-
+-                        int primaryNonSepCount = 0;
+-                        foreach (var item in PrimaryCommands)
+-                            if (item is not CommandBarSeparator)
+-                                primaryNonSepCount++;
++                        ApplyDynamicOverflow(PrimaryCommands, SecondaryCommands, availableWidth, contentWidth, overflowedPrimaryCommands);
++                    }
++                }
+ 
+-                        const double overflowButtonWidth = 48;
+-                        var paddingH = Padding.Left + Padding.Right;
+-                        var baseAvailable = availableWidth - contentWidth - paddingH;
+-                        bool allFitWithoutButton = SecondaryCommands.Count == 0
+-                            && baseAvailable + 2 >= primaryNonSepCount * itemWidth;
++                AddOverflowItems(overflowedPrimaryCommands);
++                HasSecondaryCommands = _overflowItems.Count > 0;
++                UpdateOverflowButtonVisibility();
++            }
++            finally
++            {
++                _isDynamicUpdateInProgress = false;
++            }
++        }
+ 
+-                        int maxItems;
+-                        if (allFitWithoutButton)
+-                        {
+-                            maxItems = primaryNonSepCount;
+-                        }
+-                        else
+-                        {
+-                            var availableForItems = baseAvailable - overflowButtonWidth;
+-                            maxItems = Math.Max(0, (int)(availableForItems / itemWidth));
+-                            if (maxItems == 0 && PrimaryCommands.Count > 0 && availableForItems > 32)
+-                                maxItems = 1;
+-                        }
++        // Split out of UpdateDynamicOverflow: NetWasm 0.15 dropped part of the
++        // combined method body when compiling it at Oz (NW1011,
++        // https://github.com/zion-sati/NetWasm/issues/271).
++        private void ApplyDynamicOverflow(IList<ICommandBarElement> primary, IList<ICommandBarElement> secondary,
++            double availableWidth, double contentWidth, List<ICommandBarElement> overflowedPrimaryCommands)
++        {
++            var itemWidth = DefaultLabelPosition switch
++            {
++                CommandBarDefaultLabelPosition.Right     => ItemWidthRight,
++                CommandBarDefaultLabelPosition.Collapsed => ItemWidthCollapsed,
++                _                                        => ItemWidthBottom
++            };
+ 
+-                        // Lower DynamicOverflowOrder = higher priority (stays visible longer).
+-                        var prioritized = new List<(int Index, int Order)>(PrimaryCommands.Count);
+-                        for (var i = 0; i < PrimaryCommands.Count; i++)
+-                            prioritized.Add((i, GetDynamicOverflowOrder(PrimaryCommands[i])));
++            int primaryNonSepCount = 0;
++            foreach (var item in primary)
++                if (item is not CommandBarSeparator)
++                    primaryNonSepCount++;
+ 
+-                        prioritized.Sort((a, b) => a.Order != b.Order
+-                            ? a.Order.CompareTo(b.Order)
+-                            : a.Index.CompareTo(b.Index));
++            const double overflowButtonWidth = 48;
++            var paddingH = Padding.Left + Padding.Right;
++            var baseAvailable = availableWidth - contentWidth - paddingH;
++            bool allFitWithoutButton = secondary.Count == 0
++                && baseAvailable + 2 >= primaryNonSepCount * itemWidth;
+ 
+-                        var visibleIndices = new HashSet<int>();
+-                        int nonSeparatorCount = 0;
+-                        for (var i = 0; i < prioritized.Count; i++)
+-                        {
+-                            var idx = prioritized[i].Index;
+-                            if (PrimaryCommands[idx] is CommandBarSeparator)
+-                                visibleIndices.Add(idx);
+-                            else if (nonSeparatorCount < maxItems)
+-                            {
+-                                visibleIndices.Add(idx);
+-                                nonSeparatorCount++;
+-                            }
+-                        }
++            int maxItems;
++            if (allFitWithoutButton)
++            {
++                maxItems = primaryNonSepCount;
++            }
++            else
++            {
++                var availableForItems = baseAvailable - overflowButtonWidth;
++                maxItems = Math.Max(0, (int)(availableForItems / itemWidth));
++                if (maxItems == 0 && primary.Count > 0 && availableForItems > 32)
++                    maxItems = 1;
++            }
+ 
+-                        if (nonSeparatorCount == 0)
+-                            visibleIndices.Clear();
++            // Lower DynamicOverflowOrder = higher priority (stays visible longer).
++            var prioritized = new List<(int Index, int Order)>(primary.Count);
++            for (var i = 0; i < primary.Count; i++)
++                prioritized.Add((i, GetDynamicOverflowOrder(primary[i])));
+ 
+-                        TrimOrphanedSeparatorsFromVisibleCommands(PrimaryCommands, visibleIndices);
++            prioritized.Sort((a, b) => a.Order != b.Order
++                ? a.Order.CompareTo(b.Order)
++                : a.Index.CompareTo(b.Index));
+ 
+-                        for (var i = 0; i < PrimaryCommands.Count; i++)
+-                        {
+-                            if (visibleIndices.Contains(i))
+-                            {
+-                                SetOverflowMode(PrimaryCommands[i], false);
+-                                _visiblePrimaryCommands.Add(PrimaryCommands[i]);
+-                            }
+-                            else if (PrimaryCommands[i] is CommandBarSeparator)
+-                            {
+-                                SetOverflowMode(PrimaryCommands[i], false);
+-                            }
+-                            else
+-                            {
+-                                SetOverflowMode(PrimaryCommands[i], true);
+-                                overflowedPrimaryCommands.Add(PrimaryCommands[i]);
+-                            }
+-                        }
+-                    }
++            var visibleIndices = new HashSet<int>();
++            int nonSeparatorCount = 0;
++            for (var i = 0; i < prioritized.Count; i++)
++            {
++                var idx = prioritized[i].Index;
++                if (primary[idx] is CommandBarSeparator)
++                    visibleIndices.Add(idx);
++                else if (nonSeparatorCount < maxItems)
++                {
++                    visibleIndices.Add(idx);
++                    nonSeparatorCount++;
+                 }
+-
+-                AddOverflowItems(overflowedPrimaryCommands);
+-                HasSecondaryCommands = _overflowItems.Count > 0;
+-                UpdateOverflowButtonVisibility();
+             }
+-            finally
++
++            if (nonSeparatorCount == 0)
++                visibleIndices.Clear();
++
++            TrimOrphanedSeparatorsFromVisibleCommands(primary, visibleIndices);
++
++            for (var i = 0; i < primary.Count; i++)
+             {
+-                _isDynamicUpdateInProgress = false;
++                if (visibleIndices.Contains(i))
++                {
++                    SetOverflowMode(primary[i], false);
++                    _visiblePrimaryCommands.Add(primary[i]);
++                }
++                else if (primary[i] is CommandBarSeparator)
++                {
++                    SetOverflowMode(primary[i], false);
++                }
++                else
++                {
++                    SetOverflowMode(primary[i], true);
++                    overflowedPrimaryCommands.Add(primary[i]);
++                }
+             }
+         }
+ 

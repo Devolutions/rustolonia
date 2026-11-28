@@ -1,0 +1,130 @@
+<Project Sdk="NetWasm.Sdk/0.15.2">
+  <!--
+    Browser (WebAssembly) rustolonia host compiled by NetWasm
+    (https://www.netwasm.com/) instead of Microsoft's Mono-based browser-wasm
+    SDK (../Browser/Avalonia.Host.Browser.csproj). NetWasm compiles the host,
+    Avalonia and the BCL ahead of time to one WebAssembly module and links the
+    Rust app's wasm32-unknown-emscripten staticlib into it, so the site has no
+    dotnet.js, Mono runtime or managed assemblies.
+
+    The host is a JsModule: NetWasm ends a command program's exports when Main
+    returns, and Avalonia's JavaScript keeps calling C# after start-up, so the
+    page opens the module and calls the RustoloniaStart export instead (see
+    wwwroot/main.mjs and NetWasmEntry.cs). Build with rust/build-netwasm.ps1;
+    rust/PLATFORMS.md#browser-netwasm-experimental describes the platform.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <AssemblyName>Avalonia.Host</AssemblyName>
+    <RootNamespace>Avalonia.Host</RootNamespace>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableRuntimeMarshalling>true</EnableRuntimeMarshalling>
+    <UseMicroCom>true</UseMicroCom>
+    <UseMicroComGeneratorRoslyn>true</UseMicroComGeneratorRoslyn>
+    <AvaloniaRustHostPlatform>Browser</AvaloniaRustHostPlatform>
+    <!--
+      AVN_HOST_BROWSER selects the browser single-view host paths shared with
+      the Mono host; AVN_HOST_NETWASM selects what differs under NetWasm.
+    -->
+    <DefineConstants>$(DefineConstants);AVN_HOST_BROWSER;AVN_HOST_NETWASM</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!--
+      NetWasm implements neither ComWrappers nor IDynamicInterfaceCastable, so
+      the host compiles its COM interop against Avalonia.Rust.BrowserCom, as
+      the Mono browser host does (build/BrowserCom.targets).
+    -->
+    <EnableBrowserCom>true</EnableBrowserCom>
+    <!-- Rust never implements IAvnApplication, so it needs no native-object proxy. -->
+    <BrowserComHostOnlyFamilies>Avalonia.Host.Com.IAvnApplication</BrowserComHostOnlyFamilies>
+    <!-- Rust staticlib (.a) linked into the NetWasm module; the library name is rustolonia_app. -->
+    <RustoloniaBrowserApp Condition="'$(RustoloniaBrowserApp)' == ''">$(MSBuildThisFileDirectory)..\..\rust\target\browser-netwasm\rustolonia_app.a</RustoloniaBrowserApp>
+    <_AvaloniaBrowserJsDir>$(AvaloniaProducerRoot)\src\Browser\Avalonia.Browser\wwwroot\</_AvaloniaBrowserJsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\**\*.cs" Exclude="..\Browser\**;..\NetWasm\**;..\Android\**;..\bin\**;..\obj\**" />
+    <Compile Include="*.cs" />
+    <MicroComIdl Include="..\Ownership\microcom-ownership.idl" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AvaloniaRustViewRegistryFile)' != ''">
+    <Compile Remove="..\ViewRegistry.cs" />
+    <Compile Include="$(AvaloniaRustViewRegistryFile)" Link="Generated\ViewModels\RustViewRegistry.g.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Skia\Avalonia.Skia\Avalonia.Skia.csproj" />
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\HarfBuzz\Avalonia.HarfBuzz\Avalonia.HarfBuzz.csproj" />
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Avalonia.Themes.Fluent\Avalonia.Themes.Fluent.csproj" />
+    <!-- NuGet gives net10.0-netwasm Avalonia.Browser's net10.0 build, whose [JSImport]s NetWasm binds. -->
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Browser\Avalonia.Browser\Avalonia.Browser.csproj" />
+    <!--
+      The interop libraries compile their COM interop against BrowserCom only
+      for the browser target framework. Restore sees their net10.0 framework,
+      which net10.0-netwasm accepts; the build takes the browser one.
+    -->
+    <ProjectReference Include="..\..\interop\Avalonia.Rust\Avalonia.Rust.csproj"
+                      SetTargetFramework="TargetFramework=$(AvsCurrentBrowserTargetFramework)"
+                      SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\interop\Avalonia.Rust.Interop\Avalonia.Rust.Interop.csproj"
+                      SetTargetFramework="TargetFramework=$(AvsCurrentBrowserTargetFramework)"
+                      SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AvaloniaRustPresentationProjects)' != ''">
+    <ProjectReference Include="$(AvaloniaRustPresentationProjects)" />
+  </ItemGroup>
+
+  <!--
+    NetWasm replaces WebGL with stand-ins and links no EGL, so the host renders
+    with Software2D (AvnApplication.BrowserOptions). Folding this switch leaves
+    Avalonia.Browser's WebGL render target and its eglGetProcAddress import
+    out of the module (avalonia-patches/avalonia-browser-webgl-switch.patch).
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="Avalonia.Browser.IsWebGlSupported" Value="false" Trim="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <NativeLibrary Include="$(RustoloniaBrowserApp)" NetWasmLibraryName="rustolonia_app" WasmTarget="wasm32"
+                   Condition="Exists('$(RustoloniaBrowserApp)')" />
+  </ItemGroup>
+
+  <!--
+    The page supplies Avalonia's JavaScript modules ("avalonia", "storage") to
+    open() itself, after installing the .NET runtime API they call
+    (wwwroot/main.mjs), so they are published as files rather than bundled.
+  -->
+  <ItemGroup>
+    <_RustoloniaNetWasmSite Include="wwwroot\**\*" />
+    <_RustoloniaNetWasmAvaloniaJs Include="$(_AvaloniaBrowserJsDir)avalonia.js;$(_AvaloniaBrowserJsDir)avalonia.js.map;$(_AvaloniaBrowserJsDir)storage.js;$(_AvaloniaBrowserJsDir)storage.js.map" />
+    <_RustoloniaNetWasmAvaloniaSw Include="$(_AvaloniaBrowserJsDir)avalonia-sw.js;$(_AvaloniaBrowserJsDir)avalonia-sw.js.map" />
+  </ItemGroup>
+
+  <Target Name="ValidateRustoloniaBrowserApp" BeforeTargets="PrepareForBuild" Condition="'$(RustoloniaBrowserAppOptional)' != 'true'">
+    <Error Condition="!Exists('$(RustoloniaBrowserApp)')"
+           Text="RustoloniaBrowserApp does not exist: '$(RustoloniaBrowserApp)'. Build the Rust app with rust/build-netwasm.ps1, or set RustoloniaBrowserAppOptional=true to compile the host alone." />
+  </Target>
+  <Target Name="ValidateAvaloniaBrowserAssets" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(_AvaloniaBrowserJsDir)avalonia.js')"
+           Text="Avalonia.Browser's JavaScript modules have not been built. Run: dotnet msbuild $(AvaloniaProducerRoot)\src\Browser\Avalonia.Browser\Avalonia.Browser.csproj -t:BunRunBuild (rust/build-netwasm.ps1 does this)." />
+  </Target>
+
+  <Target Name="_RustoloniaNetWasmPublishSite" AfterTargets="Publish">
+    <Copy SourceFiles="@(_RustoloniaNetWasmSite)" DestinationFiles="@(_RustoloniaNetWasmSite->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_RustoloniaNetWasmAvaloniaJs)" DestinationFolder="$(PublishDir)_content\Avalonia.Browser" SkipUnchangedFiles="true" />
+    <!-- The service worker is scoped to its own directory, so it sits at the site root. -->
+    <Copy SourceFiles="@(_RustoloniaNetWasmAvaloniaSw)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Import Project="..\..\build\BrowserCom.targets" />
+  <Import Project="..\..\build\NullableEnable.props" />
+  <Import Project="..\..\build\MicroCOM.props" />
+  <Import Project="..\HostBuildInfo.targets" />
+</Project>

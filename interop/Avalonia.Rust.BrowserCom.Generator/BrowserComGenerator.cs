@@ -639,6 +639,47 @@ public sealed class BrowserComGenerator : ISourceGenerator
             return base.VisitToken(token);
         }
 
+        public override SyntaxNode? VisitFixedStatement(FixedStatementSyntax node)
+        {
+            var result = (FixedStatementSyntax)base.VisitFixedStatement(node)!;
+            var declaration = result.Declaration;
+            return result.WithDeclaration(declaration.WithVariables(SyntaxFactory.SeparatedList(
+                declaration.Variables.Select(PinStringDirectly),
+                declaration.Variables.GetSeparators())));
+        }
+
+        /// <summary>
+        /// Rewrites <c>fixed (void* p = &amp;Utf16StringMarshaller.GetPinnableReference(s))</c>,
+        /// which the SDK emits for UTF-16 string arguments, to the equivalent
+        /// <c>fixed (void* p = s)</c>: both give null for a null string and a
+        /// pointer to the first character otherwise. NetWasm cannot compute GC
+        /// roots for the pinned reference in a method that also has an out
+        /// parameter and calls through the vtable
+        /// (https://github.com/zion-sati/NetWasm/issues/269).
+        /// </summary>
+        private static VariableDeclaratorSyntax PinStringDirectly(VariableDeclaratorSyntax variable)
+        {
+            if (variable.Initializer is not
+                {
+                    Value: PrefixUnaryExpressionSyntax
+                    {
+                        Operand: InvocationExpressionSyntax
+                        {
+                            Expression: MemberAccessExpressionSyntax access,
+                            ArgumentList.Arguments.Count: 1,
+                        } invocation,
+                    } address,
+                } initializer
+                || !address.IsKind(SyntaxKind.AddressOfExpression)
+                || access.Name.Identifier.ValueText != "GetPinnableReference"
+                || access.Expression.ToString() != "global::System.Runtime.InteropServices.Marshalling.Utf16StringMarshaller")
+                return variable;
+            var argument = invocation.ArgumentList.Arguments[0];
+            if (!argument.RefKindKeyword.IsKind(SyntaxKind.None))
+                return variable;
+            return variable.WithInitializer(initializer.WithValue(argument.Expression.WithTriviaFrom(address)));
+        }
+
         public override SyntaxNode? VisitFieldDeclaration(FieldDeclarationSyntax node)
         {
             var result = (FieldDeclarationSyntax)base.VisitFieldDeclaration(node)!;

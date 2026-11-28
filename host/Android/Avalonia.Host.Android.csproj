@@ -41,7 +41,7 @@
 
   <ItemGroup>
     <Compile Include="$(_RustoloniaHostRoot)\**\*.cs"
-             Exclude="$(_RustoloniaHostRoot)\**\bin\**;$(_RustoloniaHostRoot)\**\obj\**;$(_RustoloniaHostRoot)\Android\**" />
+             Exclude="$(_RustoloniaHostRoot)\**\bin\**;$(_RustoloniaHostRoot)\**\obj\**;$(_RustoloniaHostRoot)\NetWasm\**;$(_RustoloniaHostRoot)\Android\**" />
     <Compile Include="*.cs" />
     <MicroComIdl Include="$(_RustoloniaHostRoot)\Ownership\microcom-ownership.idl" />
     <InternalsVisibleTo Include="Avalonia.Host.Tests, PublicKey=$(AvaloniaPublicKey)" />

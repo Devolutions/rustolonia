@@ -1,0 +1,20 @@
+diff --git a/src/Markup/Avalonia.Markup.Xaml.Loader/CompilerExtensions/XamlIlBindingPathHelper.cs b/src/Markup/Avalonia.Markup.Xaml.Loader/CompilerExtensions/XamlIlBindingPathHelper.cs
+index 1a8d9520e3..d4a4a10484 100644
+--- a/src/Markup/Avalonia.Markup.Xaml.Loader/CompilerExtensions/XamlIlBindingPathHelper.cs
++++ b/src/Markup/Avalonia.Markup.Xaml.Loader/CompilerExtensions/XamlIlBindingPathHelper.cs
+@@ -1134,6 +1134,15 @@ private static void TryEnableTypedEmission(
+                 if (property.Getter is null || property.Getter.IsStatic)
+                     return;
+ 
++                // The typed accessors call function pointers whose signatures
++                // instantiate the property type. NetWasm 0.15 types an enum
++                // from another assembly in such a signature as a struct rather
++                // than its underlying integer and rejects the call
++                // (https://github.com/zion-sati/NetWasm/issues/268), so enum
++                // properties keep the untyped accessors, which box the value.
++                if (property.PropertyType.IsEnum)
++                    return;
++
+                 clr.EmitTyped = true;
+             }
+ 
