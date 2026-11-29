@@ -2,7 +2,7 @@
 """Builds this crate into a static browser site against the prebuilt
 Rustolonia browser host, with Cargo and the Emscripten SDK only (no .NET).
 
-Usage: python3 build.py [--debug] [--out DIR] [--serve [PORT]]
+Usage: python3 build.py [--debug] [--netwasm] [--out DIR] [--serve [PORT]]
 
 1. Reads the rustolonia-sys version, ABI fingerprint and host-checksums.txt
    of the crate Cargo resolves for this app.
@@ -13,6 +13,11 @@ Usage: python3 build.py [--debug] [--out DIR] [--serve [PORT]]
 3. Builds the staticlib for wasm32-unknown-emscripten (panic = abort).
 4. Runs the host's build-site.py, which relinks dotnet.native.wasm with it
    using emcc and writes the site (default target/browser-site).
+
+--netwasm uses the prebuilt NetWasm host instead
+(rustolonia-host-<version>-browser-netwasm.tar.gz). Its build-site.py
+compiles the app into the host with NetWasm, which needs the .NET SDK
+instead of the Emscripten SDK, and takes about 50 minutes the first time.
 """
 
 import argparse
@@ -104,6 +109,22 @@ def fetch_archive(version, asset, digest, cache):
     return path
 
 
+def extract_cached(archive, digest, cache):
+    """Extracts the NetWasm host once per archive, at a stable path, so that
+    NetWasm's compiler cache stays valid across builds."""
+    destination = cache / archive.name.removesuffix(".tar.gz")
+    marker = destination.with_name(destination.name + ".sha256")
+    if not (destination.is_dir() and marker.is_file()
+            and marker.read_text(encoding="utf-8").strip() == digest):
+        if destination.exists():
+            shutil.rmtree(destination)
+        marker.unlink(missing_ok=True)
+        destination.mkdir(parents=True)
+        extract(archive, destination)
+        marker.write_text(digest + "\n", encoding="utf-8")
+    return destination
+
+
 def extract(archive, destination):
     """Extracts regular files only, refusing absolute or escaping paths."""
     with tarfile.open(archive, "r:gz") as source:
@@ -121,6 +142,8 @@ def extract(archive, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--debug", action="store_true", help="build the debug profile")
+    parser.add_argument("--netwasm", action="store_true",
+                        help="compile with the prebuilt NetWasm host (needs the .NET SDK)")
     parser.add_argument("--out", type=Path, help="site directory (default: <target>/browser-site)")
     parser.add_argument("--serve", nargs="?", const=8080, type=int, metavar="PORT",
                         help="serve the site on http://localhost:PORT afterwards")
@@ -129,9 +152,11 @@ def main():
     here = Path(__file__).resolve().parent
     manifest = here / "Cargo.toml"
     version, abi, checksums, library, target_dir = resolve_bindings(manifest)
-    asset = f"rustolonia-host-{version}-browser-wasm.tar.gz"
-    archive = fetch_archive(version, asset, expected_hash(checksums, asset),
-                            target_dir / "rustolonia-browser-host")
+    flavor = "browser-netwasm" if args.netwasm else "browser-wasm"
+    asset = f"rustolonia-host-{version}-{flavor}.tar.gz"
+    cache = target_dir / "rustolonia-browser-host"
+    digest = expected_hash(checksums, asset)
+    archive = fetch_archive(version, asset, digest, cache)
 
     profile = "debug" if args.debug else "release"
     command = [cargo(), "build", "--locked", "--manifest-path", str(manifest), "--target", TARGET]
@@ -143,10 +168,15 @@ def main():
     staticlib = target_dir / TARGET / profile / f"lib{library}.a"
 
     out = (args.out or target_dir / "browser-site").resolve()
-    with tempfile.TemporaryDirectory(prefix="rustolonia-browser-host-") as host:
-        extract(archive, Path(host))
-        subprocess.run([sys.executable, str(Path(host) / "build-site.py"),
+    if args.netwasm:
+        host = extract_cached(archive, digest, cache)
+        subprocess.run([sys.executable, str(host / "build-site.py"),
                         str(staticlib), str(out), version, abi], check=True)
+    else:
+        with tempfile.TemporaryDirectory(prefix="rustolonia-browser-host-") as host:
+            extract(archive, Path(host))
+            subprocess.run([sys.executable, str(Path(host) / "build-site.py"),
+                            str(staticlib), str(out), version, abi], check=True)
     if args.serve is not None:
         print(f"Serving http://localhost:{args.serve} (Ctrl+C to stop)")
         subprocess.run([sys.executable, "-m", "http.server", str(args.serve), "--directory", str(out)])

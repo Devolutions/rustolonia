@@ -37,6 +37,8 @@ $script:SharedHostRids = @($script:RidTargets.Keys | Where-Object { $_ -cnotin $
 $script:IosHostRids = @('ios-arm64', 'iossimulator-arm64', 'iossimulator-x64')
 # The browser relink kit (rust/package-browser-host.ps1): one for every browser.
 $script:BrowserHostRid = 'browser-wasm'
+# The NetWasm browser build kit (rust/package-netwasm-host.ps1): one for every browser.
+$script:NetWasmHostRid = 'browser-netwasm'
 
 function Get-RidTargetInfo {
     param(
@@ -1080,7 +1082,7 @@ function Get-HostAssetName {
         [switch]$Symbols
     )
 
-    if ($Rid -cnotin $script:IosHostRids -and $Rid -cne $script:BrowserHostRid) {
+    if ($Rid -cnotin $script:IosHostRids -and $Rid -cne $script:BrowserHostRid -and $Rid -cne $script:NetWasmHostRid) {
         $null = Get-RidTargetInfo -Rid $Rid -LinuxBackend $LinuxBackend
         Assert-RidLinkage -Rid $Rid -Linkage $Linkage
     }

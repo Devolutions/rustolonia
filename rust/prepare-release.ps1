@@ -165,6 +165,13 @@ if ($FromRelease -and -not $entries.Contains($browserAsset)) {
 else {
     $requiredRids += $script:BrowserHostRid
 }
+$netWasmAsset = Get-HostAssetName -Version $version -Rid $script:NetWasmHostRid
+if ($FromRelease -and -not $entries.Contains($netWasmAsset)) {
+    Write-Warning "Release v$version has no NetWasm host checksum; treating it as a release without a NetWasm host."
+}
+else {
+    $requiredRids += $script:NetWasmHostRid
+}
 $requiredAssets = @($requiredRids | ForEach-Object { Get-HostAssetName -Version $version -Rid $_ })
 $drmAssets = @('linux-x64', 'linux-arm64' | ForEach-Object {
     Get-HostAssetName -Version $version -Rid $_ -LinuxBackend Drm

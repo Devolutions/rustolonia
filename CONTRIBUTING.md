@@ -105,6 +105,10 @@ to about 10 (see `rust/PLATFORMS.md#browser-netwasm-experimental`):
 pwsh .\rust\build-netwasm.ps1 -Serve
 ```
 
+`rust/package-netwasm-host.ps1` builds the release's NetWasm build kit, which
+compiles C# only. `samples/browser-standalone/build.py --netwasm` compiles an
+app with that kit (see `rust/PLATFORMS.md#prebuilt-netwasm-host`).
+
 ## Change the source of truth
 
 Edit projection policy, schemas and generators rather than generated C#, Rust
