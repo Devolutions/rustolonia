@@ -240,6 +240,10 @@
     <Compile Remove="Browser/**" />
     <None Remove="Browser/**" />
     <Content Remove="Browser/**" />
+    <!-- The NetWasm browser host (NetWasm/Avalonia.Host.NetWasm.csproj) does too. -->
+    <Compile Remove="NetWasm/**" />
+    <None Remove="NetWasm/**" />
+    <Content Remove="NetWasm/**" />
     <!-- The Android host (Android/Avalonia.Host.Android.csproj) compiles these sources plus its own. -->
     <Compile Remove="Android/**" />
     <None Remove="Android/**" />

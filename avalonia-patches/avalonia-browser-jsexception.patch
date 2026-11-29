@@ -1,0 +1,104 @@
+diff --git a/src/Browser/Avalonia.Browser/Storage/BrowserStorageProvider.cs b/src/Browser/Avalonia.Browser/Storage/BrowserStorageProvider.cs
+index 45b8443ecd..8b770dd851 100644
+--- a/src/Browser/Avalonia.Browser/Storage/BrowserStorageProvider.cs
++++ b/src/Browser/Avalonia.Browser/Storage/BrowserStorageProvider.cs
+@@ -13,6 +13,11 @@ namespace Avalonia.Browser.Storage;
+ 
+ internal class BrowserStorageProvider : IStorageProvider
+ {
++    // JavaScript errors reach C# as JSException, which .NET's browser runtime declares in
++    // System.Runtime.InteropServices.JavaScript and NetWasm in System. Matching the name keeps
++    // this assembly free of a reference to either declaration.
++    internal static bool IsJSException(Exception ex) => ex.GetType().Name == "JSException";
++
+     internal static ReadOnlySpan<byte> BrowserBookmarkKey => "browser"u8;
+     internal const string PickerCancelMessage = "The user aborted a request";
+     internal const string NoPermissionsMessage = "Permissions denied";
+@@ -44,7 +49,7 @@ public async Task<IReadOnlyList<IStorageFile>> OpenFilePickerAsync(FilePickerOpe
+             var itemsArray = StorageHelper.ItemsArray(items);
+             return itemsArray.Select(item => new JSStorageFile(item)).ToArray();
+         }
+-        catch (JSException ex) when (ex.Message.Contains(PickerCancelMessage, StringComparison.Ordinal))
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message.Contains(PickerCancelMessage, StringComparison.Ordinal))
+         {
+             return Array.Empty<IStorageFile>();
+         }
+@@ -80,7 +85,7 @@ public async Task<OpenFilePickerResult> OpenFilePickerWithResultAsync(FilePicker
+             var item = await StorageHelper.SaveFileDialog(startIn, suggestedName, types, excludeAll, PreferPolyfill);
+             return item is not null ? new JSStorageFile(item) : null;
+         }
+-        catch (JSException ex) when (ex.Message.Contains(PickerCancelMessage, StringComparison.Ordinal))
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message.Contains(PickerCancelMessage, StringComparison.Ordinal))
+         {
+             return null;
+         }
+@@ -112,7 +117,7 @@ public async Task<IReadOnlyList<IStorageFolder>> OpenFolderPickerAsync(FolderPic
+             var item = await StorageHelper.SelectFolderDialog(startIn, PreferPolyfill);
+             return item is not null ? new[] { new JSStorageFolder(item) } : Array.Empty<IStorageFolder>();
+         }
+-        catch (JSException ex) when (ex.Message.Contains(PickerCancelMessage, StringComparison.Ordinal))
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message.Contains(PickerCancelMessage, StringComparison.Ordinal))
+         {
+             return Array.Empty<IStorageFolder>();
+         }
+@@ -294,7 +299,7 @@ public async Task<Stream> OpenReadAsync()
+             var blob = await StorageHelper.OpenRead(FileHandle);
+             return new BlobReadableStream(blob);
+         }
+-        catch (JSException ex) when (ex.Message == BrowserStorageProvider.NoPermissionsMessage)
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message == BrowserStorageProvider.NoPermissionsMessage)
+         {
+             throw new UnauthorizedAccessException("User denied permissions to open the file", ex);
+         }
+@@ -307,7 +312,7 @@ public async Task<Stream> OpenWriteAsync()
+             var streamWriter = await StorageHelper.OpenWrite(FileHandle);
+             return new WriteableStream(streamWriter);
+         }
+-        catch (JSException ex) when (ex.Message == BrowserStorageProvider.NoPermissionsMessage)
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message == BrowserStorageProvider.NoPermissionsMessage)
+         {
+             throw new UnauthorizedAccessException("User denied permissions to open the file", ex);
+         }
+@@ -376,7 +381,7 @@ public async IAsyncEnumerable<IStorageItem> GetItemsAsync()
+             var storageFile = StorageHelper.StorageItemFromHandle(fileHandle)!;
+             return new JSStorageFile(storageFile);
+         }
+-        catch (JSException ex) when (ex.Message == BrowserStorageProvider.NoPermissionsMessage)
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message == BrowserStorageProvider.NoPermissionsMessage)
+         {
+             throw new UnauthorizedAccessException("User denied permissions to open the file", ex);
+         }
+@@ -395,7 +400,7 @@ public async IAsyncEnumerable<IStorageItem> GetItemsAsync()
+             var storageFolder = StorageHelper.StorageItemFromHandle(folderHandler)!;
+             return new JSStorageFolder(storageFolder);
+         }
+-        catch (JSException ex) when (ex.Message == BrowserStorageProvider.NoPermissionsMessage)
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ex.Message == BrowserStorageProvider.NoPermissionsMessage)
+         {
+             throw new UnauthorizedAccessException("User denied permissions to open the file", ex);
+         }
+@@ -415,7 +420,7 @@ public async IAsyncEnumerable<IStorageItem> GetItemsAsync()
+ 
+             return new JSStorageFolder(storageFolder);
+         }
+-        catch (JSException ex) when (ShouldSupressErrorOnFileAccess(ex))
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ShouldSupressErrorOnFileAccess(ex))
+         {
+             return null;
+         }
+@@ -435,13 +440,13 @@ public async IAsyncEnumerable<IStorageItem> GetItemsAsync()
+ 
+             return new JSStorageFile(storageFile);
+         }
+-        catch (JSException ex) when (ShouldSupressErrorOnFileAccess(ex))
++        catch (Exception ex) when (BrowserStorageProvider.IsJSException(ex) && ShouldSupressErrorOnFileAccess(ex))
+         {
+             return null;
+         }
+     }
+ 
+-    private static bool ShouldSupressErrorOnFileAccess(JSException ex) =>
++    private static bool ShouldSupressErrorOnFileAccess(Exception ex) =>
+         ex.Message == BrowserStorageProvider.NoPermissionsMessage ||
+         ex.Message.Contains(BrowserStorageProvider.TypeMissmatchMessage, StringComparison.Ordinal) ||
+         ex.Message.Contains(BrowserStorageProvider.FileFolderNotFoundMessage, StringComparison.Ordinal);

@@ -85,6 +85,12 @@ that includes them, each verified against `host-checksums.txt`:
 None of these use the desktop host discovery mechanism. The
 [source-built iOS sample](samples/ios/README.md), `rust/build-android.ps1`
 and `rust/build-browser.ps1` build the hosts locally instead.
+`rust/build-netwasm.ps1` builds an experimental browser host with
+[NetWasm](https://www.netwasm.com/) instead of the Mono runtime; see
+[rust/PLATFORMS.md](rust/PLATFORMS.md#browser-netwasm-experimental).
+Releases also ship it as `rustolonia-host-<v>-browser-netwasm.tar.gz`, a
+build kit that needs Rust and the .NET SDK but not Avalonia's source
+(`python3 samples/browser-standalone/build.py --netwasm`).
 
 For standalone starting points, see the [app templates](templates/README.md):
 code-first apps use a released host, while the Rust-only AXAML template

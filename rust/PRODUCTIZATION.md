@@ -696,8 +696,8 @@ a `build_run_id` whose run succeeded.
    download path (`rust/tests/test-standalone-app.ps1`), and builds the three
    iOS hosts. It launches the standalone Rust sample against the Apple Silicon
    simulator host and cross-links the other two. It stages an Actions artifact
-   named `rustolonia-release-X.Y.Z` with desktop, DRM, iOS and browser host
-   tarballs, the Android host APK, native symbols, and `SHA256SUMS`, retained
+   named `rustolonia-release-X.Y.Z` with desktop, DRM, iOS, browser and NetWasm
+   host tarballs, the Android host APK, native symbols, and `SHA256SUMS`, retained
    for 90 days. Both Linux DRM variants build standalone consumers without
    launching on the hosted runner. Build provenance
    attestations are generated for the tarballs. Record the successful run ID.

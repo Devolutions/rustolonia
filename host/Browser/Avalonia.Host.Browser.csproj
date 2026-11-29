@@ -46,7 +46,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\**\*.cs" Exclude="..\Browser\**;..\Android\**;..\bin\**;..\obj\**" />
+    <Compile Include="..\**\*.cs" Exclude="..\Browser\**;..\NetWasm\**;..\Android\**;..\bin\**;..\obj\**" />
     <Compile Include="*.cs" />
     <MicroComIdl Include="..\Ownership\microcom-ownership.idl" />
   </ItemGroup>

@@ -48,6 +48,12 @@ $patches = @(
     'avalonia-application-name.patch'
     'avalonia-grid-invalidation.patch'
     'avalonia-background-launch.patch'
+    'avalonia-browser-jsexception.patch'
+    'avalonia-netwasm-enum-accessors.patch'
+    'avalonia-netwasm-commandbar.patch'
+    'avalonia-browser-webgl-switch.patch'
+    'avalonia-browser-thread-detection.patch'
+    'avalonia-netwasm-layout-loop.patch'
 )
 
 foreach ($patch in $patches) {

@@ -79,5 +79,22 @@ source:
 pwsh ./rust/package-browser-host.ps1 -OutputRoot ./rust/artifacts/host
 ```
 
+## NetWasm (experimental)
+
+`python3 build.py --netwasm` builds the same app with the prebuilt
+[NetWasm](https://www.netwasm.com/) host,
+`rustolonia-host-<version>-browser-netwasm.tar.gz`, instead. NetWasm compiles
+the host, Avalonia and the BCL into one WebAssembly module with the Rust app,
+so this needs the .NET SDK 10.0.303 or newer instead of the Emscripten SDK; the
+NetWasm SDK restores from NuGet. The first Release build takes about
+50 minutes. NetWasm's cache goes to `.rustolonia-netwasm-work` next to the
+output directory and makes later builds faster, and
+`RUSTOLONIA_NETWASM_OPTIMIZATION=O0` skips optimization. The same
+`RUSTOLONIA_BROWSER_HOST_*` variables apply; a local host comes from
+`pwsh ./rust/package-netwasm-host.ps1`. Serve the site with Brotli and with
+`.mjs` files as `text/javascript`. See
+[rust/PLATFORMS.md](../../rust/PLATFORMS.md#prebuilt-netwasm-host) for the
+design and NetWasm's license.
+
 The page has a single view; see the browser limitations in
 [rust/PLATFORMS.md](../../rust/PLATFORMS.md#limitations).

@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    The prebuilt NetWasm host is extracted inside the consumer's tree, so this
+    file stops MSBuild from importing a Directory.Build.props from the
+    directories above it. MSBuild looks for Directory.Packages.props
+    separately, so the host's pinned package versions (packages.props) apply
+    only with that import and central package management turned off.
+  -->
+  <PropertyGroup>
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

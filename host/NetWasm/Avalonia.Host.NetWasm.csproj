@@ -1,0 +1,104 @@
+<Project Sdk="NetWasm.Sdk/0.15.2">
+  <!--
+    Browser (WebAssembly) rustolonia host compiled by NetWasm
+    (https://www.netwasm.com/) instead of Microsoft's Mono-based browser-wasm
+    SDK (../Browser/Avalonia.Host.Browser.csproj). NetWasm compiles the host,
+    Avalonia and the BCL ahead of time to one WebAssembly module and links the
+    Rust app's wasm32-unknown-emscripten staticlib into it, so the site has no
+    dotnet.js, Mono runtime or managed assemblies.
+
+    The host is a JsModule: the page opens the module and calls the
+    RustoloniaStart export (see wwwroot/main.mjs and NetWasmEntry.cs).
+    NetWasmHost.targets holds what the prebuilt NetWasm host's project shares
+    with this one. Build with rust/build-netwasm.ps1;
+    rust/PLATFORMS.md#browser-netwasm-experimental describes the platform.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Avalonia.Host</RootNamespace>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <UseMicroCom>true</UseMicroCom>
+    <UseMicroComGeneratorRoslyn>true</UseMicroComGeneratorRoslyn>
+    <AvaloniaRustHostPlatform>Browser</AvaloniaRustHostPlatform>
+    <!--
+      AVN_HOST_BROWSER selects the browser single-view host paths shared with
+      the Mono host; AVN_HOST_NETWASM selects what differs under NetWasm.
+    -->
+    <DefineConstants>$(DefineConstants);AVN_HOST_BROWSER;AVN_HOST_NETWASM</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!--
+      NetWasm implements neither ComWrappers nor IDynamicInterfaceCastable, so
+      the host compiles its COM interop against Avalonia.Rust.BrowserCom, as
+      the Mono browser host does (build/BrowserCom.targets).
+    -->
+    <EnableBrowserCom>true</EnableBrowserCom>
+    <!-- Rust never implements IAvnApplication, so it needs no native-object proxy. -->
+    <BrowserComHostOnlyFamilies>Avalonia.Host.Com.IAvnApplication</BrowserComHostOnlyFamilies>
+    <!-- Rust staticlib (.a) linked into the NetWasm module; the library name is rustolonia_app. -->
+    <RustoloniaBrowserApp Condition="'$(RustoloniaBrowserApp)' == ''">$(MSBuildThisFileDirectory)..\..\rust\target\browser-netwasm\rustolonia_app.a</RustoloniaBrowserApp>
+    <RustoloniaNetWasmAvaloniaJsDir>$(AvaloniaProducerRoot)\src\Browser\Avalonia.Browser\wwwroot\</RustoloniaNetWasmAvaloniaJsDir>
+  </PropertyGroup>
+
+  <Import Project="NetWasmHost.targets" />
+
+  <ItemGroup>
+    <Compile Include="..\**\*.cs" Exclude="..\Browser\**;..\NetWasm\**;..\Android\**;..\bin\**;..\obj\**" />
+    <Compile Include="*.cs" />
+    <MicroComIdl Include="..\Ownership\microcom-ownership.idl" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AvaloniaRustViewRegistryFile)' != ''">
+    <Compile Remove="..\ViewRegistry.cs" />
+    <Compile Include="$(AvaloniaRustViewRegistryFile)" Link="Generated\ViewModels\RustViewRegistry.g.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Skia\Avalonia.Skia\Avalonia.Skia.csproj" />
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\HarfBuzz\Avalonia.HarfBuzz\Avalonia.HarfBuzz.csproj" />
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Avalonia.Themes.Fluent\Avalonia.Themes.Fluent.csproj" />
+    <!-- NuGet gives net10.0-netwasm Avalonia.Browser's net10.0 build, whose [JSImport]s NetWasm binds. -->
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Browser\Avalonia.Browser\Avalonia.Browser.csproj" />
+    <!--
+      The interop libraries compile their COM interop against BrowserCom only
+      for the browser target framework. Restore sees their net10.0 framework,
+      which net10.0-netwasm accepts; the build takes the browser one.
+    -->
+    <ProjectReference Include="..\..\interop\Avalonia.Rust\Avalonia.Rust.csproj"
+                      SetTargetFramework="TargetFramework=$(AvsCurrentBrowserTargetFramework)"
+                      SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\interop\Avalonia.Rust.Interop\Avalonia.Rust.Interop.csproj"
+                      SetTargetFramework="TargetFramework=$(AvsCurrentBrowserTargetFramework)"
+                      SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(AvaloniaRustPresentationProjects)' != ''">
+    <ProjectReference Include="$(AvaloniaRustPresentationProjects)" />
+  </ItemGroup>
+
+  <!--
+    rust/package-netwasm-host.ps1: copies the managed inputs of a NetWasm
+    compile, the host assembly to <RustoloniaNetWasmKitDirectory>/host and
+    the assemblies it links to <RustoloniaNetWasmKitDirectory>/lib, each with
+    its PDB, which NetWasm reads when present. The packager runs this target
+    with _NetWasmBuildsModule=false, so it compiles C# only, not WebAssembly.
+  -->
+  <Target Name="RustoloniaNetWasmKitAssemblies" DependsOnTargets="Compile">
+    <Error Condition="'$(RustoloniaNetWasmKitDirectory)' == ''" Text="Set RustoloniaNetWasmKitDirectory." />
+    <ItemGroup>
+      <_RustoloniaNetWasmKitHost Include="@(IntermediateAssembly->'%(FullPath)')" />
+      <_RustoloniaNetWasmKitHost Include="@(IntermediateAssembly->'%(RootDir)%(Directory)%(Filename).pdb')" />
+      <!-- The same selection NetWasmCompileCoreModule links (NetWasm.Compiler.Tasks.targets). -->
+      <_RustoloniaNetWasmKitLib Include="@(ReferenceCopyLocalPaths->'%(FullPath)')"
+                                Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' AND '%(ReferenceCopyLocalPaths.Filename)' != 'NetWasm.CoreLib' AND '%(ReferenceCopyLocalPaths.Culture)' == ''" />
+      <_RustoloniaNetWasmKitLib Include="@(_RustoloniaNetWasmKitLib->'%(RootDir)%(Directory)%(Filename).pdb')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RustoloniaNetWasmKitHost)" DestinationFolder="$(RustoloniaNetWasmKitDirectory)\host" Condition="Exists('%(Identity)')" />
+    <Copy SourceFiles="@(_RustoloniaNetWasmKitLib)" DestinationFolder="$(RustoloniaNetWasmKitDirectory)\lib" Condition="Exists('%(Identity)')" />
+  </Target>
+
+  <Import Project="..\..\build\BrowserCom.targets" />
+  <Import Project="..\..\build\NullableEnable.props" />
+  <Import Project="..\..\build\MicroCOM.props" />
+  <Import Project="..\HostBuildInfo.targets" />
+</Project>

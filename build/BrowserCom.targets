@@ -19,9 +19,14 @@
     <Compile Include="$(MSBuildThisFileDirectory)..\interop\Avalonia.Rust.BrowserCom\Shadow\ComInteropShadow.cs"
              Link="BrowserCom\ComInteropShadow.cs" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\interop\Avalonia.Rust.BrowserCom\Avalonia.Rust.BrowserCom.csproj" />
-    <!-- The analyzer runs in the compiler and is not part of the published app. -->
+    <!--
+      The analyzer runs in the compiler and is not part of the published app.
+      Its target framework is named explicitly: NetWasm.Sdk otherwise sends
+      analyzer references to netstandard2.0, which the generator does not build.
+    -->
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\interop\Avalonia.Rust.BrowserCom.Generator\Avalonia.Rust.BrowserCom.Generator.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all"
+                      SetTargetFramework="TargetFramework=$(AvsCurrentTargetFramework)" SkipGetTargetFrameworkProperties="true"
                       GlobalPropertiesToRemove="PublishAot;PublishTrimmed;SelfContained;RuntimeIdentifier;RuntimeFrameworkVersion" />
     <CompilerVisibleProperty Include="BrowserComSdkGeneratorPath" />
     <!-- Semicolon-separated families (interface name without its version
@@ -35,6 +40,13 @@
           Condition="'$(EnableBrowserCom)' == 'true'">
     <ItemGroup>
       <_BrowserComSdkGenerator Include="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.Interop.ComInterfaceGenerator'" />
+      <!--
+        A framework whose reference pack ships no COM generator (NetWasm.App)
+        uses the one in the SDK's own Microsoft.NETCore.App targeting pack.
+      -->
+      <_BrowserComSdkGenerator Condition="'@(_BrowserComSdkGenerator)' == ''"
+                               Include="$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\$(BundledNETCoreAppPackageVersion)\analyzers\dotnet\cs\Microsoft.Interop.ComInterfaceGenerator.dll" />
+      <_BrowserComSdkGenerator Remove="@(_BrowserComSdkGenerator)" Condition="!Exists('%(FullPath)')" />
     </ItemGroup>
     <Error Condition="'@(_BrowserComSdkGenerator)' == ''"
            Text="Browser COM requires the .NET SDK COM source generator." />

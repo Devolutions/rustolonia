@@ -953,6 +953,8 @@ version = "0.1.0"
     Assert-True ((Get-RidTargetInfo -Rid linux-musl-x64).Triple -eq 'x86_64-unknown-linux-musl') 'The musl asset must select the musl Rust target.'
     Assert-Throws { Get-HostAssetName -Version '1.2.3' -Rid ios-arm64 -Linkage Static } 'Only desktop RIDs'
     Assert-Throws { Get-HostAssetName -Version '1.2.3' -Rid $script:BrowserHostRid -Linkage Static } 'Only desktop RIDs'
+    Assert-True ((Get-HostAssetName -Version '1.2.3' -Rid $script:NetWasmHostRid) -eq 'rustolonia-host-1.2.3-browser-netwasm.tar.gz') 'The NetWasm host must have its own release asset.'
+    Assert-Throws { Get-HostAssetName -Version '1.2.3' -Rid $script:NetWasmHostRid -Linkage Static } 'Only desktop RIDs'
     Assert-True ((Get-RidTargetInfo -Rid win-x64).StaticHostFileName -eq 'rustolonia_host.lib') 'Windows static hosts must be .lib archives.'
     Assert-True ((Get-RidTargetInfo -Rid linux-arm64).StaticHostFileName -eq 'librustolonia_host.a') 'Unix static hosts must be .a archives.'
     $muslStage = Join-Path $scratch 'musl-static-provenance'
@@ -1085,13 +1087,14 @@ version = "0.1.0"
         "$('7' * 64)  $(Get-HostAssetName -Version '9.8.7-rc.1' -Rid $rid -Linkage Static)"
     }
     $sumsLines += "$('d' * 64)  $(Get-HostAssetName -Version '9.8.7-rc.1' -Rid $script:BrowserHostRid)"
+    $sumsLines += "$('c' * 64)  $(Get-HostAssetName -Version '9.8.7-rc.1' -Rid $script:NetWasmHostRid)"
     $sumsLines += "$('e' * 64)  $(Get-AndroidHostAssetName -Version '9.8.7-rc.1')"
     $sumsLines += "$('f' * 64)  unrelated.apk"
     $sumsFile = Join-Path $scratch 'SHA256SUMS'
     [IO.File]::WriteAllLines($sumsFile, [string[]]$sumsLines)
     & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot | Out-Null
     $checksumLines = @(Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-sys/host-checksums.txt') | Where-Object { $_ -and -not $_.StartsWith('#') })
-    Assert-True ($checksumLines.Count -eq 23) 'host-checksums.txt must list every desktop, DRM, static, musl, iOS and browser host tarball and the Android host APK.'
+    Assert-True ($checksumLines.Count -eq 24) 'host-checksums.txt must list every desktop, DRM, static, musl, iOS, browser and NetWasm host tarball and the Android host APK.'
     Assert-True (@($checksumLines | Where-Object { $_ -like '*symbols*' -or $_ -like '*unrelated*' }).Count -eq 0) 'host-checksums.txt must not list symbol tarballs or other files.'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Select-Object -Skip 2))
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-win-x64'
@@ -1099,6 +1102,8 @@ version = "0.1.0"
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-iossimulator-arm64'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*-browser-wasm.tar.gz' }))
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-browser-wasm'
+    [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*-browser-netwasm.tar.gz' }))
+    Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-browser-netwasm'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*-android.apk' }))
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-android\.apk'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*linux-arm64-drm.tar.gz' }))
@@ -1121,12 +1126,12 @@ version = "0.1.0"
     $releaseWarnings = @(Invoke-ChecksumsFromTestRelease $sumsFile 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
     Assert-True ($releaseWarnings.Count -eq 0) 'Recovering a complete release must not warn about missing hosts.'
     $checksumLines = @(Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-sys/host-checksums.txt') | Where-Object { $_ -and -not $_.StartsWith('#') })
-    Assert-True ($checksumLines.Count -eq 23) 'Complete release recovery must retain every host.'
+    Assert-True ($checksumLines.Count -eq 24) 'Complete release recovery must retain every host.'
 
-    $desktopOnlySums = @($sumsLines | Where-Object { $_ -notlike '*-ios*.tar.gz' -and $_ -notlike '*-browser-wasm.tar.gz' -and $_ -notlike '*-drm.tar.gz' -and $_ -notlike '*-static.tar.gz' -and $_ -notlike '*.apk' })
+    $desktopOnlySums = @($sumsLines | Where-Object { $_ -notlike '*-ios*.tar.gz' -and $_ -notlike '*-browser-wasm.tar.gz' -and $_ -notlike '*-browser-netwasm.tar.gz' -and $_ -notlike '*-drm.tar.gz' -and $_ -notlike '*-static.tar.gz' -and $_ -notlike '*.apk' })
     [IO.File]::WriteAllLines($sumsFile, [string[]]$desktopOnlySums)
     $releaseWarnings = @(Invoke-ChecksumsFromTestRelease $sumsFile 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
-    Assert-True ($releaseWarnings.Count -eq 6 -and $releaseWarnings[0].Message -match 'legacy desktop-only') 'Recovering a legacy release must warn about missing iOS, browser, DRM, static, musl and Android hosts.'
+    Assert-True ($releaseWarnings.Count -eq 7 -and $releaseWarnings[0].Message -match 'legacy desktop-only') 'Recovering a legacy release must warn about missing iOS, browser, NetWasm, DRM, static, musl and Android hosts.'
     $checksumLines = @(Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-sys/host-checksums.txt') | Where-Object { $_ -and -not $_.StartsWith('#') })
     Assert-True ($checksumLines.Count -eq 6) 'Legacy release recovery must retain the desktop hosts.'
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-ios-arm64'

@@ -31,6 +31,30 @@
     {
       "path": "avalonia-patches/avalonia-background-launch.patch",
       "sha256": "aa56b6df58de206f8b8ae9aedc680744296075c50c935521a25e999ba1beb809"
+    },
+    {
+      "path": "avalonia-patches/avalonia-browser-jsexception.patch",
+      "sha256": "2eaf1f5b414e5134c81472c306fad0d2620d52f9b342d7bdf2aced66f2f28c9d"
+    },
+    {
+      "path": "avalonia-patches/avalonia-netwasm-enum-accessors.patch",
+      "sha256": "80aa60581e39ba5e8979716141dfa9c84288e3d51a91819566fd63322ee6d530"
+    },
+    {
+      "path": "avalonia-patches/avalonia-netwasm-commandbar.patch",
+      "sha256": "37c8bb35bc3c962f6eedbc5c46113265cbfbf51521b14de6e038aa8b9b636da9"
+    },
+    {
+      "path": "avalonia-patches/avalonia-browser-webgl-switch.patch",
+      "sha256": "d1cc7b2beb477447109acdede438af985f302193213355a47d23b09380db574a"
+    },
+    {
+      "path": "avalonia-patches/avalonia-browser-thread-detection.patch",
+      "sha256": "7bc7a9fd9f6c2c668184929f5e7bdf27876350fb3f47ee5767988c16713d4e43"
+    },
+    {
+      "path": "avalonia-patches/avalonia-netwasm-layout-loop.patch",
+      "sha256": "39e9ccbab9c29552c02b8ade3c8dcb251edf80704abda0ac868bdaa2efb480a8"
     }
   ],
   "schemas": {

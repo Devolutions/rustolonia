@@ -1,0 +1,63 @@
+<Project Sdk="NetWasm.Sdk/0.15.2">
+  <!--
+    The prebuilt NetWasm browser host's project
+    (rustolonia-host-<version>-browser-netwasm.tar.gz, made by
+    rust/package-netwasm-host.ps1). It compiles the packaged host with
+    NetWasm and links a Rust app into it, without Avalonia's source:
+
+      host/Avalonia.Host.dll   the host, compiled from host/NetWasm
+      lib/*.dll                the Avalonia, interop and BrowserCom
+                               assemblies it was compiled against
+      packages.props           the NuGet packages it was restored with
+      avalonia/, wwwroot/      Avalonia.Browser's JavaScript and the page
+
+    build-site.py runs `dotnet publish` here with RustoloniaBrowserApp set to
+    the app's wasm32-unknown-emscripten staticlib. The NetWasm SDK and the
+    packages restore from NuGet; no Emscripten SDK or .NET workload is needed.
+
+    The NetWasm.Sdk version above must stay the host project's
+    (host/NetWasm/Avalonia.Host.NetWasm.csproj); the packager checks it.
+  -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- C# compiles nothing here (CS2008): the host assembly is prebuilt. -->
+    <NoWarn>$(NoWarn);CS2008</NoWarn>
+    <RustoloniaNetWasmAvaloniaJsDir>$(MSBuildThisFileDirectory)avalonia\</RustoloniaNetWasmAvaloniaJsDir>
+    <RustoloniaNetWasmSiteDir>$(MSBuildThisFileDirectory)wwwroot\</RustoloniaNetWasmSiteDir>
+    <_RustoloniaPrebuiltHost>$(MSBuildThisFileDirectory)host\Avalonia.Host.dll</_RustoloniaPrebuiltHost>
+    <_RustoloniaPrebuiltHostPdb>$(MSBuildThisFileDirectory)host\Avalonia.Host.pdb</_RustoloniaPrebuiltHostPdb>
+  </PropertyGroup>
+
+  <Import Project="NetWasmHost.targets" />
+  <Import Project="packages.props" />
+
+  <ItemGroup>
+    <Reference Include="$(MSBuildThisFileDirectory)lib\*.dll" Private="true" />
+  </ItemGroup>
+
+  <!--
+    The module holds the referenced assemblies' code, so, as NetWasm does for
+    project and package references (_NetWasmRemoveReferencedAssembliesFromPublish),
+    the site leaves out lib/.
+  -->
+  <Target Name="_RustoloniaRemovePrebuiltAssembliesFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.ReferenceSourceTarget)' == 'ResolveAssemblyReference' AND ('%(ResolvedFileToPublish.Extension)' == '.dll' OR '%(ResolvedFileToPublish.Extension)' == '.pdb' OR '%(ResolvedFileToPublish.Extension)' == '.xml')" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    NetWasm compiles @(IntermediateAssembly) right after CoreCompile
+    (NetWasmCompileCoreModule), and reads a PDB next to it when present, so
+    the prebuilt host takes the place of C#'s empty output.
+  -->
+  <Target Name="_RustoloniaUsePrebuiltHost" AfterTargets="CoreCompile" BeforeTargets="NetWasmCompileCoreModule">
+    <Error Condition="!Exists('$(_RustoloniaPrebuiltHost)')" Text="The prebuilt host assembly is missing: $(_RustoloniaPrebuiltHost)" />
+    <Copy SourceFiles="$(_RustoloniaPrebuiltHost)" DestinationFiles="@(IntermediateAssembly)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(_RustoloniaPrebuiltHostPdb)"
+          DestinationFiles="@(IntermediateAssembly->'%(RootDir)%(Directory)%(Filename).pdb')"
+          SkipUnchangedFiles="true" Condition="Exists('$(_RustoloniaPrebuiltHostPdb)')" />
+  </Target>
+</Project>

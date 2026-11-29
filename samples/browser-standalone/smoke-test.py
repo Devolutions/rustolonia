@@ -44,6 +44,11 @@ def find_chrome():
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    # Browsers only load ES modules (the NetWasm site's .mjs) with a
+    # JavaScript MIME type; Python's default map depends on the platform.
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      ".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm"}
+
     def log_message(self, format, *args):
         pass
 

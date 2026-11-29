@@ -860,6 +860,16 @@ to the `dotnet` invocations. The host project accepts
 file name must be `rustolonia_app.a` because the host imports
 `rustolonia_main` from the `rustolonia_app` module.
 
+By default the .NET code runs on Mono's interpreter.
+`-DotnetArgs '-p:RunAOTCompilation=true'` compiles it to WebAssembly instead.
+That code usually runs faster, but the site is about twice as large (see
+[Size](#size)). Under AOT, Mono
+binds an `[UnmanagedCallersOnly(EntryPoint)]` export only after interpreted
+code has loaded its address
+([dotnet/runtime#95087](https://github.com/dotnet/runtime/issues/95087)), so
+the host's `Program.BindExports` does that in a `DynamicMethod` before Rust
+runs.
+
 ### Application shape
 
 A browser app is a `staticlib` crate exporting `rustolonia_main`. It shows its
@@ -991,3 +1001,161 @@ site in headless Chrome until the app logs that its view is up.
 - The host renders into the element with id `out`
   (`AvnApplication.BrowserMainDivId`); customize `host/Browser/wwwroot`
   to restyle the page or its splash screen.
+
+## Browser (NetWasm, experimental)
+
+[NetWasm](https://www.netwasm.com/) compiles .NET ahead of time into a single
+WebAssembly module, without Mono or `dotnet.js`. `host/NetWasm` is a second
+browser host built with it. It runs the same `staticlib` apps as the
+[Mono browser host](#browser-webassembly) and shares that host's code paths
+(`AVN_HOST_BROWSER`), with `AVN_HOST_NETWASM` for what differs.
+
+NetWasm's compiler and SDK are under the
+[NetWasm Community License](https://github.com/zion-sati/NetWasm/blob/main/LICENSE.md),
+which is free only below a company size and revenue threshold; its runtime and
+JavaScript host are MIT. Check the license before you ship with it.
+
+### Requirements
+
+- `rustup target add wasm32-unknown-emscripten`
+- a .NET 10 SDK. NetWasm's SDK and toolchain restore from NuGet; the
+  `wasm-tools` workload and the Emscripten SDK are not needed.
+
+### Build and run
+
+```powershell
+pwsh rust/build-netwasm.ps1 -Serve            # the bundled counter sample
+pwsh rust/build-netwasm.ps1 -Package my-app   # any staticlib crate in the workspace
+```
+
+The script builds the crate for `wasm32-unknown-emscripten` with
+`panic = "abort"`, bundles Avalonia.Browser's JavaScript, and publishes
+`host/NetWasm` with the archive linked in, into
+`rust/target/browser-netwasm/publish`.
+
+A Release build of the sample takes about 50 minutes: about 28 minutes to
+compile and about 20 minutes for `wasm-opt -Oz` on the 115 MB module. For
+iteration, pass `-DotnetArgs '-p:NetWasmOptimization=O0'`. That skips
+`wasm-opt` and recompiles only changed methods, so a rebuild takes about
+10 minutes.
+
+### How the host works
+
+- The host is a NetWasm `JsModule`, not a command program: NetWasm ends a
+  program's exports when `Main` returns, and Avalonia's JavaScript keeps
+  calling C# after start-up. `wwwroot/main.mjs` opens the module, then calls
+  the `RustoloniaStart` export (`NetWasmEntry.cs`), which calls
+  `rustolonia_main`.
+- Avalonia.Browser's JavaScript reaches C# through .NET's browser runtime API
+  (`globalThis.getDotnetRuntime`). `main.mjs` provides the part it uses:
+  - `getAssemblyExports`, backed by the module's exports;
+  - views of linear memory, from a `Span<byte>` that C# passes to JavaScript;
+  - `Module._malloc`.
+- The Rust archive is linked as a `NativeLibrary` named `rustolonia_app`.
+- NetWasm replaces WebGL with stand-ins, so the host renders with
+  `BrowserRenderingMode.Software2D`. It sets the `Avalonia.Browser.IsWebGlSupported`
+  feature switch to false, which leaves the WebGL render target out of the module.
+- COM interop uses BrowserCom, as on Mono: NetWasm implements neither
+  `ComWrappers` nor `IDynamicInterfaceCastable`.
+
+### Prebuilt NetWasm host
+
+NetWasm compiles the host, Avalonia, the BCL and the Rust app into one module
+in a single step, with no separate link step that could take another Rust app
+later. Releases therefore ship a build kit rather than a relink kit:
+`rustolonia-host-<version>-browser-netwasm.tar.gz`, pinned in
+`rustolonia-sys`'s `host-checksums.txt`. It holds everything that compile
+needs except the Rust app, already compiled to .NET assemblies, so consumers
+need Rust and the .NET SDK but not Avalonia's source, its patches or Bun.
+`python3 samples/browser-standalone/build.py --netwasm` builds an app with it
+([samples/browser-standalone](../samples/browser-standalone/README.md#netwasm-experimental)).
+
+`rust/package-netwasm-host.ps1` builds `host/NetWasm`'s C# only: its
+`RustoloniaNetWasmKitAssemblies` target runs with `_NetWasmBuildsModule=false`,
+which turns off NetWasm's compile, and copies the assemblies NetWasm would
+link. The kit contains:
+
+| Path | Contents |
+| --- | --- |
+| `Avalonia.Host.NetWasm.csproj` | a NetWasm project ([rust/browser-netwasm](browser-netwasm/Avalonia.Host.NetWasm.csproj)) that compiles nothing itself and hands NetWasm the prebuilt host after `CoreCompile` |
+| `NetWasmHost.targets` | what it shares with `host/NetWasm`: the module type, the WebGL switch, the Rust `NativeLibrary` and the page |
+| `packages.props` | the NuGet packages `host/NetWasm` restored that bring assemblies or archives (SkiaSharp, HarfBuzzSharp, their WebAssembly archives, MicroCom.Runtime), at exact versions |
+| `host/`, `lib/` | `Avalonia.Host.dll` and the Avalonia, interop and BrowserCom assemblies, with PDBs |
+| `avalonia/`, `wwwroot/` | Avalonia.Browser's JavaScript and the page |
+| `Directory.Build.props`/`.targets` | keep the consumer's MSBuild settings and central package management out |
+| `build-site.py` | the consumer build step |
+| `host-manifest.json` | version, ABI fingerprint, NetWasm SDK version, and the SHA-256 of every file |
+
+`build-site.py <staticlib> <out> <version> <abi>` checks the inventory, the
+version and ABI fingerprint, then runs `dotnet publish` on the project with
+`RustoloniaBrowserApp` set to the archive. NetWasm's intermediate files and
+compiler cache go to `.rustolonia-netwasm-work` next to `<out>`
+(`--artifacts-path`), so the kit stays unchanged and later builds are faster.
+`RUSTOLONIA_NETWASM_OPTIMIZATION` sets `NetWasmOptimization` (for example
+`O0`).
+
+The release workflow packages the kit, builds `samples/browser-standalone`
+with it from nuget.org alone, and loads the site in headless Chrome. The
+kit, like the Mono one, is for code-first apps (see the browser host's
+[limitations](#limitations)).
+
+### Compiler workarounds
+
+NetWasm 0.15.2 needed these changes. Each one keeps behavior the same on the
+other hosts:
+
+| Change | NetWasm problem |
+| --- | --- |
+| BrowserCom generator pins strings directly (`fixed (void* p = s)`) | NW1002 pinning `Utf16StringMarshaller.GetPinnableReference` in COM proxies ([zion-sati/NetWasm#269](https://github.com/zion-sati/NetWasm/issues/269)) |
+| `avalonia-netwasm-enum-accessors.patch` | NW1002 for function-pointer calls on enums from another assembly ([#268](https://github.com/zion-sati/NetWasm/issues/268)) |
+| `avalonia-netwasm-commandbar.patch` | NW1011, part of `CommandBar.UpdateDynamicOverflow` not emitted at `Oz` ([#271](https://github.com/zion-sati/NetWasm/issues/271)) |
+| `avalonia-browser-jsexception.patch` | NW1004, `JSException` declared in another namespace ([#270](https://github.com/zion-sati/NetWasm/issues/270)) |
+| `avalonia-browser-webgl-switch.patch` | `eglGetProcAddress` cannot be linked |
+| `avalonia-browser-thread-detection.patch` | no reflection metadata |
+| `avalonia-netwasm-layout-loop.patch` | at `O0`, a `break` on a `\|\|` condition inside `try`/`finally` restarts the loop ([#272](https://github.com/zion-sati/NetWasm/issues/272)) |
+
+`build/BrowserCom.targets` also takes the COM source generator from the .NET
+SDK, because NetWasm.App's reference pack does not ship one.
+
+### Size
+
+The sample's published site, Release, without source maps:
+
+| Host | Files | Uncompressed | gzip -9 | Brotli -11 |
+| --- | --- | --- | --- | --- |
+| Mono, interpreter (`rust/build-browser.ps1`) | 53 | 23.4 MB | 6.75 MB | 5.04 MB |
+| Mono, AOT (`-DotnetArgs '-p:RunAOTCompilation=true'`) | 53 | 66.1 MB | 15.73 MB | 9.92 MB |
+| NetWasm (`rust/build-netwasm.ps1`) | 24 | 84.0 MB | 11.41 MB | 5.70 MB |
+
+Mono's interpreter build ships compact IL. NetWasm, like Mono's AOT build,
+compiles everything reachable to WebAssembly. Little of Avalonia can be trimmed
+away, because the Rust app can call any member of the host's projection, so
+the whole projected API stays reachable.
+
+Most of the NetWasm site is two files:
+
+- `Avalonia.Host.wasm`: 66.3 MB uncompressed, 5.1 MB with Brotli;
+- `Avalonia.Host.wasm.type-symbols`: 16.4 MB uncompressed. The page loads it
+  at start-up because Avalonia reads type names.
+
+Both SDKs already apply the same size-oriented feature switches by default:
+`UseSystemResourceKeys`, size-optimized LINQ, and no debugger, EventSource,
+metrics or HTTP activity support. Linking Mono at `-Oz` instead of the
+default `-O2` makes `dotnet.native.wasm` slightly larger.
+`StackTraceSupport=false` and `InvariantTimezone=true` save about 1% of the
+Mono site with Brotli, at the cost of stack traces and local time.
+
+Serve the site with Brotli to keep it close to Mono's size.
+
+### Limitations
+
+- Experimental. Pull-request CI does not build the host; the release
+  workflow builds the [prebuilt host](#prebuilt-netwasm-host) and runs a
+  sample with it.
+- NetWasm deploys no reflection metadata. Avalonia features that look up
+  members at run time, such as reflection bindings, throw
+  `PlatformNotSupportedException`. Code-first apps and compiled bindings work.
+- NetWasm 0.15 has miscompiled some code shapes silently, so code paths beyond
+  the sample may need more workarounds.
+- Rendering is software only, and there are no threads.
+- The Mono host's other limitations also apply.

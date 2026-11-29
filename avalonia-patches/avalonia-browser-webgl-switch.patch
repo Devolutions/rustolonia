@@ -1,0 +1,27 @@
+diff --git a/src/Browser/Avalonia.Browser/Rendering/WebRenderTarget.cs b/src/Browser/Avalonia.Browser/Rendering/WebRenderTarget.cs
+index b11f084bd2..244462a7a0 100644
+--- a/src/Browser/Avalonia.Browser/Rendering/WebRenderTarget.cs
++++ b/src/Browser/Avalonia.Browser/Rendering/WebRenderTarget.cs
+@@ -27,13 +27,21 @@ abstract partial class BrowserRenderTarget(JSObject js)
+         if (js == null)
+             return null;
+         var type = js.GetPropertyAsString("renderTargetType");
+-        if (type == "webgl")
++        if (type == "webgl" && IsWebGlSupported)
+             return new BrowserWebGlRenderTarget(js, sizeGetter);
+         if (type == "software")
+             return new BrowserSoftwareRenderTarget(js, sizeGetter);
+         throw new NotSupportedException(type);
+     }
+     
++    // A runtime that cannot link WebGL (NetWasm stubs it out and provides no
++    // eglGetProcAddress) sets this switch to false with Trim="true", so an
++    // ahead-of-time compiler leaves the WebGL target and its native imports
++    // out. The app must then use BrowserRenderingMode.Software2D.
++    [System.Diagnostics.CodeAnalysis.FeatureSwitchDefinition("Avalonia.Browser.IsWebGlSupported")]
++    private static bool IsWebGlSupported { get; } =
++        !AppContext.TryGetSwitch("Avalonia.Browser.IsWebGlSupported", out var supported) || supported;
++
+     public abstract IPlatformGraphicsContext? PlatformGraphicsContext { get; }
+ 
+     protected void UpdateSize(PixelSize size)
