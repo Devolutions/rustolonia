@@ -171,11 +171,17 @@ impl LocalizationResources {
         self.apply_updates(revision, updates)
     }
 
-    /// Returns the active culture identifier.
+    /// Returns the active culture identifier, recording a reactive dependency
+    /// when called inside an [`Effect`](crate::Effect) or [`Memo`](crate::Memo).
     pub fn culture(&self) -> String {
         Signal::<String>::try_from_raw(self.state.current_culture)
             .expect("LocalizationResources::culture must be called on the UI thread")
             .get()
+    }
+
+    /// Returns the reactive [`Signal<String>`] tracking the active culture identifier.
+    pub fn culture_signal(&self) -> Result<Signal<String>> {
+        Signal::<String>::try_from_raw(self.state.current_culture)
     }
 
     /// Creates a reactive string signal, returning an error if the key has no
@@ -243,14 +249,23 @@ fn localized_value(
     key: &str,
     culture: &str,
 ) -> Result<String> {
+    let key_owned = key.to_string();
+    let mut candidate = culture;
+    loop {
+        if let Some(value) = catalog
+            .values
+            .get(&(candidate.to_string(), key_owned.clone()))
+        {
+            return Ok(value.clone());
+        }
+        let Some(pos) = candidate.rfind(['-', '_']) else {
+            break;
+        };
+        candidate = &candidate[..pos];
+    }
     catalog
         .values
-        .get(&(culture.to_string(), key.to_string()))
-        .or_else(|| {
-            catalog
-                .values
-                .get(&(state.default_culture.clone(), key.to_string()))
-        })
+        .get(&(state.default_culture.clone(), key_owned))
         .cloned()
         .ok_or_else(|| Error::MissingResource {
             key: key.to_string(),
@@ -978,6 +993,63 @@ impl AppContext {
             .map(resource_value)
             .transpose()
     }
+
+    /// Sets an entry in `Application.Current.Resources` (for example Avalonia
+    /// `FluentTheme` chrome strings such as `StringTextFlyoutCutText`). Passing
+    /// `Variant::None` removes the key. UI thread only.
+    pub fn set_resource(
+        &self,
+        key: impl AsRef<str>,
+        value: impl Into<crate::Variant>,
+    ) -> Result<()> {
+        let key = encode_non_empty_utf16(key.as_ref())?;
+        let abi_value = value.into().to_abi()?;
+        Ok(self
+            .application
+            .set_application_resource(&key, *abi_value)?)
+    }
+
+    /// Removes an entry previously set in `Application.Current.Resources`. UI thread only.
+    pub fn remove_resource(&self, key: impl AsRef<str>) -> Result<()> {
+        self.set_resource(key, crate::Variant::None)
+    }
+
+    /// Returns the host's initial system/OS culture tag (for example `"fr-CA"`
+    /// or `"en-US"`), or an empty string under invariant globalization.
+    pub fn system_culture(&self) -> Result<String> {
+        Ok(self.application.system_culture()?)
+    }
+
+    /// Returns the host's active formatting culture (`CultureInfo.CurrentCulture.Name`).
+    pub fn current_culture(&self) -> Result<String> {
+        Ok(self.application.current_culture()?)
+    }
+
+    /// Returns the host's active UI culture (`CultureInfo.CurrentUICulture.Name`).
+    pub fn current_ui_culture(&self) -> Result<String> {
+        Ok(self.application.current_ui_culture()?)
+    }
+
+    /// Sets both the host's formatting and UI cultures (`CurrentCulture`,
+    /// `CurrentUICulture`, and `DefaultThreadCurrent*`). Returns `E_NOTIMPL`
+    /// when the host was built with invariant globalization.
+    pub fn set_culture(&self, culture: impl AsRef<str>) -> Result<()> {
+        let culture = encode_non_empty_utf16(culture.as_ref())?;
+        Ok(self.application.set_current_culture(&culture, None)?)
+    }
+
+    /// Sets the host's formatting culture and UI culture independently.
+    pub fn set_cultures(
+        &self,
+        culture: impl AsRef<str>,
+        ui_culture: impl AsRef<str>,
+    ) -> Result<()> {
+        let culture = encode_non_empty_utf16(culture.as_ref())?;
+        let ui_culture = encode_non_empty_utf16(ui_culture.as_ref())?;
+        Ok(self
+            .application
+            .set_current_culture(&culture, Some(&ui_culture))?)
+    }
 }
 
 /// Environment variable that explicitly overrides native host discovery.
@@ -1221,6 +1293,44 @@ impl App {
         Ok(self)
     }
 
+    /// Returns the host's initial system/OS culture tag (for example `"fr-CA"`
+    /// or `"en-US"`), or an empty string under invariant globalization.
+    pub fn system_culture(&self) -> Result<String> {
+        Ok(self.application.system_culture()?)
+    }
+
+    /// Sets the host's formatting and UI culture before Avalonia initializes,
+    /// without consuming `self` so callers can gracefully fall back on
+    /// `E_NOTIMPL` (for example on invariant-globalization hosts) or invalid tags.
+    pub fn set_culture(&self, culture: impl AsRef<str>) -> Result<()> {
+        let culture = encode_non_empty_utf16(culture.as_ref())?;
+        Ok(self.application.set_current_culture(&culture, None)?)
+    }
+
+    /// Sets the host's formatting and UI cultures independently before Avalonia
+    /// initializes, without consuming `self`.
+    pub fn set_cultures(
+        &self,
+        culture: impl AsRef<str>,
+        ui_culture: impl AsRef<str>,
+    ) -> Result<()> {
+        let culture = encode_non_empty_utf16(culture.as_ref())?;
+        let ui_culture = encode_non_empty_utf16(ui_culture.as_ref())?;
+        Ok(self
+            .application
+            .set_current_culture(&culture, Some(&ui_culture))?)
+    }
+
+    /// Fluent wrapper over [`App::set_culture`] that sets the host's formatting
+    /// and UI culture before Avalonia initializes.
+    ///
+    /// Use [`App::set_culture`] instead if you want to recover from `E_NOTIMPL`
+    /// or invalid culture tags without losing `App`.
+    pub fn with_culture(self, culture: impl AsRef<str>) -> Result<Self> {
+        self.set_culture(culture)?;
+        Ok(self)
+    }
+
     /// Starts macOS as an Accessory application without launch activation or a Dock icon.
     ///
     /// Call before [`App::run`], not in its callback. For strict no-flash bundled
@@ -1322,10 +1432,14 @@ fn process_startup_arguments() -> Vec<String> {
 }
 
 fn encode_application_name(name: &str) -> Result<Vec<u16>> {
-    if name.trim().is_empty() || name.contains('\0') {
+    encode_non_empty_utf16(name)
+}
+
+fn encode_non_empty_utf16(value: &str) -> Result<Vec<u16>> {
+    if value.trim().is_empty() || value.contains('\0') {
         return Err(sys::Error(sys::E_INVALIDARG).into());
     }
-    Ok(name.encode_utf16().chain(Some(0)).collect())
+    Ok(value.encode_utf16().chain(Some(0)).collect())
 }
 
 /// Publishes the startup arguments before the managed lifetime starts.
@@ -1530,6 +1644,30 @@ mod localization_tests {
         assert_eq!(first.get(), "Un");
         assert_eq!(second.get(), "Deuxieme");
         effect.dispose();
+    }
+
+    #[test]
+    fn bcp47_parent_fallback_and_culture_signal_track_changes() {
+        let resources = LocalizationResources::new("en-US").unwrap();
+        resources.insert("en-US", "save", "Save").unwrap();
+        resources.insert("fr", "save", "Enregistrer").unwrap();
+        resources.insert("fr-CA", "color", "Couleur (CA)").unwrap();
+        resources.insert("en-US", "color", "Color").unwrap();
+
+        let culture_sig = resources.culture_signal().unwrap();
+        let save = resources.string_signal("save").unwrap();
+        let color = resources.string_signal("color").unwrap();
+        assert_eq!(culture_sig.get(), "en-US");
+        assert_eq!(save.get(), "Save");
+
+        resources.set_culture("fr-CA").unwrap();
+        assert_eq!(culture_sig.get(), "fr-CA");
+        assert_eq!(save.get(), "Enregistrer");
+        assert_eq!(color.get(), "Couleur (CA)");
+
+        resources.set_culture("fr-FR").unwrap();
+        assert_eq!(save.get(), "Enregistrer");
+        assert_eq!(color.get(), "Color");
     }
 }
 

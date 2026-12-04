@@ -115,6 +115,11 @@ fn builders_create_a_real_window_through_nativeaot() {
     let menu_opened = Arc::new(AtomicBool::new(false));
     let menu_opened_from_handler = menu_opened.clone();
     let app = App::load(host_path()).unwrap();
+    let _initial_sys_culture = app.system_culture().unwrap();
+    // Non-consuming `set_culture` lets callers recover from invalid tags or `E_NOTIMPL`
+    // without losing `app`.
+    assert!(app.set_culture("invalid/culture").is_err());
+    app.set_culture("fr-FR").unwrap();
 
     app.run(move |scope| {
         assert!(scope.check_access()?);
@@ -763,6 +768,99 @@ fn builders_create_a_real_window_through_nativeaot() {
             "save",
         )?;
         assert!(shortcut_id > 0);
+
+        // End-to-end NativeAOT i18n verification: culture ABI, FluentTheme resource override,
+        // AccessText, AutomationProperties, FlowDirection, reactive content closure, and reactive MenuBar.
+        {
+            use rustolonia::{
+                AccessText, AccessibilityView, AutomationProperties, FlowDirection, MenuBar,
+                ResourceValue, Signal,
+            };
+
+            let original_culture = scope.current_culture()?;
+            let _sys_culture = scope.system_culture()?;
+            scope.set_culture("fr-FR")?;
+            assert_eq!(scope.current_culture()?, "fr-FR");
+            assert_eq!(scope.current_ui_culture()?, "fr-FR");
+            if !original_culture.is_empty() {
+                scope.set_culture(&original_culture)?;
+            }
+
+            scope.set_resource("StringTextFlyoutCutText", "Couper")?;
+            assert_eq!(
+                scope.find_resource("StringTextFlyoutCutText", ThemeVariant::Default)?,
+                Some(ResourceValue::String("Couper".to_string()))
+            );
+            scope.remove_resource("StringTextFlyoutCutText")?;
+            assert_eq!(
+                scope.find_resource("StringTextFlyoutCutText", ThemeVariant::Default)?,
+                Some(ResourceValue::String("Cut".to_string()))
+            );
+
+            let access = AccessText::el().text("_Enregistrer").build(scope)?;
+            assert_eq!(access.access_key()?.as_deref(), Some("E"));
+
+            let lang = Signal::new("en");
+            let i18n_button = Button::el()
+                .content(move || {
+                    if lang.get() == "fr" {
+                        "Enregistrer"
+                    } else {
+                        "Save"
+                    }
+                })
+                .automation_properties_name(move || {
+                    if lang.get() == "fr" {
+                        "Bouton Enregistrer"
+                    } else {
+                        "Save Button"
+                    }
+                })
+                .automation_properties_accessibility_view(AccessibilityView::Control)
+                .flow_direction(FlowDirection::RightToLeft)
+                .build(scope)?;
+            assert_eq!(
+                AutomationProperties::name(&i18n_button)?.as_deref(),
+                Some("Save Button")
+            );
+            assert_eq!(i18n_button.flow_direction()?, FlowDirection::RightToLeft);
+
+            let i18n_menu = MenuBar::new()
+                .submenu(
+                    move || {
+                        if lang.get() == "fr" {
+                            "_Fichier"
+                        } else {
+                            "_File"
+                        }
+                    },
+                    |file| {
+                        file.action(
+                            move || {
+                                if lang.get() == "fr" {
+                                    "_Ouvrir"
+                                } else {
+                                    "_Open"
+                                }
+                            },
+                            Some(Shortcut::primary(Key::O)),
+                            || {},
+                        );
+                    },
+                )
+                .build(scope)?;
+            lang.set("fr");
+            assert_eq!(
+                i18n_button.automation_properties_name()?.as_deref(),
+                Some("Bouton Enregistrer")
+            );
+            let content_tb = i18n_button
+                .content()?
+                .and_then(|c| c.cast::<TextBlock>())
+                .expect("Button content should be a TextBlock");
+            assert_eq!(content_tb.text()?.as_deref(), Some("Enregistrer"));
+            drop(i18n_menu);
+        }
 
         scope.mount(window.clone())?;
         called_from_handler.store(true, Ordering::SeqCst);

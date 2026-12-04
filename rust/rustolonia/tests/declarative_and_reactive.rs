@@ -1666,3 +1666,142 @@ fn typed_dates_times_decimals_flags_and_safe_callback_wrappers_work_purely_in_ru
         .async_populator(async_pop);
     let _popup: El<Popup> = Popup::el().custom_popup_placement_callback(placement_cb);
 }
+
+#[test]
+fn i18n_reactive_content_access_text_automation_and_flow_direction_compile() {
+    use rustolonia::{
+        AccessText, AccessibilityView, AutomationLiveSetting, FlowDirection, MenuItem, TabItem,
+    };
+
+    let lang = Signal::new("en");
+    let count = Signal::new(3_usize);
+    let label_path = PropertyPath::read_only(move || {
+        Ok(if lang.get() == "fr" {
+            "Enregistrer".to_string()
+        } else {
+            "Save".to_string()
+        })
+    });
+
+    // Reactive closures, fmt!(), and PropertyPath<String> work directly in content/header/on_content/off_content.
+    let _button: El<Button> = Button::el()
+        .content(move || {
+            if lang.get() == "fr" {
+                "Capturer"
+            } else {
+                "Capture"
+            }
+        })
+        .tool_tip_tip(fmt!("Items: {}", count.get()))
+        .automation_properties_name(move || {
+            if lang.get() == "fr" {
+                "Bouton de capture"
+            } else {
+                "Capture button"
+            }
+        })
+        .automation_properties_accessibility_view(AccessibilityView::Control)
+        .automation_properties_live_setting(AutomationLiveSetting::Polite)
+        .flow_direction(FlowDirection::RightToLeft);
+
+    let _button_path: El<Button> = Button::el().content(label_path);
+    let _button_fmt: El<Button> = Button::el().content(fmt!("Count: {}", count.get()));
+
+    let _menu_item: El<MenuItem> = MenuItem::el().header(AccessText::el().text(move || {
+        if lang.get() == "fr" {
+            "_Enregistrer"
+        } else {
+            "_Save"
+        }
+    }));
+
+    let _tab_item: El<TabItem> = TabItem::el()
+        .header(move || {
+            if lang.get() == "fr" {
+                "Général"
+            } else {
+                "General"
+            }
+        })
+        .content(move || {
+            if lang.get() == "fr" {
+                "Contenu"
+            } else {
+                "Content"
+            }
+        });
+
+    let _toggle: El<ToggleSwitch> = ToggleSwitch::el()
+        .on_content(move || if lang.get() == "fr" { "Activé" } else { "On" })
+        .off_content(move || {
+            if lang.get() == "fr" {
+                "Désactivé"
+            } else {
+                "Off"
+            }
+        });
+
+    let _window: El<Window> = Window::el()
+        .title(move || {
+            if lang.get() == "fr" {
+                "Fenêtre"
+            } else {
+                "Window"
+            }
+        })
+        .flow_direction(FlowDirection::LeftToRight);
+
+    let sheet = StyleSheet::new().rule(
+        Style::select("TextBlock")
+            .flow_direction(FlowDirection::RightToLeft)
+            .font_family("Inter, Arial"),
+    );
+    let json = sheet.to_json();
+    assert!(
+        json.contains("\"prop\":\"flowDirection\",\"value\":1"),
+        "{json}"
+    );
+    assert!(
+        json.contains("\"prop\":\"fontFamily\",\"value\":\"Inter, Arial\""),
+        "{json}"
+    );
+}
+
+#[test]
+fn nested_signal_reads_inside_signal_with_and_update_track_without_refcell_panic() {
+    let items = Signal::new(vec!["crop", "arrow"]);
+    let lang = Signal::new("en");
+
+    // Reproduces the real-world i18n pattern: reading a locale signal inside Signal::with.
+    let tooltip = Memo::new(move || {
+        items.with(|order| {
+            let prefix = if lang.get() == "fr" { "Outil" } else { "Tool" };
+            format!("{prefix}: {}", order[0])
+        })
+    });
+    assert_eq!(tooltip.get(), "Tool: crop");
+
+    // Both `lang` and `items` must be tracked as reactive dependencies of `tooltip`.
+    lang.set("fr");
+    assert_eq!(tooltip.get(), "Outil: crop");
+
+    items.update(|order| {
+        let next = if lang.get_untracked() == "fr" {
+            "rogner"
+        } else {
+            "crop"
+        };
+        order[0] = next;
+    });
+    assert_eq!(tooltip.get(), "Outil: rogner");
+
+    // Reading and replacing the same signal inside `with` must not panic either.
+    let counter = Signal::new(1_i32);
+    let snapshot = counter.with(|v| {
+        let also = counter.get();
+        counter.set(*v + also);
+        *v
+    });
+    assert_eq!(snapshot, 1);
+    assert_eq!(counter.get(), 2);
+}

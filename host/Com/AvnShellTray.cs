@@ -79,7 +79,7 @@ internal sealed partial class AvnShellTray : IAvnShellTray, IDisposable
     }
 
     public int UpdateMenuItem(int id, string? header, int flags) =>
-        Run(_ => _menu.Update(id, header, flags & TrayFlags));
+        Run(_ => _menu.Update(id, header, flags & (TrayFlags | NativeMenuTree.FlagPreserveState)));
 
     public int Remove() => Run(_ => Dispose());
 

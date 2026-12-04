@@ -11,6 +11,9 @@ namespace Avalonia.Host.Com;
 public partial interface IAvnControlFactory
 {
     [PreserveSig]
+    int CreateAccessText(out IAvnAccessText? value);
+
+    [PreserveSig]
     int CreateArc(out IAvnArc? value);
 
     [PreserveSig]
@@ -302,6 +305,9 @@ public partial interface IAvnControlFactory
     int CreateWrapPanel(out IAvnWrapPanel? value);
 
     [PreserveSig]
+    int GetAutomationPropertiesStatics(out IAvnAutomationPropertiesStatics? value);
+
+    [PreserveSig]
     int GetCanvasStatics(out IAvnCanvasStatics? value);
 
     [PreserveSig]
@@ -333,6 +339,21 @@ public partial interface IAvnControlFactory
 [GeneratedComClass]
 public sealed partial class AvnControlFactory : IAvnControlFactory
 {
+    public int CreateAccessText(out IAvnAccessText? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnAccessText)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Primitives.AccessText())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int CreateArc(out IAvnArc? value)
     {
         value = null;
@@ -1786,6 +1807,12 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         {
             return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
         }
+    }
+
+    public int GetAutomationPropertiesStatics(out IAvnAutomationPropertiesStatics? value)
+    {
+        value = new AvnAutomationPropertiesStatics();
+        return global::Avalonia.Host.HResults.S_OK;
     }
 
     public int GetCanvasStatics(out IAvnCanvasStatics? value)

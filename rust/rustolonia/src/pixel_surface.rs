@@ -26,7 +26,7 @@
 //! # Ok(()) }
 //! ```
 
-use crate::{AppContext, Control, Key, Result};
+use crate::{AppContext, Control, Key, PhysicalKey, Result};
 use rustolonia_sys as sys;
 
 /// The pixel layout of a layer; both are premultiplied, 4 bytes per pixel.
@@ -197,12 +197,15 @@ impl PointerInput {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SurfaceInput {
     Pointer(PointerInput),
-    /// A key went down or up while the surface had focus. `key` is `None` for
-    /// a key the projection does not know.
+    /// A key went down or up while the surface had focus. `key` and
+    /// `physical_key` are `None` when the projection does not recognize the
+    /// code; `key_symbol` carries the layout-resolved symbol if available.
     Key {
         down: bool,
         key: Option<Key>,
+        physical_key: Option<PhysicalKey>,
         modifiers: Modifiers,
+        key_symbol: Option<String>,
     },
     /// Text typed while the surface had focus.
     Text(String),
@@ -263,11 +266,15 @@ impl SurfaceInput {
             sys::PixelSurfaceInput::Key {
                 kind,
                 key,
+                physical_key,
                 modifiers,
+                ref key_symbol,
             } => SurfaceInput::Key {
                 down: kind == 0,
                 key: Key::try_from(key).ok(),
+                physical_key: PhysicalKey::try_from(physical_key).ok(),
                 modifiers: Modifiers(modifiers),
+                key_symbol: key_symbol.clone(),
             },
             sys::PixelSurfaceInput::Text(ref text) => SurfaceInput::Text(text.clone()),
             sys::PixelSurfaceInput::Resize {

@@ -1825,6 +1825,14 @@
           "isNullable": false
         },
         {
+          "name": "FlowDirection",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FlowDirection",
+          "isNullable": false
+        },
+        {
           "name": "ContextMenu",
           "kind": "ComInterface",
           "canRead": true,
@@ -3924,6 +3932,35 @@
           "parameters": []
         }
       ]
+    },
+    {
+      "name": "IAvnAccessText",
+      "fullName": "Avalonia.Host.Com.IAvnAccessText",
+      "kind": "Class",
+      "iid": "FE2650F1-9C4A-535F-8243-FEBE9781C744",
+      "baseFullName": "Avalonia.Host.Com.IAvnTextBlock",
+      "managedFullName": "Avalonia.Controls.Primitives.AccessText",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [
+        {
+          "name": "AccessKey",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.String",
+          "isNullable": true
+        },
+        {
+          "name": "ShowAccessKey",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        }
+      ],
+      "events": []
     },
     {
       "name": "IAvnFlyoutBase",
@@ -8042,6 +8079,71 @@
   ],
   "enums": [
     {
+      "name": "AccessibilityView",
+      "fullName": "Avalonia.Automation.AccessibilityView",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "Default",
+          "value": 0
+        },
+        {
+          "name": "Raw",
+          "value": 1
+        },
+        {
+          "name": "Control",
+          "value": 2
+        },
+        {
+          "name": "Content",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "AutomationLiveSetting",
+      "fullName": "Avalonia.Automation.AutomationLiveSetting",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "Off",
+          "value": 0
+        },
+        {
+          "name": "Polite",
+          "value": 1
+        },
+        {
+          "name": "Assertive",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "IsOffscreenBehavior",
+      "fullName": "Avalonia.Automation.IsOffscreenBehavior",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "Default",
+          "value": 0
+        },
+        {
+          "name": "Onscreen",
+          "value": 1
+        },
+        {
+          "name": "Offscreen",
+          "value": 2
+        },
+        {
+          "name": "FromClip",
+          "value": 3
+        }
+      ]
+    },
+    {
       "name": "AutoCompleteFilterMode",
       "fullName": "Avalonia.Controls.AutoCompleteFilterMode",
       "isFlags": false,
@@ -10831,6 +10933,21 @@
       ]
     },
     {
+      "name": "FlowDirection",
+      "fullName": "Avalonia.Media.FlowDirection",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "LeftToRight",
+          "value": 0
+        },
+        {
+          "name": "RightToLeft",
+          "value": 1
+        }
+      ]
+    },
+    {
       "name": "FontStretch",
       "fullName": "Avalonia.Media.FontStretch",
       "isFlags": false,
@@ -11280,6 +11397,66 @@
     }
   ],
   "attachedProperties": [
+    {
+      "ownerName": "AutomationProperties",
+      "ownerManagedFullName": "Avalonia.Automation.AutomationProperties",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnAutomationPropertiesStatics",
+      "staticsInterfaceIid": "29AED8A0-7574-5DD9-AC1E-EBD254E978D5",
+      "name": "Name",
+      "kind": "StringUtf16",
+      "managedTypeName": "System.String",
+      "isNullable": true
+    },
+    {
+      "ownerName": "AutomationProperties",
+      "ownerManagedFullName": "Avalonia.Automation.AutomationProperties",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnAutomationPropertiesStatics",
+      "staticsInterfaceIid": "29AED8A0-7574-5DD9-AC1E-EBD254E978D5",
+      "name": "HelpText",
+      "kind": "StringUtf16",
+      "managedTypeName": "System.String",
+      "isNullable": true
+    },
+    {
+      "ownerName": "AutomationProperties",
+      "ownerManagedFullName": "Avalonia.Automation.AutomationProperties",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnAutomationPropertiesStatics",
+      "staticsInterfaceIid": "29AED8A0-7574-5DD9-AC1E-EBD254E978D5",
+      "name": "AutomationId",
+      "kind": "StringUtf16",
+      "managedTypeName": "System.String",
+      "isNullable": true
+    },
+    {
+      "ownerName": "AutomationProperties",
+      "ownerManagedFullName": "Avalonia.Automation.AutomationProperties",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnAutomationPropertiesStatics",
+      "staticsInterfaceIid": "29AED8A0-7574-5DD9-AC1E-EBD254E978D5",
+      "name": "AccessibilityView",
+      "kind": "I32",
+      "managedTypeName": "Avalonia.Automation.AccessibilityView",
+      "isNullable": false
+    },
+    {
+      "ownerName": "AutomationProperties",
+      "ownerManagedFullName": "Avalonia.Automation.AutomationProperties",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnAutomationPropertiesStatics",
+      "staticsInterfaceIid": "29AED8A0-7574-5DD9-AC1E-EBD254E978D5",
+      "name": "LiveSetting",
+      "kind": "I32",
+      "managedTypeName": "Avalonia.Automation.AutomationLiveSetting",
+      "isNullable": false
+    },
+    {
+      "ownerName": "AutomationProperties",
+      "ownerManagedFullName": "Avalonia.Automation.AutomationProperties",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnAutomationPropertiesStatics",
+      "staticsInterfaceIid": "29AED8A0-7574-5DD9-AC1E-EBD254E978D5",
+      "name": "IsOffscreenBehavior",
+      "kind": "I32",
+      "managedTypeName": "Avalonia.Automation.IsOffscreenBehavior",
+      "isNullable": false
+    },
     {
       "ownerName": "Canvas",
       "ownerManagedFullName": "Avalonia.Controls.Canvas",

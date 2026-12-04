@@ -138,6 +138,43 @@ pub(crate) fn emit_safe_module(ir: &ProjectionIr) -> String {
         out.push_str(&emit_type(ir, ty, &flags_enums, &regular_enums));
         out.push('\n');
     }
+
+    let projected_owner_names: std::collections::HashSet<&str> = ir
+        .types
+        .iter()
+        .filter(|ty| ty.kind == "Class")
+        .map(|ty| interface_suffix(&ty.name))
+        .collect();
+    let mut attached_only_owners: Vec<&str> = ir
+        .attached_properties
+        .iter()
+        .map(|p| p.owner_name.as_str())
+        .filter(|owner| !projected_owner_names.contains(owner))
+        .collect();
+    attached_only_owners.sort_unstable();
+    attached_only_owners.dedup();
+    for owner_name in attached_only_owners {
+        out.push_str(&format!(
+            "/// Static owner for `{owner_name}` attached properties.\n\
+             #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]\n\
+             pub struct {owner_name};\n\n\
+             impl {owner_name} {{\n"
+        ));
+        for property in ir
+            .attached_properties
+            .iter()
+            .filter(|property| property.owner_name == owner_name)
+        {
+            out.push_str(&emit_attached_property(
+                property,
+                ir,
+                &flags_enums,
+                &regular_enums,
+            ));
+        }
+        out.push_str("}\n\n");
+    }
+
     out.truncate(out.trim_end().len());
     out.push('\n');
     out
@@ -1164,100 +1201,101 @@ fn emit_type(
         )
     }
 
-    fn emit_attached_property(
-        property: &crate::ir::ProjectedAttachedProperty,
-        ir: &ProjectionIr,
-        flags_enums: &std::collections::HashSet<&str>,
-        regular_enums: &std::collections::HashSet<&str>,
-    ) -> String {
-        let owner = to_snake(&property.owner_name);
-        let name = to_snake(&property.name);
-        let accessor = attached_accessor_name(property, ir);
-        if property.kind == "StringUtf16" {
-            let (get_type, get_body) = if property.is_nullable {
-                (
-                    "Option<String>",
-                    "        unsafe { Ok(sys::take_utf16(value)) }",
-                )
-            } else {
-                (
-                    "String",
-                    "        unsafe { sys::take_utf16(value).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }",
-                )
-            };
-            return format!(
-                "    pub fn {accessor}(target: &impl AsControl) -> Result<{get_type}> {{\n\
-                 \x20       let target = target.as_control()?;\n\
-                 \x20       let value = with_factory(|factory| factory.get_{owner}_statics()?.get_{name}(&target))?;\n\
-                 {get_body}\n\
-                 \x20   }}\n\
-                 \x20   pub fn set_{accessor}(target: &impl AsControl, value: impl AsRef<str>) -> Result<()> {{\n\
-                 \x20       let target = target.as_control()?;\n\
-                 \x20       let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();\n\
-                 \x20       with_factory(|factory| factory.get_{owner}_statics()?.set_{name}(&target, &value))\n\
-                 \x20   }}\n"
-            );
-        }
-        let enum_name = simple_name(&property.managed_type_name);
-        let is_flags = flags_enums.contains(property.managed_type_name.as_str());
-        let is_regular_enum = regular_enums.contains(property.managed_type_name.as_str());
-        let safe_type = if is_flags || is_regular_enum {
-            enum_name.to_string()
-        } else if property.kind == "TimeSpanI64" {
-            "std::time::Duration".to_string()
-        } else if let Some(geometry) = geometry::find(&property.kind) {
-            if property.is_nullable {
-                format!("Option<{}>", geometry.safe_name)
-            } else {
-                geometry.safe_name.to_string()
-            }
+    out
+}
+
+fn emit_attached_property(
+    property: &crate::ir::ProjectedAttachedProperty,
+    ir: &ProjectionIr,
+    flags_enums: &std::collections::HashSet<&str>,
+    regular_enums: &std::collections::HashSet<&str>,
+) -> String {
+    let owner = to_snake(&property.owner_name);
+    let name = to_snake(&property.name);
+    let accessor = attached_accessor_name(property, ir);
+    if property.kind == "StringUtf16" {
+        let (get_type, get_body) = if property.is_nullable {
+            (
+                "Option<String>",
+                "        unsafe { Ok(sys::take_utf16(value)) }",
+            )
         } else {
-            rust_scalar_kind(&property.kind).to_string()
+            (
+                "String",
+                "        unsafe { sys::take_utf16(value).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }",
+            )
         };
-        let raw_get = if is_flags {
-            format!("Ok({enum_name}::from_bits_retain(value))")
-        } else if is_regular_enum {
-            format!("{enum_name}::try_from(value)")
-        } else if property.kind == "TimeSpanI64" {
-            "Ok(std::time::Duration::from_nanos(value.clamp(0, i64::MAX / 100) as u64 * 100))"
-                .to_string()
-        } else if let Some(geometry) = geometry::find(&property.kind) {
-            if property.is_nullable {
-                format!("Ok({}::from_optional_abi(value))", geometry.safe_name)
-            } else {
-                "Ok(value.into())".to_string()
-            }
-        } else {
-            "Ok(value)".to_string()
-        };
-        let raw_set = if is_flags {
-            "value.bits()".to_string()
-        } else if is_regular_enum {
-            "value as i32".to_string()
-        } else if property.kind == "TimeSpanI64" {
-            "(value.as_nanos() / 100).clamp(0, i64::MAX as u128) as i64".to_string()
-        } else if let Some(geometry) = geometry::find(&property.kind) {
-            if property.is_nullable {
-                format!("{}::to_optional_abi(value)", geometry.safe_name)
-            } else {
-                "value.into()".to_string()
-            }
-        } else {
-            "value".to_string()
-        };
-        format!(
-            "    pub fn {accessor}(target: &impl AsControl) -> Result<{safe_type}> {{\n\
+        return format!(
+            "    pub fn {accessor}(target: &impl AsControl) -> Result<{get_type}> {{\n\
              \x20       let target = target.as_control()?;\n\
              \x20       let value = with_factory(|factory| factory.get_{owner}_statics()?.get_{name}(&target))?;\n\
-             \x20       {raw_get}\n\
+             {get_body}\n\
              \x20   }}\n\
-             \x20   pub fn set_{accessor}(target: &impl AsControl, value: {safe_type}) -> Result<()> {{\n\
+             \x20   pub fn set_{accessor}(target: &impl AsControl, value: impl AsRef<str>) -> Result<()> {{\n\
              \x20       let target = target.as_control()?;\n\
-             \x20       with_factory(|factory| factory.get_{owner}_statics()?.set_{name}(&target, {raw_set}))\n\
+             \x20       let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();\n\
+             \x20       with_factory(|factory| factory.get_{owner}_statics()?.set_{name}(&target, &value))\n\
              \x20   }}\n"
-        )
+        );
     }
-    out
+    let enum_name = simple_name(&property.managed_type_name);
+    let is_flags = flags_enums.contains(property.managed_type_name.as_str());
+    let is_regular_enum = regular_enums.contains(property.managed_type_name.as_str());
+    let safe_type = if is_flags || is_regular_enum {
+        enum_name.to_string()
+    } else if property.kind == "TimeSpanI64" {
+        "std::time::Duration".to_string()
+    } else if let Some(geometry) = geometry::find(&property.kind) {
+        if property.is_nullable {
+            format!("Option<{}>", geometry.safe_name)
+        } else {
+            geometry.safe_name.to_string()
+        }
+    } else {
+        rust_scalar_kind(&property.kind).to_string()
+    };
+    let raw_get = if is_flags {
+        format!("Ok({enum_name}::from_bits_retain(value))")
+    } else if is_regular_enum {
+        format!("{enum_name}::try_from(value)")
+    } else if property.kind == "TimeSpanI64" {
+        "Ok(std::time::Duration::from_nanos(value.clamp(0, i64::MAX / 100) as u64 * 100))"
+            .to_string()
+    } else if let Some(geometry) = geometry::find(&property.kind) {
+        if property.is_nullable {
+            format!("Ok({}::from_optional_abi(value))", geometry.safe_name)
+        } else {
+            "Ok(value.into())".to_string()
+        }
+    } else {
+        "Ok(value)".to_string()
+    };
+    let raw_set = if is_flags {
+        "value.bits()".to_string()
+    } else if is_regular_enum {
+        "value as i32".to_string()
+    } else if property.kind == "TimeSpanI64" {
+        "(value.as_nanos() / 100).clamp(0, i64::MAX as u128) as i64".to_string()
+    } else if let Some(geometry) = geometry::find(&property.kind) {
+        if property.is_nullable {
+            format!("{}::to_optional_abi(value)", geometry.safe_name)
+        } else {
+            "value.into()".to_string()
+        }
+    } else {
+        "value".to_string()
+    };
+    format!(
+        "    pub fn {accessor}(target: &impl AsControl) -> Result<{safe_type}> {{\n\
+         \x20       let target = target.as_control()?;\n\
+         \x20       let value = with_factory(|factory| factory.get_{owner}_statics()?.get_{name}(&target))?;\n\
+         \x20       {raw_get}\n\
+         \x20   }}\n\
+         \x20   pub fn set_{accessor}(target: &impl AsControl, value: {safe_type}) -> Result<()> {{\n\
+         \x20       let target = target.as_control()?;\n\
+         \x20       with_factory(|factory| factory.get_{owner}_statics()?.set_{name}(&target, {raw_set}))\n\
+         \x20   }}\n"
+    )
 }
 
 fn attached_accessor_name(
@@ -1326,16 +1364,16 @@ fn emit_el_type(
 
             if property.kind == "ComCollection" && property.name == "Children" {
                 out.push_str(
-                    "    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {\n\
+                    "    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {\n\
                      \x20       self.with_panel_child_op(move |scope, control, slot| {\n\
                      \x20           let built = value.into_child_el().build(scope)?;\n\
                      \x20           slot.mount(control, &built)\n\
                      \x20       })\n\
                      \x20   }\n\
-                     \x20   pub fn children_iter<I, C>(mut self, children: I) -> Self\n\
+                     \x20   pub fn children_iter<I, C, M>(mut self, children: I) -> Self\n\
                      \x20   where\n\
                      \x20       I: IntoIterator<Item = C>,\n\
-                     \x20       C: crate::view::IntoChildEl + 'static,\n\
+                     \x20       C: crate::view::IntoChildEl<M> + 'static,\n\
                      \x20   {\n\
                      \x20       for child in children {\n\
                      \x20           self = self.child(child);\n\
@@ -1346,16 +1384,16 @@ fn emit_el_type(
             }
             if property.kind == "ComCollection" && property.name == "Items" {
                 out.push_str(
-                    "    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {\n\
+                    "    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {\n\
                      \x20       self.with_op(move |scope, control| {\n\
                      \x20           let built = value.into_child_el().build(scope)?;\n\
                      \x20           control.items()?.add(built)\n\
                      \x20       })\n\
                      \x20   }\n\
-                     \x20   pub fn items_iter<I, C>(mut self, items: I) -> Self\n\
+                     \x20   pub fn items_iter<I, C, M>(mut self, items: I) -> Self\n\
                      \x20   where\n\
                      \x20       I: IntoIterator<Item = C>,\n\
-                     \x20       C: crate::view::IntoChildEl + 'static,\n\
+                     \x20       C: crate::view::IntoChildEl<M> + 'static,\n\
                      \x20   {\n\
                      \x20       for item in items {\n\
                      \x20           self = self.item(item);\n\
@@ -1377,7 +1415,7 @@ fn emit_el_type(
                     if safe == "Control" {
                         if property.is_nullable {
                             out.push_str(&format!(
-                                "    pub fn {builder}(self, value: impl crate::view::IntoContentEl + 'static) -> Self {{\n\
+                                "    pub fn {builder}<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {{\n\
                                  \x20       self.with_op(move |scope, control| {{\n\
                                  \x20           let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;\n\
                                  \x20           control.set_{builder_raw}(built)\n\
@@ -1386,7 +1424,7 @@ fn emit_el_type(
                             ));
                         } else {
                             out.push_str(&format!(
-                                "    pub fn {builder}(self, value: impl crate::view::IntoChildEl + 'static) -> Self {{\n\
+                                "    pub fn {builder}<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {{\n\
                                  \x20       self.with_op(move |scope, control| {{\n\
                                  \x20           let built = value.into_child_el().build(scope)?;\n\
                                  \x20           control.set_{builder_raw}(built)\n\
@@ -1578,7 +1616,7 @@ fn emit_el_type(
         .any(|p| p.kind == "ComCollection" && p.name == "Children")
     {
         out.push_str(
-            "    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {\n\
+            "    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {\n\
              \x20       self.child(value)\n\
              \x20   }\n",
         );
@@ -1589,7 +1627,7 @@ fn emit_el_type(
             && p.interface_name.as_deref().map(simple_name) == Some("IAvnControl")
     }) {
         out.push_str(
-            "    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {\n\
+            "    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {\n\
              \x20       self.content(value)\n\
              \x20   }\n",
         );
@@ -1600,7 +1638,7 @@ fn emit_el_type(
             && p.interface_name.as_deref().map(simple_name) == Some("IAvnControl")
     }) {
         out.push_str(
-            "    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {\n\
+            "    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {\n\
              \x20       self.child(value)\n\
              \x20   }\n",
         );
@@ -1609,7 +1647,7 @@ fn emit_el_type(
         .any(|p| p.kind == "ComCollection" && p.name == "Items")
     {
         out.push_str(
-            "    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {\n\
+            "    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {\n\
              \x20       self.item(value)\n\
              \x20   }\n",
         );
@@ -2687,6 +2725,25 @@ mod tests {
         assert!(generated
             .contains("ScrollViewer::set_attached_horizontal_scroll_bar_visibility(self, value)"));
         assert!(generated.contains("pub fn column(target: &impl AsControl)"));
+    }
+
+    #[test]
+    fn i18n_projections_and_generic_content_builders_are_emitted() {
+        let ir: ProjectionIr =
+            serde_json::from_str(include_str!("../../projection.ir.json")).unwrap();
+        let generated = emit_safe_module(&ir);
+        assert!(generated.contains("pub struct AccessText {"));
+        assert!(generated.contains("pub enum FlowDirection {"));
+        assert!(generated.contains("pub struct AutomationProperties;"));
+        assert!(
+            generated.contains("pub fn name(target: &impl AsControl) -> Result<Option<String>>")
+        );
+        assert!(generated.contains(
+            "pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self"
+        ));
+        assert!(generated.contains(
+            "pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self"
+        ));
     }
 
     #[test]

@@ -4,8 +4,9 @@
 use crate::runtime::AsControl;
 use crate::view::{El, IntoCommandProp, IntoValue};
 use crate::{
-    App, AppScope, Color, CornerRadius, FontWeight, Key, KeyModifiers, LinearGradientBrush, Paint,
-    RadialGradientBrush, RelativePoint, RelativeScalar, Result, Thickness, Variant, Window,
+    App, AppScope, Color, CornerRadius, FlowDirection, FontWeight, Key, KeyModifiers,
+    LinearGradientBrush, Paint, RadialGradientBrush, RelativePoint, RelativeScalar, Result,
+    Thickness, Variant, Window,
 };
 use std::fmt;
 use std::time::Duration;
@@ -400,6 +401,18 @@ impl Style {
     pub fn font_weight(mut self, weight: FontWeight) -> Self {
         self.setters
             .push(StyleSetter::Int("fontWeight", weight as i32));
+        self
+    }
+
+    pub fn font_family(mut self, family: impl Into<String>) -> Self {
+        self.setters
+            .push(StyleSetter::Text("fontFamily", family.into()));
+        self
+    }
+
+    pub fn flow_direction(mut self, direction: FlowDirection) -> Self {
+        self.setters
+            .push(StyleSetter::Int("flowDirection", direction as i32));
         self
     }
 

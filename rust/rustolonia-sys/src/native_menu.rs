@@ -34,6 +34,8 @@ pub const NATIVE_MENU_KIND_RADIO: i32 = 4;
 pub const NATIVE_MENU_FLAG_CHECKED: i32 = 1;
 pub const NATIVE_MENU_FLAG_DISABLED: i32 = 2;
 pub const NATIVE_MENU_FLAG_HIDDEN: i32 = 4;
+/// Passed to `update_menu_item` to preserve the item's existing checked/disabled/hidden flags.
+pub const NATIVE_MENU_FLAG_PRESERVE_STATE: i32 = 8;
 
 impl ComPtr<IAvnApplication> {
     /// Creates an empty menu reporting clicks to `handler`, or one that does nothing.

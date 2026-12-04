@@ -283,6 +283,13 @@ pub enum TrayMenuItem {
         header: String,
         items: Vec<TrayMenuItem>,
     },
+    /// A submenu with an application-assigned id (in `1..2^30`) so its header
+    /// can be updated in place via [`ShellTray::update_item_header`].
+    SubmenuWithId {
+        id: u32,
+        header: String,
+        items: Vec<TrayMenuItem>,
+    },
 }
 
 impl TrayMenuItem {
@@ -305,6 +312,14 @@ impl TrayMenuItem {
 
     pub fn submenu(header: impl Into<String>, items: Vec<TrayMenuItem>) -> Self {
         Self::Submenu {
+            header: header.into(),
+            items,
+        }
+    }
+
+    pub fn submenu_with_id(id: u32, header: impl Into<String>, items: Vec<TrayMenuItem>) -> Self {
+        Self::SubmenuWithId {
+            id,
             header: header.into(),
             items,
         }
@@ -403,6 +418,11 @@ impl ShellTray {
                     self.raw.add_menu_item(parent, id, 3, Some(header), 0)?;
                     self.add_items(id, items, next_submenu)?;
                 }
+                TrayMenuItem::SubmenuWithId { id, header, items } => {
+                    let id = item_id(*id)?;
+                    self.raw.add_menu_item(parent, id, 3, Some(header), 0)?;
+                    self.add_items(id, items, next_submenu)?;
+                }
             }
         }
         Ok(())
@@ -419,6 +439,16 @@ impl ShellTray {
         Ok(self
             .raw
             .update_menu_item(item_id(id)?, header, flags(checked, enabled))?)
+    }
+
+    /// Changes only an entry's (or addressed submenu's) header, preserving its
+    /// existing checked and enabled state.
+    pub fn update_item_header(&self, id: u32, header: &str) -> Result<()> {
+        Ok(self.raw.update_menu_item(
+            item_id(id)?,
+            Some(header),
+            sys::NATIVE_MENU_FLAG_PRESERVE_STATE,
+        )?)
     }
 
     /// Takes the icon down for good.

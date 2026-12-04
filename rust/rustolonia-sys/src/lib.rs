@@ -63,9 +63,9 @@ pub use hresult::{
 pub use native_menu::{
     native_menu_handler, IAvnNativeMenu, IAvnNativeMenuHandler,
     IAVN_NATIVE_MENU_HANDLER_METHOD_COUNT, IAVN_NATIVE_MENU_METHOD_COUNT, NATIVE_MENU_FLAG_CHECKED,
-    NATIVE_MENU_FLAG_DISABLED, NATIVE_MENU_FLAG_HIDDEN, NATIVE_MENU_KIND_CHECK_BOX,
-    NATIVE_MENU_KIND_COMMAND, NATIVE_MENU_KIND_RADIO, NATIVE_MENU_KIND_SEPARATOR,
-    NATIVE_MENU_KIND_SUBMENU,
+    NATIVE_MENU_FLAG_DISABLED, NATIVE_MENU_FLAG_HIDDEN, NATIVE_MENU_FLAG_PRESERVE_STATE,
+    NATIVE_MENU_KIND_CHECK_BOX, NATIVE_MENU_KIND_COMMAND, NATIVE_MENU_KIND_RADIO,
+    NATIVE_MENU_KIND_SEPARATOR, NATIVE_MENU_KIND_SUBMENU,
 };
 pub use notification::{notification, Notification, NotificationSpec};
 pub use pixel_surface::{
@@ -134,6 +134,9 @@ extern "C" {
 pub const ABI_FINGERPRINT: &str = env!("RUSTOLONIA_ABI_FINGERPRINT");
 
 pub const HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH: u32 = 1;
+pub const HOST_CAPABILITY_I18N_AND_INPUT: u32 = 1 << 1;
+pub const HOST_REQUIRED_CAPABILITIES: u32 =
+    HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH | HOST_CAPABILITY_I18N_AND_INPUT;
 
 /// Directory where `build.rs` staged the host, when the `dev-host-path`
 /// feature is enabled and a host was staged. Only meaningful on the build
@@ -219,12 +222,13 @@ impl std::fmt::Display for HostLoadError {
                 Some(found) => write!(
                     formatter,
                     "rustolonia host {} does not match the required application capabilities and ABI \
-                     (reported ABI {}, rustolonia-sys {} expects ABI {} with macOS background-launch slots); \
+                     (reported ABI {}, rustolonia-sys {} expects ABI {} with required capability bits 0x{:X}); \
                      use a matching rebuilt host, or upgrade the host and crates together",
                     found.version,
                     found.abi_fingerprint,
                     env!("CARGO_PKG_VERSION"),
                     expected,
+                    HOST_REQUIRED_CAPABILITIES,
                 ),
                 None => write!(
                     formatter,
@@ -245,7 +249,7 @@ fn check_host_compatibility(
     match found {
         Some((info, capabilities))
             if info.abi_fingerprint == expected
-                && capabilities & HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH != 0 =>
+                && capabilities & HOST_REQUIRED_CAPABILITIES == HOST_REQUIRED_CAPABILITIES =>
         {
             Ok(info)
         }
@@ -679,21 +683,17 @@ mod host_info_tests {
 
     #[test]
     fn matching_fingerprint_is_accepted() {
-        let accepted = check_host_compatibility(
-            "abc",
-            Some((info("abc"), HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH)),
-        )
-        .unwrap();
+        let accepted =
+            check_host_compatibility("abc", Some((info("abc"), HOST_REQUIRED_CAPABILITIES)))
+                .unwrap();
         assert_eq!(accepted, info("abc"));
     }
 
     #[test]
     fn mismatched_fingerprint_is_rejected() {
-        let error = check_host_compatibility(
-            "abc",
-            Some((info("def"), HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH)),
-        )
-        .unwrap_err();
+        let error =
+            check_host_compatibility("abc", Some((info("def"), HOST_REQUIRED_CAPABILITIES)))
+                .unwrap_err();
         assert!(matches!(
             &error,
             HostLoadError::IncompatibleHost { expected: "abc", found: Some(found) } if found.abi_fingerprint == "def"
@@ -723,7 +723,7 @@ mod host_info_tests {
             error,
             HostLoadError::IncompatibleHost { found: Some(_), .. }
         ));
-        assert!(error.to_string().contains("macOS background-launch slots"));
+        assert!(error.to_string().contains("required capability bits"));
         assert!(FREE.get().is_none(), "stale host published its allocator");
     }
 
@@ -746,13 +746,13 @@ mod host_info_tests {
         (*info).abi_fingerprint = FINGERPRINT
             .get_or_init(|| std::ffi::CString::new(ABI_FINGERPRINT).unwrap())
             .as_ptr();
-        (*info).reserved = HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH;
+        (*info).reserved = HOST_REQUIRED_CAPABILITIES;
         0
     }
 
     unsafe extern "C" fn stale_host_info(info: *mut HostInfoNative) -> i32 {
         matching_host_info(info);
-        (*info).reserved = 0;
+        (*info).reserved = HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH;
         0
     }
 

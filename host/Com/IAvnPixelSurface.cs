@@ -105,10 +105,11 @@ public partial interface IAvnPixelSurfaceHandler
 
     /// <summary>
     /// A key going down (<paramref name="kind"/> 0) or up (1) while the surface
-    /// has focus: Avalonia's <c>Key</c> and <c>KeyModifiers</c>.
+    /// has focus: Avalonia's <c>Key</c>, layout-independent <c>PhysicalKey</c>,
+    /// <c>KeyModifiers</c>, and optional <c>KeySymbol</c>.
     /// </summary>
     [PreserveSig]
-    int OnKey(int kind, int key, int modifiers, out int handled);
+    int OnKey(int kind, int key, int physicalKey, int modifiers, string? keySymbol, out int handled);
 
     /// <summary>Text typed while the surface has focus.</summary>
     [PreserveSig]

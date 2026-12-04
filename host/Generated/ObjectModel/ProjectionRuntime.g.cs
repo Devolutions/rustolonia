@@ -131,6 +131,7 @@ internal static class ProjectionRuntime
         global::Avalonia.Controls.Notifications.WindowNotificationManager typed => new AvnWindowNotificationManager(typed),
         global::Avalonia.Controls.NumericUpDown typed => new AvnNumericUpDown(typed),
         global::Avalonia.Controls.PipsPager typed => new AvnPipsPager(typed),
+        global::Avalonia.Controls.Primitives.AccessText typed => new AvnAccessText(typed),
         global::Avalonia.Controls.Primitives.RangeBase typed => new AvnRangeBase(typed),
         global::Avalonia.Controls.Primitives.Thumb typed => new AvnThumb(typed),
         global::Avalonia.Controls.Primitives.UniformGrid typed => new AvnUniformGrid(typed),

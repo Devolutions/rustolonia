@@ -347,14 +347,14 @@ internal sealed class RustPixelSurface : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (Handler is { } handler && handler.OnKey(0, (int)e.Key, (int)e.KeyModifiers, out var handled) >= 0 && handled != 0)
+        if (Handler is { } handler && handler.OnKey(0, (int)e.Key, (int)e.PhysicalKey, (int)e.KeyModifiers, e.KeySymbol, out var handled) >= 0 && handled != 0)
             e.Handled = true;
     }
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
-        if (Handler is { } handler && handler.OnKey(1, (int)e.Key, (int)e.KeyModifiers, out var handled) >= 0 && handled != 0)
+        if (Handler is { } handler && handler.OnKey(1, (int)e.Key, (int)e.PhysicalKey, (int)e.KeyModifiers, e.KeySymbol, out var handled) >= 0 && handled != 0)
             e.Handled = true;
     }
 

@@ -249,6 +249,7 @@ public partial class AvnApplication
             "ToggleSwitch" => Selectors.OfType<ToggleSwitch>(null),
             "Border" => Selectors.OfType<Border>(null),
             "TextBlock" => Selectors.OfType<TextBlock>(null),
+            "AccessText" => Selectors.OfType<AccessText>(null),
             "SelectableTextBlock" => Selectors.OfType<SelectableTextBlock>(null),
             "TextBox" => Selectors.OfType<TextBox>(null),
             "MaskedTextBox" => Selectors.OfType<MaskedTextBox>(null),
@@ -377,6 +378,22 @@ public partial class AvnApplication
                     style.Setters.Add(new Setter(TextBlock.FontWeightProperty, weight));
                 else
                     style.Setters.Add(new Setter(TemplatedControl.FontWeightProperty, weight));
+                break;
+            }
+            case "fontFamily":
+            {
+                var family = FontFamily.Parse(val.GetString()
+                    ?? throw new FormatException("Style setter 'fontFamily' requires a string."));
+                if (target is "TextBlock" or "SelectableTextBlock")
+                    style.Setters.Add(new Setter(TextBlock.FontFamilyProperty, family));
+                else
+                    style.Setters.Add(new Setter(TemplatedControl.FontFamilyProperty, family));
+                break;
+            }
+            case "flowDirection":
+            {
+                var direction = (FlowDirection)val.GetInt32();
+                style.Setters.Add(new Setter(Visual.FlowDirectionProperty, direction));
                 break;
             }
             case "boxShadow":

@@ -73,6 +73,10 @@ pub enum NativeMenuItemKind {
     Radio(u32),
     Separator,
     Submenu(Vec<NativeMenuItem>),
+    /// A submenu with an application-assigned id (in `1..2^30`) so its header
+    /// or state can be updated in place via [`NativeMenu::update_item`] or
+    /// [`NativeMenu::update_item_header`].
+    SubmenuWithId(u32, Vec<NativeMenuItem>),
 }
 
 /// One entry of a [`NativeMenu`].
@@ -115,6 +119,13 @@ impl NativeMenuItem {
 
     pub fn submenu(header: impl Into<String>, items: Vec<NativeMenuItem>) -> Self {
         Self::new(NativeMenuItemKind::Submenu(items), header)
+    }
+
+    /// Creates a submenu with an explicit application id (in `1..2^30`) so its
+    /// header or enabled/visible state can be updated live without rebuilding
+    /// the menu.
+    pub fn submenu_with_id(id: u32, header: impl Into<String>, items: Vec<NativeMenuItem>) -> Self {
+        Self::new(NativeMenuItemKind::SubmenuWithId(id, items), header)
     }
 
     /// The keyboard shortcut, shown in the menu and handled in every window
@@ -201,6 +212,9 @@ fn flatten(
             NativeMenuItemKind::Radio(id) => (item_id(*id)?, sys::NATIVE_MENU_KIND_RADIO),
             NativeMenuItemKind::Separator => (generated(), sys::NATIVE_MENU_KIND_SEPARATOR),
             NativeMenuItemKind::Submenu(_) => (generated(), sys::NATIVE_MENU_KIND_SUBMENU),
+            NativeMenuItemKind::SubmenuWithId(id, _) => {
+                (item_id(*id)?, sys::NATIVE_MENU_KIND_SUBMENU)
+            }
         };
         let header = match item.kind {
             NativeMenuItemKind::Separator => None,
@@ -214,8 +228,12 @@ fn flatten(
             gesture: item.gesture.as_deref().map(platform_gesture),
             flags: item.state.flags(),
         });
-        if let NativeMenuItemKind::Submenu(children) = &item.kind {
-            flatten(id, children, next_generated, out)?;
+        match &item.kind {
+            NativeMenuItemKind::Submenu(children)
+            | NativeMenuItemKind::SubmenuWithId(_, children) => {
+                flatten(id, children, next_generated, out)?;
+            }
+            _ => {}
         }
     }
     Ok(())
@@ -253,6 +271,16 @@ impl NativeMenu {
         Ok(self
             .raw
             .update_menu_item(item_id(id)?, header, state.flags())?)
+    }
+
+    /// Changes only an item's (or addressed submenu's) header, preserving its
+    /// existing checked/enabled/visible state.
+    pub fn update_item_header(&self, id: u32, header: &str) -> Result<()> {
+        Ok(self.raw.update_menu_item(
+            item_id(id)?,
+            Some(header),
+            sys::NATIVE_MENU_FLAG_PRESERVE_STATE,
+        )?)
     }
 }
 
@@ -319,6 +347,69 @@ pub struct MenuBar {
 type ClickAction = Box<dyn FnMut() -> Result<()>>;
 type ReactiveAttach = Box<dyn FnOnce(&AppScope, &NativeMenu, u32) -> Result<()>>;
 
+fn split_header_binding(binding: PropBinding<String>) -> (String, Option<ReactiveAttach>) {
+    match binding {
+        PropBinding::Static(header) => (header, None),
+        PropBinding::Reactive(mut compute) => (
+            String::new(),
+            Some(Box::new(move |_, menu, item_id| {
+                let menu = menu.clone();
+                Effect::new(move || {
+                    let header = compute();
+                    menu.update_item_header(item_id, &header)
+                })
+                .map(|_| ())
+            })),
+        ),
+        PropBinding::Fallible(mut compute) => (
+            String::new(),
+            Some(Box::new(move |_, menu, item_id| {
+                let menu = menu.clone();
+                Effect::new(move || {
+                    let header = compute()?;
+                    menu.update_item_header(item_id, &header)
+                })
+                .map(|_| ())
+            })),
+        ),
+        PropBinding::FallibleOptional(mut compute) => (
+            String::new(),
+            Some(Box::new(move |_, menu, item_id| {
+                let menu = menu.clone();
+                Effect::new(move || {
+                    if let Some(header) = compute()? {
+                        menu.update_item_header(item_id, &header)?;
+                    }
+                    Ok(())
+                })
+                .map(|_| ())
+            })),
+        ),
+        PropBinding::TwoWay(adapter) => (
+            String::new(),
+            Some(Box::new(move |_, menu, item_id| {
+                let menu = menu.clone();
+                let updating = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+                (adapter.bind_to_control)(
+                    Box::new(move |header| menu.update_item_header(item_id, &header)),
+                    updating,
+                )
+            })),
+        ),
+    }
+}
+
+fn combine_binds(a: Option<ReactiveAttach>, b: Option<ReactiveAttach>) -> Option<ReactiveAttach> {
+    match (a, b) {
+        (None, None) => None,
+        (Some(f), None) | (None, Some(f)) => Some(f),
+        (Some(first), Some(second)) => Some(Box::new(move |scope, menu, id| {
+            first(scope, menu, id)?;
+            second(scope, menu, id)
+        })),
+    }
+}
+
 enum ReactiveEntry {
     Item {
         item: NativeMenuItem,
@@ -328,7 +419,9 @@ enum ReactiveEntry {
     },
     Separator,
     Submenu {
+        id: u32,
         header: String,
+        bind: Option<ReactiveAttach>,
         children: Vec<ReactiveEntry>,
     },
 }
@@ -354,27 +447,34 @@ impl MenuBar {
     }
 
     /// Appends a top-level submenu (such as `"_File"`, `"_Edit"`, `"_View"`).
-    pub fn submenu(
+    /// Accepts static strings as well as reactive [`Signal<String>`],
+    /// [`Memo<String>`](crate::Memo), or closures via [`IntoProp`].
+    pub fn submenu<M>(
         mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         build: impl FnOnce(&mut MenuBuilder<'_>),
     ) -> Self {
+        let id = self.next_id;
+        self.next_id += 1;
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
         let mut sub = MenuBuilder {
             next_id: &mut self.next_id,
             entries: Vec::new(),
         };
         build(&mut sub);
         self.entries.push(ReactiveEntry::Submenu {
-            header: header.into(),
+            id,
+            header: initial_header,
+            bind: header_bind,
             children: sub.entries,
         });
         self
     }
 
     /// Appends a top-level command item (commonly used for macOS application menus).
-    pub fn action<R: IntoEventResult + 'static>(
+    pub fn action<M, R: IntoEventResult + 'static>(
         mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         shortcut: Option<Shortcut>,
         on_click: impl FnMut() -> R + 'static,
     ) -> Self {
@@ -388,7 +488,7 @@ impl MenuBar {
     }
 
     /// Materializes this declarative specification into a live [`NativeMenu`],
-    /// wiring all click callbacks and reactive `checked`/`enabled` bindings.
+    /// wiring all click callbacks and reactive header/`checked`/`enabled` bindings.
     pub fn build(self, scope: &AppScope) -> Result<NativeMenu> {
         let actions: Rc<RefCell<HashMap<u32, ClickAction>>> = Rc::new(RefCell::new(HashMap::new()));
         let mut binders: Vec<(u32, ReactiveAttach)> = Vec::new();
@@ -419,14 +519,15 @@ impl MenuBuilder<'_> {
     }
 
     /// Adds a menu item invoking `on_click`.
-    pub fn action<R: IntoEventResult + 'static>(
+    pub fn action<M, R: IntoEventResult + 'static>(
         &mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         shortcut: Option<Shortcut>,
         mut on_click: impl FnMut() -> R + 'static,
     ) -> &mut Self {
         let id = self.alloc_id();
-        let mut item = NativeMenuItem::command(id, header);
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
+        let mut item = NativeMenuItem::command(id, initial_header);
         if let Some(sc) = shortcut {
             item = item.shortcut(sc);
         }
@@ -434,27 +535,28 @@ impl MenuBuilder<'_> {
             item,
             id,
             on_click: Box::new(move || on_click().into_event_result()),
-            bind: None,
+            bind: header_bind,
         });
         self
     }
 
     /// Adds a menu item bound to a [`Command`] (automatically syncing its
     /// `CanExecute` enabled state!).
-    pub fn command(
+    pub fn command<M>(
         &mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         shortcut: Option<Shortcut>,
         command: Command,
     ) -> &mut Self {
         let id = self.alloc_id();
-        let mut item = NativeMenuItem::command(id, header).enabled(command.is_enabled());
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
+        let mut item = NativeMenuItem::command(id, initial_header).enabled(command.is_enabled());
         if let Some(sc) = shortcut {
             item = item.shortcut(sc);
         }
         let cmd_for_click = command.clone();
         let cmd_for_bind = command;
-        let bind: ReactiveAttach = Box::new(move |scope, menu, item_id| {
+        let state_bind: ReactiveAttach = Box::new(move |scope, menu, item_id| {
             let menu = menu.clone();
             let raw_cmd = cmd_for_bind.as_com_ptr().clone();
             let raw_for_query = raw_cmd.clone();
@@ -482,25 +584,26 @@ impl MenuBuilder<'_> {
             item,
             id,
             on_click: Box::new(move || cmd_for_click.execute(Variant::None)),
-            bind: Some(bind),
+            bind: combine_binds(Some(state_bind), header_bind),
         });
         self
     }
 
     /// Adds a checkable menu item two-way bound to `checked`.
-    pub fn check(
+    pub fn check<M>(
         &mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         shortcut: Option<Shortcut>,
         checked: TwoWay<bool>,
     ) -> &mut Self {
         let id = self.alloc_id();
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
         let sig = checked.signal();
-        let mut item = NativeMenuItem::check(id, header, sig.get_untracked());
+        let mut item = NativeMenuItem::check(id, initial_header, sig.get_untracked());
         if let Some(sc) = shortcut {
             item = item.shortcut(sc);
         }
-        let bind: ReactiveAttach = Box::new(move |_, menu, item_id| {
+        let state_bind: ReactiveAttach = Box::new(move |_, menu, item_id| {
             let menu = menu.clone();
             Effect::new(move || {
                 menu.update_item(
@@ -522,25 +625,26 @@ impl MenuBuilder<'_> {
                 sig.update(|v| *v = !*v);
                 Ok(())
             }),
-            bind: Some(bind),
+            bind: combine_binds(Some(state_bind), header_bind),
         });
         self
     }
 
     /// Adds a radio menu item bound to `selected == value`.
-    pub fn radio<T: Copy + PartialEq + 'static>(
+    pub fn radio<M, T: Copy + PartialEq + 'static>(
         &mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         shortcut: Option<Shortcut>,
         selected: Signal<T>,
         value: T,
     ) -> &mut Self {
         let id = self.alloc_id();
-        let mut item = NativeMenuItem::radio(id, header, selected.get_untracked() == value);
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
+        let mut item = NativeMenuItem::radio(id, initial_header, selected.get_untracked() == value);
         if let Some(sc) = shortcut {
             item = item.shortcut(sc);
         }
-        let bind: ReactiveAttach = Box::new(move |_, menu, item_id| {
+        let state_bind: ReactiveAttach = Box::new(move |_, menu, item_id| {
             let menu = menu.clone();
             Effect::new(move || {
                 menu.update_item(
@@ -562,26 +666,27 @@ impl MenuBuilder<'_> {
                 selected.set_if_changed(value);
                 Ok(())
             }),
-            bind: Some(bind),
+            bind: combine_binds(Some(state_bind), header_bind),
         });
         self
     }
 
     /// Adds a menu item whose enabled state follows a reactive `IntoProp<bool>`.
-    pub fn action_enabled<M, R: IntoEventResult + 'static>(
+    pub fn action_enabled<MH, ME, R: IntoEventResult + 'static>(
         &mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, MH> + 'static,
         shortcut: Option<Shortcut>,
-        enabled: impl IntoProp<bool, M> + 'static,
+        enabled: impl IntoProp<bool, ME> + 'static,
         mut on_click: impl FnMut() -> R + 'static,
     ) -> &mut Self {
         let id = self.alloc_id();
-        let mut item = NativeMenuItem::command(id, header);
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
+        let mut item = NativeMenuItem::command(id, initial_header);
         if let Some(sc) = shortcut {
             item = item.shortcut(sc);
         }
         let prop = enabled.into_prop();
-        let bind: ReactiveAttach = Box::new(move |_, menu, item_id| {
+        let state_bind: ReactiveAttach = Box::new(move |_, menu, item_id| {
             let menu = menu.clone();
             match prop {
                 PropBinding::Static(en) => menu.update_item(
@@ -624,7 +729,7 @@ impl MenuBuilder<'_> {
             item,
             id,
             on_click: Box::new(move || on_click().into_event_result()),
-            bind: Some(bind),
+            bind: combine_binds(Some(state_bind), header_bind),
         });
         self
     }
@@ -634,18 +739,22 @@ impl MenuBuilder<'_> {
         self
     }
 
-    pub fn submenu(
+    pub fn submenu<M>(
         &mut self,
-        header: impl Into<String>,
+        header: impl IntoProp<String, M> + 'static,
         build: impl FnOnce(&mut MenuBuilder<'_>),
     ) -> &mut Self {
+        let id = self.alloc_id();
+        let (initial_header, header_bind) = split_header_binding(header.into_prop());
         let mut sub = MenuBuilder {
             next_id: self.next_id,
             entries: Vec::new(),
         };
         build(&mut sub);
         self.entries.push(ReactiveEntry::Submenu {
-            header: header.into(),
+            id,
+            header: initial_header,
+            bind: header_bind,
             children: sub.entries,
         });
         self
@@ -673,9 +782,17 @@ fn collect_entries(
                 out.push(item);
             }
             ReactiveEntry::Separator => out.push(NativeMenuItem::separator()),
-            ReactiveEntry::Submenu { header, children } => {
+            ReactiveEntry::Submenu {
+                id,
+                header,
+                bind,
+                children,
+            } => {
+                if let Some(b) = bind {
+                    binders.push((id, b));
+                }
                 let child_items = collect_entries(children, actions, binders);
-                out.push(NativeMenuItem::submenu(header, child_items));
+                out.push(NativeMenuItem::submenu_with_id(id, header, child_items));
             }
         }
     }
@@ -799,5 +916,94 @@ mod tests {
         );
         assert_eq!("Ctrl+O", platform_gesture("Ctrl+O"));
         assert_eq!("F5", platform_gesture("F5"));
+    }
+
+    #[test]
+    fn submenu_with_id_uses_application_id_and_rejects_out_of_range() {
+        let items = flat(&[NativeMenuItem::submenu_with_id(
+            42,
+            "_File",
+            vec![NativeMenuItem::command(43, "_Open")],
+        )]);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].parent, 0);
+        assert_eq!(items[0].id, 42);
+        assert_eq!(items[0].kind, sys::NATIVE_MENU_KIND_SUBMENU);
+        assert_eq!(items[1].parent, 42);
+        assert_eq!(items[1].id, 43);
+
+        let mut out = Vec::new();
+        let mut next = FIRST_GENERATED_ID;
+        assert!(flatten(
+            0,
+            &[NativeMenuItem::submenu_with_id(0, "Bad", vec![])],
+            &mut next,
+            &mut out
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn menu_bar_accepts_reactive_headers_on_submenus_and_items() {
+        let lang = Signal::new("en");
+        let checked = Signal::new(true);
+        let choice = Signal::new(1_u8);
+        let enabled = Signal::new(true);
+
+        let bar = MenuBar::new().submenu(
+            move || {
+                if lang.get() == "fr" {
+                    "_Fichier"
+                } else {
+                    "_File"
+                }
+            },
+            |file| {
+                file.action(
+                    move || {
+                        if lang.get() == "fr" {
+                            "_Ouvrir"
+                        } else {
+                            "_Open"
+                        }
+                    },
+                    Some(Shortcut::primary(crate::Key::O)),
+                    || {},
+                )
+                .check(
+                    move || if lang.get() == "fr" { "Retour" } else { "Wrap" },
+                    None,
+                    checked.two_way(),
+                )
+                .radio(
+                    move || if lang.get() == "fr" { "Clair" } else { "Light" },
+                    None,
+                    choice,
+                    1,
+                )
+                .action_enabled(
+                    move || {
+                        if lang.get() == "fr" {
+                            "Enregistrer"
+                        } else {
+                            "Save"
+                        }
+                    },
+                    None,
+                    enabled,
+                    || {},
+                );
+            },
+        );
+
+        let mut actions = HashMap::new();
+        let mut binders = Vec::new();
+        let collected = collect_entries(bar.entries, &mut actions, &mut binders);
+        assert_eq!(collected.len(), 1);
+        assert!(matches!(
+            collected[0].kind,
+            NativeMenuItemKind::SubmenuWithId(1, _)
+        ));
+        assert_eq!(binders.len(), 5);
     }
 }

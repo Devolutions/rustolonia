@@ -743,6 +743,12 @@ Release tarballs (`rust/package-host.ps1`) define the minimum OS a published
 Desktop hosts need an X11 display (XWayland works) and usable fonts. GNU
 hosts additionally need the X11 client libraries (`libX11`, `libICE`, `libSM`)
 and fontconfig at runtime; the static musl variant links these libraries.
+Desktop hosts (`win-*`, `osx-*`, GNU `linux-*`) enable full .NET globalization
+by default so `CultureInfo` and controls such as `NumericUpDown` and
+`DatePicker` honor locale formatting (`AppContext::set_culture`); the static
+`linux-musl`, `iOS`, and browser hosts default to `InvariantGlobalization=true`
+(override desktop/musl builds with `-p:AvaloniaRustInvariantGlobalization=...`)
+and return `E_NOTIMPL` from `AppContext::set_culture`.
 DRM variants retain the GNU glibc floor, but use the graphics/input
 dependencies and permissions described in the
 [embedded Linux section](#embedded-linux-direct-drmkms-display), not X11.

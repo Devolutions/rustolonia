@@ -264,7 +264,9 @@ pub enum PixelSurfaceInput {
     Key {
         kind: i32,
         key: i32,
+        physical_key: i32,
         modifiers: i32,
+        key_symbol: Option<String>,
     },
     Text(String),
     Resize {
@@ -294,7 +296,15 @@ struct IAvnPixelSurfaceHandlerVtbl {
         f64,
         *mut i32,
     ) -> i32,
-    on_key: unsafe extern "system" fn(*mut IAvnPixelSurfaceHandler, i32, i32, i32, *mut i32) -> i32,
+    on_key: unsafe extern "system" fn(
+        *mut IAvnPixelSurfaceHandler,
+        i32,
+        i32,
+        i32,
+        i32,
+        *const u16,
+        *mut i32,
+    ) -> i32,
     on_text_input:
         unsafe extern "system" fn(*mut IAvnPixelSurfaceHandler, *const u16, *mut i32) -> i32,
     on_resize: unsafe extern "system" fn(*mut IAvnPixelSurfaceHandler, f64, f64, f64) -> i32,
@@ -441,15 +451,20 @@ unsafe extern "system" fn handler_on_key(
     this: *mut IAvnPixelSurfaceHandler,
     kind: i32,
     key: i32,
+    physical_key: i32,
     modifiers: i32,
+    key_symbol: *const u16,
     handled: *mut i32,
 ) -> i32 {
+    let key_symbol = crate::clone_utf16(key_symbol);
     report(
         this,
         PixelSurfaceInput::Key {
             kind,
             key,
+            physical_key,
             modifiers,
+            key_symbol,
         },
         handled,
     )
@@ -719,7 +734,11 @@ mod tests {
         unsafe {
             let vtbl = &*(*raw).vtbl;
             let mut handled = -1;
-            assert_eq!(0, (vtbl.on_key)(raw, 0, 44, 2, &mut handled));
+            let symbol: Vec<u16> = "é".encode_utf16().chain(Some(0)).collect();
+            assert_eq!(
+                0,
+                (vtbl.on_key)(raw, 0, 44, 17, 2, symbol.as_ptr(), &mut handled)
+            );
             assert_eq!(1, handled);
             assert_eq!(
                 0,
@@ -730,6 +749,16 @@ mod tests {
         }
         let seen = seen.lock().unwrap();
         assert_eq!(3, seen.len());
+        assert_eq!(
+            PixelSurfaceInput::Key {
+                kind: 0,
+                key: 44,
+                physical_key: 17,
+                modifiers: 2,
+                key_symbol: Some("é".to_string()),
+            },
+            seen[0]
+        );
         assert_eq!(
             PixelSurfaceInput::Resize {
                 width: 10.0,

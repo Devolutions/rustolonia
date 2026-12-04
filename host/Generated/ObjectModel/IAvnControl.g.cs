@@ -23,6 +23,12 @@ public partial interface IAvnControl : IAvnStyledElement
     int SetOpacity(double value);
 
     [PreserveSig]
+    int GetFlowDirection(out int value);
+
+    [PreserveSig]
+    int SetFlowDirection(int value);
+
+    [PreserveSig]
     int GetContextMenu(out IAvnContextMenu? value);
 
     [PreserveSig]
@@ -737,6 +743,37 @@ public sealed partial class AvnControl : IAvnControl
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             _value.Opacity = value;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetFlowDirection(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = (int)_value.FlowDirection;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetFlowDirection(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.FlowDirection = (global::Avalonia.Media.FlowDirection)value;
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)

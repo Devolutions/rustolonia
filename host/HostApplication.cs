@@ -1,4 +1,6 @@
+using System.Globalization;
 using Avalonia;
+using Avalonia.Host.Com;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 #if AVN_DEVELOPER_TOOLS
@@ -12,6 +14,7 @@ public sealed class HostApplication : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        AvnApplication.ApplyCultureStyles(this, CultureInfo.CurrentCulture);
         RequestedThemeVariant = ThemeVariant.Default;
 #if AVN_DEVELOPER_TOOLS
         this.AttachDeveloperTools(options =>

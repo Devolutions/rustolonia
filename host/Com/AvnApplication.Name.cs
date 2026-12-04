@@ -36,6 +36,7 @@ public partial class AvnApplication
     internal HostApplication CreateApplication()
     {
         _applicationCreated = true;
+        ApplyStagedCulture();
         var application = new HostApplication();
         if (_applicationName is not null)
             application.Name = _applicationName;
