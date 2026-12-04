@@ -43,9 +43,9 @@ or `[patch.crates-io]` is needed. Rust 1.88 or newer is required. Version
 `12.1.0` is the first Rustolonia release, backed by Avalonia `12.1.3`.
 The major/minor identify the Avalonia line; the patch counts Rustolonia
 releases independently and does not identify the upstream patch.
-The published Rustolonia `v12.2.1` release uses Avalonia `12.2.0`.
-Applications using this checkout need a locally built host that matches its
-bindings and Avalonia producer.
+This checkout prepares Rustolonia `12.2.2` against Avalonia `12.2.1`.
+Applications using this checkout need a locally built host until the matching
+release artifacts and checksums are published.
 
 On the first build, `rustolonia-sys` downloads the prebuilt NativeAOT host for
 your target (Windows, macOS and Linux glibc, x64 and arm64) from the matching

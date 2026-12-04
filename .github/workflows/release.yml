@@ -26,7 +26,7 @@ on:
           - dry-run
       version:
         description: Release version (without v); must match the checked-in versions
-        default: '12.2.1'
+        default: '12.2.2'
         required: true
         type: string
       publish_crates:
