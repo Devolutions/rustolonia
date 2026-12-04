@@ -1,13 +1,20 @@
 using System;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace Avalonia.Host.Com;
 
 public partial class AvnApplication
 {
+    private const string CultureNumberFormatResourceKey = "Rustolonia.Host.CurrentNumberFormat";
+    private const string CultureInfoResourceKey = "Rustolonia.Host.CurrentCulture";
     private static readonly string s_systemCulture = CaptureSystemCulture();
+    private static readonly ConditionalWeakTable<Application, Styles> s_cultureStyles = new();
     private CultureInfo? _stagedCulture;
     private CultureInfo? _stagedUICulture;
 
@@ -92,6 +99,8 @@ public partial class AvnApplication
             _stagedCulture = parsedCulture;
             _stagedUICulture = parsedUICulture;
             ApplyCultures(parsedCulture, parsedUICulture);
+            if (Application.Current is { } application)
+                ApplyCultureStyles(application, parsedCulture);
             return HResults.S_OK;
         }
         catch (CultureNotFoundException e)
@@ -137,6 +146,47 @@ public partial class AvnApplication
     {
         if (_stagedCulture is not null && _stagedUICulture is not null)
             ApplyCultures(_stagedCulture, _stagedUICulture);
+    }
+
+    /// <summary>
+    /// Installs (once per <see cref="Application"/>) dynamic-resource styles and
+    /// updates the backing resources so controls whose default culture/number-format
+    /// properties are captured statically at type initialization
+    /// (<see cref="NumericUpDown.NumberFormatProperty"/>,
+    /// <see cref="MaskedTextBox.CultureProperty"/>) follow <paramref name="culture"/>
+    /// immediately on live culture changes.
+    /// </summary>
+    internal static void ApplyCultureStyles(Application application, CultureInfo culture)
+    {
+        application.Resources[CultureNumberFormatResourceKey] = culture.NumberFormat;
+        application.Resources[CultureInfoResourceKey] = culture;
+
+        if (!s_cultureStyles.TryGetValue(application, out _))
+        {
+            var sheet = new Styles
+            {
+                new Style(x => x.OfType<NumericUpDown>())
+                {
+                    Setters =
+                    {
+                        new Setter(
+                            NumericUpDown.NumberFormatProperty,
+                            new DynamicResourceExtension(CultureNumberFormatResourceKey)),
+                    },
+                },
+                new Style(x => x.OfType<MaskedTextBox>())
+                {
+                    Setters =
+                    {
+                        new Setter(
+                            MaskedTextBox.CultureProperty,
+                            new DynamicResourceExtension(CultureInfoResourceKey)),
+                    },
+                },
+            };
+            application.Styles.Add(sheet);
+            s_cultureStyles.AddOrUpdate(application, sheet);
+        }
     }
 
     private static void ApplyCultures(CultureInfo culture, CultureInfo uiCulture)

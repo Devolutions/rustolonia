@@ -69,27 +69,48 @@ public class LocalizationHostTests
         {
             using var app = UnitTestApplication.Start(TestServices.StyledWindow);
             var host = new AvnApplication();
-            Assert.Equal(HResults.S_OK, host.SetCurrentCulture("fr-FR", null));
+
+            // Start in en-US so NumericUpDown's static default cannot mask a broken culture switch.
+            Assert.Equal(HResults.S_OK, host.SetCurrentCulture("en-US", null));
 
             var factory = new AvnControlFactory();
+            Assert.Equal(HResults.S_OK, factory.CreateWindow(out var winCom));
+            Assert.NotNull(winCom);
+            var window = Assert.IsType<Window>(ProjectionRuntime.Unwrap((IAvnControl)winCom));
             Assert.Equal(HResults.S_OK, factory.CreateNumericUpDown(out var nudCom));
             Assert.NotNull(nudCom);
             var nud = Assert.IsType<NumericUpDown>(ProjectionRuntime.Unwrap((IAvnControl)nudCom));
-            var root = new TestRoot { Child = nud };
-            root.Measure(Size.Infinity);
-            nud.ApplyTemplate();
+            window.Content = nud;
+            window.Show();
+            try
+            {
+                Assert.Equal(HResults.S_OK, nudCom.SetValue("1.5"));
+                Assert.Equal(1.5m, nud.Value);
+                Assert.Equal("1.5", nud.Text);
 
-            // French decimal separator is comma: setting Text="1,5" parses to 1.5m.
-            Assert.Equal(HResults.S_OK, nudCom.SetText("1,5"));
-            Assert.Equal(1.5m, nud.Value);
+                // Live switch to fr-FR updates the already-mounted NumericUpDown and parses comma decimals.
+                Assert.Equal(HResults.S_OK, host.SetCurrentCulture("fr-FR", null));
+                Assert.Equal("1,5", nud.Text);
 
-            // ABI value transport remains strictly CultureInfo.InvariantCulture.
-            Assert.Equal(HResults.S_OK, nudCom.GetValue(out var wireValue));
-            Assert.Equal("1.5", wireValue);
+                Assert.Equal(HResults.S_OK, nudCom.SetText("3,25"));
+                Assert.Equal(3.25m, nud.Value);
 
-            Assert.Equal(HResults.S_OK, nudCom.SetValue("2.75"));
-            Assert.Equal(2.75m, nud.Value);
-            Assert.Equal("2,75", nud.Text);
+                // ABI value transport remains strictly CultureInfo.InvariantCulture.
+                Assert.Equal(HResults.S_OK, nudCom.GetValue(out var wireValue));
+                Assert.Equal("3.25", wireValue);
+
+                Assert.Equal(HResults.S_OK, nudCom.SetValue("2.75"));
+                Assert.Equal(2.75m, nud.Value);
+                Assert.Equal("2,75", nud.Text);
+
+                // Live switch back to en-US re-formats to dot decimals.
+                Assert.Equal(HResults.S_OK, host.SetCurrentCulture("en-US", null));
+                Assert.Equal("2.75", nud.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
         }
         finally
         {
