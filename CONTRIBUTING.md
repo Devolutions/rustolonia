@@ -48,6 +48,15 @@ The Ubuntu APT mirror helper has a fixture test that does not modify the host:
 python3 rust/tests/test-ubuntu-mirror.py
 ```
 
+Alpine static-host source resolution has offline fixture tests:
+
+```sh
+python3 rust/tests/test-linux-musl-sources.py
+```
+
+The PR workflow also verifies current signed Alpine packages and source
+checksums on x64 and ARM64; see `rust/PLATFORMS.md#alpine-dependency-updates`.
+
 The standalone AXAML template has a copy-out Cargo check that blocks .NET:
 
 ```sh

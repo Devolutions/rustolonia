@@ -132,6 +132,36 @@ Hardware GL and dynamically loaded GTK integrations are unavailable in this
 variant. Application dependencies that require loading shared modules at
 runtime are not supported by static musl.
 
+#### Alpine dependency updates
+
+The release builder installs current packages from Alpine 3.24's signed
+repositories, rather than requesting old APK revisions that Alpine may remove
+after a security update. `linux-musl-static-sources.tsv` is the archive/owner
+inventory and baseline; the two source-built `xorg-*` libraries remain pinned.
+`install-linux-musl-deps.sh` resolves each installed package's exact version,
+origin and aports commit from the APK database. It reads (never executes) that
+commit's APKBUILD from Alpine's GitHub mirror and verifies the literal package
+version and source SHA-512. Unrecognized source naming, missing metadata or
+changed checksums without a version change fail closed.
+
+All source archives are downloaded and checksum-checked before the expensive
+graphics/host builds. The build-local resolved manifest is passed to X11
+building and archive staging through `RUSTOLONIA_MUSL_SOURCE_MANIFEST`.
+Staging still checks each archive's installed owner and exact resolved version.
+Bundles carry that manifest (including aports commits), archive hashes and
+matching upstream notices; their SBOM records the actual installed versions,
+not the baseline versions. Builds at different times can therefore consume
+different verified Alpine updates; retain the published bundle and its metadata
+when reproducing a release.
+
+The regular PR workflow exercises this same dependency installation and source
+verification on both x64 and ARM64, without waiting for a full release build.
+To run just that preflight in a disposable native Alpine 3.24 container:
+
+```sh
+sh rust/install-linux-musl-deps.sh /tmp/resolved-musl-sources.tsv
+```
+
 ### Embedded Linux: direct DRM/KMS display
 
 The experimental `LinuxDrm` host runs a single fullscreen control tree without

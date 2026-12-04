@@ -1,4 +1,6 @@
 # archive	owner	version	source	sha512
+# Baseline inventory: packaged Alpine inputs are resolved from signed installed
+# packages and their immutable aports recipes; xorg-* source builds stay pinned.
 # Alpine 3.24 source metadata: https://gitlab.alpinelinux.org/alpine/aports/-/tree/e3335f476c69ffe92817447e265ce2f18323e4ae/main
 libXrandr.a	xorg-libxrandr	1.5.5	libXrandr-1.5.5.tar.xz	3cae1d2eb425dd3d3bd89f514a8e4bd9c696170ab6f3882f6db1936c30674b48277f2e485a8e3e47b3093fb1d9a32d2b054b064bd781db039e833b397aeeda9b
 libXi.a	libxi-static	1.8.4-r0	libXi-1.8.4.tar.xz	7cfff5989b4fa375372ac5e28e6c6a9249ff14c1dc6e0c4feeafa7f356e157882c5df30c17b757aabe47a34b8a6da7ab796be5809fe82b6f25bd45cceb1991d1

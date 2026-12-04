@@ -813,9 +813,7 @@ function Assert-LinuxMuslStaticProvenance {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing static musl metadata: $path" }
     }
     $sourceHash = (Get-FileHash -LiteralPath $sources -Algorithm SHA256).Hash
-    if ($sourceHash -ne (Get-FileHash -LiteralPath $pinned -Algorithm SHA256).Hash) {
-        throw 'Static musl source metadata does not match the pinned source manifest.'
-    }
+    $baselineHash = (Get-FileHash -LiteralPath $pinned -Algorithm SHA256).Hash.ToLowerInvariant()
     $pins = @{}
     foreach ($line in Get-Content -LiteralPath $pinned) {
         if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith('#')) { continue }
@@ -825,6 +823,43 @@ function Assert-LinuxMuslStaticProvenance {
             throw "Invalid pinned musl source metadata: $line"
         }
         $pins[$fields[0]] = $fields
+    }
+    if ($sourceHash -ne $baselineHash) {
+        $resolved = @{}
+        $aports = @{}
+        $recordedBaseline = $null
+        foreach ($line in Get-Content -LiteralPath $sources) {
+            if ($line -match '^# baseline-sha256\t([0-9a-f]{64})$') {
+                if ($recordedBaseline) { throw 'Duplicate static musl baseline hash.' }
+                $recordedBaseline = $Matches[1]
+                continue
+            }
+            if ($line -match '^# alpine-aport\t([a-z0-9+_.-]+)\t([a-z0-9+_.-]+)\t([0-9a-f]{40})$') {
+                if ($aports.ContainsKey($Matches[1])) { throw 'Duplicate static musl aports metadata.' }
+                $aports[$Matches[1]] = $true
+                continue
+            }
+            if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith('#')) { continue }
+            $fields = $line -split "`t"
+            if ($fields.Count -ne 5 -or -not $pins.ContainsKey($fields[0]) -or $resolved.ContainsKey($fields[0]) -or
+                $fields[1] -cne $pins[$fields[0]][1] -or $fields[2] -notmatch '^[A-Za-z0-9.+_]+(-r[0-9]+)?$' -or
+                $fields[3] -notmatch '^[A-Za-z0-9._+-]+$' -or $fields[4] -notmatch '^[0-9a-f]{128}$') {
+                throw "Invalid resolved musl source metadata: $line"
+            }
+            if ($fields[1].StartsWith('xorg-') -and $line -cne ($pins[$fields[0]] -join "`t")) {
+                throw "Source-built X11 pin changed in resolved metadata: $line"
+            }
+            $resolved[$fields[0]] = $fields
+        }
+        if ($recordedBaseline -cne $baselineHash -or $resolved.Count -ne $pins.Count) {
+            throw 'Static musl source metadata does not match the baseline archive inventory.'
+        }
+        foreach ($fields in $resolved.Values) {
+            if (-not $fields[1].StartsWith('xorg-') -and -not $aports.ContainsKey($fields[1])) {
+                throw "Missing static musl aports source commit for $($fields[1])."
+            }
+        }
+        $pins = $resolved
     }
     $architecture = if ($Rid -eq 'linux-musl-x64') { 'x86_64' } else { 'aarch64' }
     $seen = @{}
