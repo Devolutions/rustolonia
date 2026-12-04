@@ -1,27 +1,31 @@
 diff --git a/native/Avalonia.Native/src/OSX/app.mm b/native/Avalonia.Native/src/OSX/app.mm
+index ab43243..de66ec1 100644
 --- a/native/Avalonia.Native/src/OSX/app.mm
 +++ b/native/Avalonia.Native/src/OSX/app.mm
-@@ -1,4 +1,5 @@
- #include "common.h"
- #include "AvnString.h"
+@@ -3,2 +3,3 @@
  #include "menu.h"
 +#include <dispatch/dispatch.h>
  @interface AvnAppDelegate : NSObject<NSApplicationDelegate>
-@@ -58,8 +59,10 @@
- - (void)applicationWillFinishLaunching:(NSNotification *)notification
+@@ -60,8 +61,13 @@ ComStaticPtr<IAvnApplicationEvents> _events;
  {
--    if([[NSApplication sharedApplication] activationPolicy] != AvnDesiredActivationPolicy)
+-    NSApplicationActivationPolicy policy = [[NSApplication sharedApplication] activationPolicy];
+-    if(policy != AvnDesiredActivationPolicy && policy != NSApplicationActivationPolicyProhibited)
 +    NSApplication* application = [NSApplication sharedApplication];
-+    if(AvnDesiredActivationPolicy == NSApplicationActivationPolicyRegular)
++    NSApplicationActivationPolicy policy = [application activationPolicy];
++    if(AvnDesiredActivationPolicy == NSApplicationActivationPolicyRegular &&
++       policy != NSApplicationActivationPolicyProhibited)
      {
-         for (NSRunningApplication * app in [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"]) {
-+            if([application activationPolicy] != AvnDesiredActivationPolicy)
+-        for (NSRunningApplication * app in [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"]) {
 -            [app activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+-            break;
++        if(policy != AvnDesiredActivationPolicy)
++        {
++            for (NSRunningApplication * app in [NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"]) {
 +                [app activateWithOptions:NSApplicationActivateIgnoringOtherApps];
-             break;
++                break;
++            }
          }
-@@ -73,4 +76,7 @@
- - (void)applicationDidFinishLaunching:(NSNotification *)notification
+@@ -76,3 +82,6 @@ ComStaticPtr<IAvnApplicationEvents> _events;
  {
 -    [[NSRunningApplication currentApplication] activateWithOptions:NSApplicationActivateIgnoringOtherApps];
 +    dispatch_async(dispatch_get_main_queue(), ^{
