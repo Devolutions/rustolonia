@@ -306,8 +306,14 @@ scope.set_application_menu(Some(&about_menu))?;    // macOS application menu
 dock.children()?.add(scope.create_native_menu_bar()?)?; // in-window bar elsewhere
 ```
 
-- **Ids** are app-chosen, in `1..2^30`; separators and submenus take none. `Primary` in a gesture is
-  Cmd on macOS/iOS and Ctrl elsewhere.
+- **Ids** are app-chosen, in `1..2^30`; separators take none, while submenus
+  may omit an id (`NativeMenuItem::submenu`) or assign one
+  (`NativeMenuItem::submenu_with_id`) so their headers can be updated in place
+  with `NativeMenu::update_item_header` without rebuilding the menu. `MenuBar`
+  and `MenuBuilder` accept reactive `IntoProp<String, M>` headers (signals,
+  memos, or closures) on submenus and items alike, updating headers live while
+  preserving checked/enabled/visible state. `Primary` in a gesture is Cmd on
+  macOS/iOS and Ctrl elsewhere.
 - **State** stays in Rust: clicking a check or radio item reports the click
   without toggling it; write the new state back with `update_item`. Disabled
   or hidden items (or items under a disabled/hidden submenu) never invoke.

@@ -137,7 +137,7 @@ impl ComPtr<IAvnResourceValue> {
 ///
 /// A cross-language tripwire: the managed `IAvnApplication` and
 /// [`IAvnApplicationVtbl`] must list the same methods in the same order.
-pub const IAVN_APPLICATION_METHOD_COUNT: usize = 66;
+pub const IAVN_APPLICATION_METHOD_COUNT: usize = 71;
 
 type App = IAvnApplication;
 
@@ -336,6 +336,15 @@ pub(crate) struct IAvnApplicationVtbl {
 
     pub(crate) set_macos_background: unsafe extern "system" fn(*mut App, i32) -> i32,
     pub(crate) promote_macos_to_foreground: unsafe extern "system" fn(*mut App) -> i32,
+
+    // Host globalization & application resources.
+    pub(crate) get_system_culture: unsafe extern "system" fn(*mut App, *mut *mut u16) -> i32,
+    pub(crate) get_current_culture: unsafe extern "system" fn(*mut App, *mut *mut u16) -> i32,
+    pub(crate) get_current_ui_culture: unsafe extern "system" fn(*mut App, *mut *mut u16) -> i32,
+    pub(crate) set_current_culture:
+        unsafe extern "system" fn(*mut App, *const u16, *const u16) -> i32,
+    pub(crate) set_application_resource:
+        unsafe extern "system" fn(*mut App, *const u16, AvnVariant) -> i32,
 }
 
 pub(crate) type StartPicker = unsafe extern "system" fn(
@@ -375,6 +384,62 @@ impl ComPtr<IAvnApplication> {
     /// UI-thread only: becomes a Regular macOS application and activates.
     pub fn promote_macos_to_foreground(&self) -> Result<()> {
         unsafe { hresult::check((self.vtbl().promote_macos_to_foreground)(self.as_raw())) }
+    }
+
+    /// Returns the host's initial system/OS culture tag (or empty string under invariant globalization).
+    pub fn system_culture(&self) -> Result<String> {
+        unsafe {
+            let mut ptr = ptr::null_mut();
+            hresult::check((self.vtbl().get_system_culture)(self.as_raw(), &mut ptr))?;
+            Ok(crate::take_utf16(ptr).unwrap_or_default())
+        }
+    }
+
+    /// Returns the host's current formatting culture tag (`CultureInfo.CurrentCulture.Name`).
+    pub fn current_culture(&self) -> Result<String> {
+        unsafe {
+            let mut ptr = ptr::null_mut();
+            hresult::check((self.vtbl().get_current_culture)(self.as_raw(), &mut ptr))?;
+            Ok(crate::take_utf16(ptr).unwrap_or_default())
+        }
+    }
+
+    /// Returns the host's current UI culture tag (`CultureInfo.CurrentUICulture.Name`).
+    pub fn current_ui_culture(&self) -> Result<String> {
+        unsafe {
+            let mut ptr = ptr::null_mut();
+            hresult::check((self.vtbl().get_current_ui_culture)(
+                self.as_raw(),
+                &mut ptr,
+            ))?;
+            Ok(crate::take_utf16(ptr).unwrap_or_default())
+        }
+    }
+
+    /// Sets the host's formatting and UI cultures (`ui_culture = None` reuses `culture`).
+    pub fn set_current_culture(&self, culture: &[u16], ui_culture: Option<&[u16]>) -> Result<()> {
+        let culture = terminated_utf16(culture);
+        let ui_culture = ui_culture.map(terminated_utf16);
+        let ui_ptr = ui_culture.as_ref().map_or(ptr::null(), |v| v.as_ptr());
+        unsafe {
+            hresult::check((self.vtbl().set_current_culture)(
+                self.as_raw(),
+                culture.as_ptr(),
+                ui_ptr,
+            ))
+        }
+    }
+
+    /// Sets or removes (when `AvnVariant::TAG_NONE`) an entry in `Application.Current.Resources`.
+    pub fn set_application_resource(&self, key: &[u16], value: AvnVariant) -> Result<()> {
+        let key = terminated_utf16(key);
+        unsafe {
+            hresult::check((self.vtbl().set_application_resource)(
+                self.as_raw(),
+                key.as_ptr(),
+                value,
+            ))
+        }
     }
 
     pub fn run(&self, handler: &ComPtr<IAvnAppHandler>) -> Result<()> {

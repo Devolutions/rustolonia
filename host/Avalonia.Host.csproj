@@ -17,7 +17,9 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <PublishAot>true</PublishAot>
     <NativeLib Condition="'$(AvaloniaRustHostPlatform)' != 'iOS'">Shared</NativeLib>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaRustInvariantGlobalization Condition="'$(AvaloniaRustInvariantGlobalization)' == '' and ('$(AvaloniaRustHostPlatform)' == 'iOS' or ('$(NativeLib)' == 'Static' and $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-musl-'))))">true</AvaloniaRustInvariantGlobalization>
+    <AvaloniaRustInvariantGlobalization Condition="'$(AvaloniaRustInvariantGlobalization)' == ''">false</AvaloniaRustInvariantGlobalization>
+    <InvariantGlobalization>$(AvaloniaRustInvariantGlobalization)</InvariantGlobalization>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)GeneratedFiles</CompilerGeneratedFilesOutputPath>
     <RootNamespace>Avalonia.Host</RootNamespace>

@@ -117,10 +117,14 @@ interfaces in `interop/Avalonia.Rust.Interop`) are not in that header; the
 exact `=X.Y.Z` crate requirement and the checksum-pinned host download keep
 them matched instead. The existing reserved word of `avn_get_host_info` now
 also carries capability flags: bit 0 advertises the handwritten macOS
-background-launch slots. New bindings require that bit before publishing host
-exports or accessing application vtables, including on non-macOS platforms
-whose slots return `E_NOTIMPL`. An older host with the same header fingerprint
-but without those slots is rejected with `HostLoadError::IncompatibleHost`.
+background-launch slots, and bit 1 (`HOST_CAPABILITY_I18N_AND_INPUT`)
+advertises the host culture/resource slots on `IAvnApplication` and the
+extended `IAvnPixelSurfaceHandler::OnKey` signature (`PhysicalKey` and
+`KeySymbol`). New bindings require both bits before publishing host
+exports or accessing application vtables, including on platforms where
+individual slots return `E_NOTIMPL`. An older host with the same header
+fingerprint but without those slots is rejected with
+`HostLoadError::IncompatibleHost`.
 
 ### One identity per interface
 
@@ -188,7 +192,13 @@ startup and windows it carries:
   set it as a window's or the application's menu, query `IsNativeMenuExported`,
   create a `NativeMenuBar` control, apply/remove NativeAOT-safe selector
   stylesheets (`ApplyStyles` / `RemoveStyles`), and register/remove window
-  `KeyBinding`s (`AddWindowKeyBinding` / `RemoveWindowKeyBinding`).
+  `KeyBinding`s (`AddWindowKeyBinding` / `RemoveWindowKeyBinding`);
+- host globalization and application resource overrides: query the OS/process
+  culture (`GetSystemCulture`) and active formatting/UI cultures
+  (`GetCurrentCulture`, `GetCurrentUICulture`), change them before or after
+  startup (`SetCurrentCulture`, returning `E_NOTIMPL` on invariant-globalization
+  hosts), and set or remove entries in `Application.Current.Resources`
+  (`SetApplicationResource`) for localizing built-in `FluentTheme` strings.
 
 ### Projection history
 

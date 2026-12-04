@@ -65,6 +65,14 @@ public unsafe partial class NativeMenuTests
         Assert.Equal(HResults.S_OK, menu.UpdateMenuItem(1, null, 0));
         Assert.Equal("_File", file.Header);
 
+        // Preserve-state flag updates submenu and item headers without clobbering checked/disabled/hidden flags.
+        Assert.Equal(HResults.S_OK, menu.UpdateMenuItem(1, "_Fichier", NativeMenuTree.FlagPreserveState));
+        Assert.Equal("_Fichier", file.Header);
+        Assert.Equal(HResults.S_OK, menu.UpdateMenuItem(5, "Clair", NativeMenuTree.FlagPreserveState));
+        Assert.Equal("Clair", light.Header);
+        Assert.False(light.IsEnabled);
+        Assert.False(light.IsVisible);
+
         Assert.Equal(HResults.S_OK, menu.ClearMenu());
         Assert.Empty(menu.Menu.Items);
         Assert.Equal(HResults.S_OK, menu.AddMenuItem(0, 1, Command, "Again", null, 0));
@@ -137,6 +145,11 @@ public unsafe partial class NativeMenuTests
                 Assert.Equal(new KeyGesture(Key.S, KeyModifiers.Control), binding.Gesture);
                 binding.Command!.Execute(null);
                 Assert.Equal(new[] { 2 }, handler.Clicks);
+
+                // Updating a header in place must keep the exact existing KeyBinding instance (no thrashing).
+                Assert.Equal(HResults.S_OK, menu.UpdateMenuItem(1, "Fichier", NativeMenuTree.FlagPreserveState));
+                Assert.Equal(HResults.S_OK, menu.UpdateMenuItem(2, "Enregistrer", NativeMenuTree.FlagPreserveState));
+                Assert.Same(binding, Assert.Single(window.KeyBindings));
 
                 Assert.Equal(HResults.S_OK, menu.UpdateMenuItem(1, null, Disabled));
                 Assert.False(window.KeyBindings.Single().Command!.CanExecute(null));

@@ -1048,6 +1048,70 @@ impl From<RadialGradientBrush> for Paint {
 
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AccessibilityView {
+    Default = 0,
+    Raw = 1,
+    Control = 2,
+    Content = 3,
+}
+
+impl TryFrom<i32> for AccessibilityView {
+    type Error = crate::Error;
+    fn try_from(value: i32) -> Result<Self> {
+        match value {
+            0 => Ok(Self::Default),
+            1 => Ok(Self::Raw),
+            2 => Ok(Self::Control),
+            3 => Ok(Self::Content),
+            _ => Err(crate::Error::InvalidEnumValue(value)),
+        }
+    }
+}
+
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AutomationLiveSetting {
+    Off = 0,
+    Polite = 1,
+    Assertive = 2,
+}
+
+impl TryFrom<i32> for AutomationLiveSetting {
+    type Error = crate::Error;
+    fn try_from(value: i32) -> Result<Self> {
+        match value {
+            0 => Ok(Self::Off),
+            1 => Ok(Self::Polite),
+            2 => Ok(Self::Assertive),
+            _ => Err(crate::Error::InvalidEnumValue(value)),
+        }
+    }
+}
+
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum IsOffscreenBehavior {
+    Default = 0,
+    Onscreen = 1,
+    Offscreen = 2,
+    FromClip = 3,
+}
+
+impl TryFrom<i32> for IsOffscreenBehavior {
+    type Error = crate::Error;
+    fn try_from(value: i32) -> Result<Self> {
+        match value {
+            0 => Ok(Self::Default),
+            1 => Ok(Self::Onscreen),
+            2 => Ok(Self::Offscreen),
+            3 => Ok(Self::FromClip),
+            _ => Err(crate::Error::InvalidEnumValue(value)),
+        }
+    }
+}
+
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AutoCompleteFilterMode {
     None = 0,
     StartsWith = 1,
@@ -3024,6 +3088,24 @@ impl TryFrom<i32> for FillRule {
 
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FlowDirection {
+    LeftToRight = 0,
+    RightToLeft = 1,
+}
+
+impl TryFrom<i32> for FlowDirection {
+    type Error = crate::Error;
+    fn try_from(value: i32) -> Result<Self> {
+        match value {
+            0 => Ok(Self::LeftToRight),
+            1 => Ok(Self::RightToLeft),
+            _ => Err(crate::Error::InvalidEnumValue(value)),
+        }
+    }
+}
+
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FontStretch {
     UltraCondensed = 1,
     ExtraCondensed = 2,
@@ -4441,6 +4523,13 @@ impl AutoCompleteBox {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -5129,6 +5218,42 @@ impl AutoCompleteBox {
         scope.retain_subscription(self.subscribe_selection_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -5478,6 +5603,12 @@ impl crate::view::El<AutoCompleteBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
+        })
+    }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
         })
     }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
@@ -5867,13 +5998,13 @@ impl crate::view::El<AutoCompleteBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_max_length(v))
         })
     }
-    pub fn inner_left_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_left_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_left_content(built)
         })
     }
-    pub fn inner_right_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_right_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_right_content(built)
@@ -5925,6 +6056,42 @@ impl crate::view::El<AutoCompleteBox> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_selection_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -6262,6 +6429,13 @@ impl Border {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -6624,6 +6798,42 @@ impl Border {
     pub fn clip_to_bounds_radius(&self) -> Result<CornerRadius> {
         Ok(self.raw.get_clip_to_bounds_radius()?.into())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -6975,6 +7185,12 @@ impl crate::view::El<Border> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -7134,7 +7350,7 @@ impl crate::view::El<Border> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_child(built)
@@ -7180,6 +7396,42 @@ impl crate::view::El<Border> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_box_shadow(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -7338,7 +7590,7 @@ impl crate::view::El<Border> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -7517,6 +7769,13 @@ impl Button {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -8010,6 +8269,42 @@ impl Button {
         scope.retain_subscription(self.subscribe_click(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -8390,6 +8685,12 @@ impl crate::view::El<Button> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -8639,7 +8940,7 @@ impl crate::view::El<Button> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -8715,6 +9016,42 @@ impl crate::view::El<Button> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_click(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -8873,7 +9210,7 @@ impl crate::view::El<Button> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -9052,6 +9389,13 @@ impl ButtonSpinner {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -9525,6 +9869,42 @@ impl ButtonSpinner {
     pub fn set_button_spinner_location(&self, value: Location) -> Result<()> {
         Ok(self.raw.set_button_spinner_location(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -9934,6 +10314,12 @@ impl crate::view::El<ButtonSpinner> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -10183,7 +10569,7 @@ impl crate::view::El<ButtonSpinner> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -10235,6 +10621,42 @@ impl crate::view::El<ButtonSpinner> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_button_spinner_location(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -10393,7 +10815,7 @@ impl crate::view::El<ButtonSpinner> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -10572,6 +10994,13 @@ impl Calendar {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -11118,6 +11547,42 @@ impl Calendar {
         scope.retain_subscription(self.subscribe_display_mode_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -11469,6 +11934,12 @@ impl crate::view::El<Calendar> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -11814,6 +12285,42 @@ impl crate::view::El<Calendar> {
             Ok(())
         })
     }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
+    }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -12146,6 +12653,13 @@ impl CalendarDatePicker {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -12738,6 +13252,42 @@ impl CalendarDatePicker {
         scope.retain_subscription(self.subscribe_selected_date_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -13087,6 +13637,12 @@ impl crate::view::El<CalendarDatePicker> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
+        })
+    }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
         })
     }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
@@ -13480,6 +14036,42 @@ impl crate::view::El<CalendarDatePicker> {
             Ok(())
         })
     }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
+    }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -13815,6 +14407,13 @@ impl Canvas {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -14167,6 +14766,42 @@ impl Canvas {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_canvas_statics()?.set_bottom(&target, value))
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -14518,6 +15153,12 @@ impl crate::view::El<Canvas> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -14677,16 +15318,16 @@ impl crate::view::El<Canvas> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -14697,6 +15338,42 @@ impl crate::view::El<Canvas> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -14855,7 +15532,7 @@ impl crate::view::El<Canvas> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -15034,6 +15711,13 @@ impl Carousel {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -15524,6 +16208,42 @@ impl Carousel {
     pub fn is_swiping(&self) -> Result<bool> { Ok(self.raw.get_is_swiping()?) }
     pub fn next(&self) -> Result<()> { Ok(self.raw.next()?) }
     pub fn previous(&self) -> Result<()> { Ok(self.raw.previous()?) }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -15933,6 +16653,12 @@ impl crate::view::El<Carousel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -16182,16 +16908,16 @@ impl crate::view::El<Carousel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -16276,6 +17002,42 @@ impl crate::view::El<Carousel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_viewport_fraction(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -16434,7 +17196,7 @@ impl crate::view::El<Carousel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -16613,6 +17375,13 @@ impl CheckBox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -17132,6 +17901,42 @@ impl CheckBox {
         scope.retain_subscription(self.subscribe_is_checked_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -17570,6 +18375,12 @@ impl crate::view::El<CheckBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -17819,7 +18630,7 @@ impl crate::view::El<CheckBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -17926,6 +18737,42 @@ impl crate::view::El<CheckBox> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_is_checked_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -18084,7 +18931,7 @@ impl crate::view::El<CheckBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -18263,6 +19110,13 @@ impl ComboBox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -18821,6 +19675,42 @@ impl ComboBox {
         scope.retain_subscription(self.subscribe_drop_down_opened(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -19230,6 +20120,12 @@ impl crate::view::El<ComboBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -19479,16 +20375,16 @@ impl crate::view::El<ComboBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -19626,6 +20522,42 @@ impl crate::view::El<ComboBox> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_drop_down_opened(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -19784,7 +20716,7 @@ impl crate::view::El<ComboBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -19963,6 +20895,13 @@ impl ComboBoxItem {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -20399,6 +21338,42 @@ impl ComboBoxItem {
     pub fn set_selected(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_is_selected(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -20808,6 +21783,12 @@ impl crate::view::El<ComboBoxItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -21057,7 +22038,7 @@ impl crate::view::El<ComboBoxItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -21089,6 +22070,42 @@ impl crate::view::El<ComboBoxItem> {
     }
     pub fn is_selected<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         self.selected(value)
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
@@ -21246,7 +22263,7 @@ impl crate::view::El<ComboBoxItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -21425,6 +22442,13 @@ impl CommandBar {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -21967,6 +22991,42 @@ impl CommandBar {
         scope.retain_subscription(self.subscribe_closed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -22318,6 +23378,12 @@ impl crate::view::El<CommandBar> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -22567,7 +23633,7 @@ impl crate::view::El<CommandBar> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -22660,6 +23726,42 @@ impl crate::view::El<CommandBar> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_closed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -22818,7 +23920,7 @@ impl crate::view::El<CommandBar> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -22997,6 +24099,13 @@ impl CommandBarButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -23523,6 +24632,42 @@ impl CommandBarButton {
     pub fn set_in_overflow(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_is_in_overflow(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -23932,6 +25077,12 @@ impl crate::view::El<CommandBarButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -24181,7 +25332,7 @@ impl crate::view::El<CommandBarButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -24300,6 +25451,42 @@ impl crate::view::El<CommandBarButton> {
     }
     pub fn is_in_overflow<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         self.in_overflow(value)
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
@@ -24457,7 +25644,7 @@ impl crate::view::El<CommandBarButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -24636,6 +25823,13 @@ impl CommandBarSeparator {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -25046,6 +26240,42 @@ impl CommandBarSeparator {
     pub fn set_in_overflow(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_is_in_overflow(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -25426,6 +26656,12 @@ impl crate::view::El<CommandBarSeparator> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -25692,6 +26928,42 @@ impl crate::view::El<CommandBarSeparator> {
     }
     pub fn is_in_overflow<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         self.in_overflow(value)
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
@@ -26025,6 +27297,13 @@ impl CommandBarToggleButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -26577,6 +27856,42 @@ impl CommandBarToggleButton {
     pub fn set_in_overflow(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_is_in_overflow(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -27015,6 +28330,12 @@ impl crate::view::El<CommandBarToggleButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -27264,7 +28585,7 @@ impl crate::view::El<CommandBarToggleButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -27414,6 +28735,42 @@ impl crate::view::El<CommandBarToggleButton> {
     }
     pub fn is_in_overflow<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         self.in_overflow(value)
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
@@ -27571,7 +28928,7 @@ impl crate::view::El<CommandBarToggleButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -27750,6 +29107,13 @@ impl ContentControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -28182,6 +29546,42 @@ impl ContentControl {
     pub fn set_vertical_content_alignment(&self, value: VerticalAlignment) -> Result<()> {
         Ok(self.raw.set_vertical_content_alignment(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -28533,6 +29933,12 @@ impl crate::view::El<ContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -28782,7 +30188,7 @@ impl crate::view::El<ContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -28804,6 +30210,42 @@ impl crate::view::El<ContentControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -28962,7 +30404,7 @@ impl crate::view::El<ContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -29141,6 +30583,13 @@ impl ContextMenu {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -29759,6 +31208,42 @@ impl ContextMenu {
         scope.retain_subscription(self.subscribe_closing(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -30197,6 +31682,12 @@ impl crate::view::El<ContextMenu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -30446,16 +31937,16 @@ impl crate::view::El<ContextMenu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -30587,7 +32078,7 @@ impl crate::view::El<ContextMenu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_placement_rect(v))
         })
     }
-    pub fn placement_target(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn placement_target<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_placement_target(built)
@@ -30607,6 +32098,42 @@ impl crate::view::El<ContextMenu> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_closing(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -30765,7 +32292,7 @@ impl crate::view::El<ContextMenu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -30944,6 +32471,13 @@ impl Control {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -31250,6 +32784,42 @@ impl Control {
         scope.retain_subscription(self.subscribe_double_tapped(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -31543,6 +33113,12 @@ impl crate::view::El<Control> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -31700,6 +33276,42 @@ impl crate::view::El<Control> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_double_tapped(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -32034,6 +33646,13 @@ impl DatePicker {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -32521,6 +34140,42 @@ impl DatePicker {
         scope.retain_subscription(self.subscribe_selected_date_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -32872,6 +34527,12 @@ impl crate::view::El<DatePicker> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -33192,6 +34853,42 @@ impl crate::view::El<DatePicker> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_selected_date_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -33527,6 +35224,13 @@ impl Decorator {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -33844,6 +35548,42 @@ impl Decorator {
     }
     pub fn set_padding(&self, value: impl Into<Thickness>) -> Result<()> {
         Ok(self.raw.set_padding(value.into().into())?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -34167,6 +35907,12 @@ impl crate::view::El<Decorator> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -34326,7 +36072,7 @@ impl crate::view::El<Decorator> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_child(built)
@@ -34336,6 +36082,42 @@ impl crate::view::El<Decorator> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -34494,7 +36276,7 @@ impl crate::view::El<Decorator> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -34673,6 +36455,13 @@ impl DockPanel {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -35009,6 +36798,42 @@ impl DockPanel {
     pub fn set_dock(target: &impl AsControl, value: Dock) -> Result<()> {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_dock_panel_statics()?.set_dock(&target, value as i32))
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -35361,6 +37186,12 @@ impl crate::view::El<DockPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -35520,16 +37351,16 @@ impl crate::view::El<DockPanel> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -35558,6 +37389,42 @@ impl crate::view::El<DockPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_spacing(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -35716,7 +37583,7 @@ impl crate::view::El<DockPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -35895,6 +37762,13 @@ impl DropDownButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -36388,6 +38262,42 @@ impl DropDownButton {
         scope.retain_subscription(self.subscribe_click(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -36797,6 +38707,12 @@ impl crate::view::El<DropDownButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -37046,7 +38962,7 @@ impl crate::view::El<DropDownButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -37122,6 +39038,42 @@ impl crate::view::El<DropDownButton> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_click(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -37280,7 +39232,7 @@ impl crate::view::El<DropDownButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -37459,6 +39411,13 @@ impl Expander {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -37994,6 +39953,42 @@ impl Expander {
         scope.retain_subscription(self.subscribe_expanding(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -38403,6 +40398,12 @@ impl crate::view::El<Expander> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -38652,7 +40653,7 @@ impl crate::view::El<Expander> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -38676,7 +40677,7 @@ impl crate::view::El<Expander> {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -38733,6 +40734,42 @@ impl crate::view::El<Expander> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_expanding(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -38891,7 +40928,7 @@ impl crate::view::El<Expander> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -39070,6 +41107,13 @@ impl FlexPanel {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -39429,6 +41473,42 @@ impl FlexPanel {
     pub fn set_row_spacing(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_row_spacing(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -39780,6 +41860,12 @@ impl crate::view::El<FlexPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -39939,16 +42025,16 @@ impl crate::view::El<FlexPanel> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -40001,6 +42087,42 @@ impl crate::view::El<FlexPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_row_spacing(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -40159,7 +42281,7 @@ impl crate::view::El<FlexPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -40535,7 +42657,7 @@ impl crate::view::El<Flyout> {
             crate::view::apply_prop(control, binding, |c, v| c.set_overlay_dismiss_event_pass_through(v))
         })
     }
-    pub fn overlay_input_pass_through_element(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn overlay_input_pass_through_element<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_overlay_input_pass_through_element(built)
@@ -40559,7 +42681,7 @@ impl crate::view::El<Flyout> {
             Ok(())
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -40571,7 +42693,7 @@ impl crate::view::El<Flyout> {
             crate::view::apply_prop(control, binding, |c, v| c.set_content_template(v.as_ref()))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -40750,6 +42872,13 @@ impl Grid {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -41177,6 +43306,42 @@ impl Grid {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_grid_statics()?.set_is_shared_size_scope(&target, value))
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -41528,6 +43693,12 @@ impl crate::view::El<Grid> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -41687,16 +43858,16 @@ impl crate::view::El<Grid> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -41749,6 +43920,42 @@ impl crate::view::El<Grid> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_children_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -41907,7 +44114,7 @@ impl crate::view::El<Grid> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -42086,6 +44293,13 @@ impl GridSplitter {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -42574,6 +44788,42 @@ impl GridSplitter {
     pub fn set_drag_increment(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_drag_increment(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -42954,6 +45204,12 @@ impl crate::view::El<GridSplitter> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -43249,6 +45505,42 @@ impl crate::view::El<GridSplitter> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_drag_increment(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -43583,6 +45875,13 @@ impl GroupBox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -44031,6 +46330,42 @@ impl GroupBox {
     pub fn set_header_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_header_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -44440,6 +46775,12 @@ impl crate::view::El<GroupBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -44689,7 +47030,7 @@ impl crate::view::El<GroupBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -44713,7 +47054,7 @@ impl crate::view::El<GroupBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -44723,6 +47064,42 @@ impl crate::view::El<GroupBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_header_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -44881,7 +47258,7 @@ impl crate::view::El<GroupBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -45060,6 +47437,13 @@ impl HyperlinkButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -45564,6 +47948,42 @@ impl HyperlinkButton {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_navigate_uri(Some(&value))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -45973,6 +48393,12 @@ impl crate::view::El<HyperlinkButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -46222,7 +48648,7 @@ impl crate::view::El<HyperlinkButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -46313,6 +48739,42 @@ impl crate::view::El<HyperlinkButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_navigate_uri(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -46471,7 +48933,7 @@ impl crate::view::El<HyperlinkButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -46643,6 +49105,13 @@ impl IconElement {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -47044,6 +49513,42 @@ impl IconElement {
     }
     pub fn set_padding(&self, value: impl Into<Thickness>) -> Result<()> {
         Ok(self.raw.set_padding(value.into().into())?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -47507,6 +50012,13 @@ impl Image {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -47840,6 +50352,42 @@ impl Image {
     pub fn set_stretch_direction(&self, value: StretchDirection) -> Result<()> {
         Ok(self.raw.set_stretch_direction(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -48162,6 +50710,12 @@ impl crate::view::El<Image> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -48343,6 +50897,42 @@ impl crate::view::El<Image> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_stretch_direction(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -48677,6 +51267,13 @@ impl ItemsControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -49107,6 +51704,42 @@ impl ItemsControl {
     }
     pub fn scroll_into_view_with_int32(&self, index: i32) -> Result<()> { Ok(self.raw.scroll_into_view_with_int32(index)?) }
     pub fn scroll_into_view_with_object(&self, item: impl Into<Variant>) -> Result<()> { Ok(self.raw.scroll_into_view_with_object(*item.into().to_abi()?)?) }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -49458,6 +52091,12 @@ impl crate::view::El<ItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -49707,16 +52346,16 @@ impl crate::view::El<ItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -49727,6 +52366,42 @@ impl crate::view::El<ItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_item_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -49885,7 +52560,7 @@ impl crate::view::El<ItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -50064,6 +52739,13 @@ impl Label {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -50503,6 +53185,42 @@ impl Label {
         let value = value.into_content_control()?;
         Ok(self.raw.set_target(value.as_ref())?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -50883,6 +53601,12 @@ impl crate::view::El<Label> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -51132,7 +53856,7 @@ impl crate::view::El<Label> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -51156,10 +53880,46 @@ impl crate::view::El<Label> {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
         })
     }
-    pub fn target(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn target<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_target(built)
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -51318,7 +54078,7 @@ impl crate::view::El<Label> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -51497,6 +54257,13 @@ impl LayoutTransformControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -51819,6 +54586,42 @@ impl LayoutTransformControl {
     pub fn use_render_transform(&self) -> Result<bool> { Ok(self.raw.get_use_render_transform()?) }
     pub fn set_use_render_transform(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_use_render_transform(value)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -52171,6 +54974,12 @@ impl crate::view::El<LayoutTransformControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -52330,7 +55139,7 @@ impl crate::view::El<LayoutTransformControl> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_child(built)
@@ -52346,6 +55155,42 @@ impl crate::view::El<LayoutTransformControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_use_render_transform(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -52504,7 +55349,7 @@ impl crate::view::El<LayoutTransformControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -52683,6 +55528,13 @@ impl ListBox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -53170,6 +56022,42 @@ impl ListBox {
     }
     pub fn select_all(&self) -> Result<()> { Ok(self.raw.select_all()?) }
     pub fn unselect_all(&self) -> Result<()> { Ok(self.raw.unselect_all()?) }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -53579,6 +56467,12 @@ impl crate::view::El<ListBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -53828,16 +56722,16 @@ impl crate::view::El<ListBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -53913,6 +56807,42 @@ impl crate::view::El<ListBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_selection_mode(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -54071,7 +57001,7 @@ impl crate::view::El<ListBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -54250,6 +57180,13 @@ impl ListBoxItem {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -54686,6 +57623,42 @@ impl ListBoxItem {
     pub fn set_selected(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_is_selected(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -55066,6 +58039,12 @@ impl crate::view::El<ListBoxItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -55315,7 +58294,7 @@ impl crate::view::El<ListBoxItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -55347,6 +58326,42 @@ impl crate::view::El<ListBoxItem> {
     }
     pub fn is_selected<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         self.selected(value)
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
@@ -55504,7 +58519,7 @@ impl crate::view::El<ListBoxItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -55683,6 +58698,13 @@ impl MaskedTextBox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -56393,6 +59415,42 @@ impl MaskedTextBox {
     pub fn set_reset_on_space(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_reset_on_space(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -56771,6 +59829,12 @@ impl crate::view::El<MaskedTextBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
+        })
+    }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
         })
     }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
@@ -57185,13 +60249,13 @@ impl crate::view::El<MaskedTextBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_placeholder_foreground(v))
         })
     }
-    pub fn inner_left_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_left_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_left_content(built)
         })
     }
-    pub fn inner_right_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_right_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_right_content(built)
@@ -57294,6 +60358,42 @@ impl crate::view::El<MaskedTextBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_reset_on_space(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -57631,6 +60731,13 @@ impl Menu {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -58148,6 +61255,42 @@ impl Menu {
     pub fn on_closed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
         scope.retain_subscription(self.subscribe_closed(callback)?);
         Ok(())
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -58587,6 +61730,12 @@ impl crate::view::El<Menu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -58836,16 +61985,16 @@ impl crate::view::El<Menu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -58927,6 +62076,42 @@ impl crate::view::El<Menu> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_closed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -59085,7 +62270,7 @@ impl crate::view::El<Menu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -59257,6 +62442,13 @@ impl MenuBase {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -59774,6 +62966,42 @@ impl MenuBase {
     pub fn on_closed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
         scope.retain_subscription(self.subscribe_closed(callback)?);
         Ok(())
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -60490,7 +63718,7 @@ impl crate::view::El<MenuFlyout> {
             crate::view::apply_prop(control, binding, |c, v| c.set_overlay_dismiss_event_pass_through(v))
         })
     }
-    pub fn overlay_input_pass_through_element(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn overlay_input_pass_through_element<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_overlay_input_pass_through_element(built)
@@ -60514,16 +63742,16 @@ impl crate::view::El<MenuFlyout> {
             Ok(())
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -60536,7 +63764,7 @@ impl crate::view::El<MenuFlyout> {
             crate::view::apply_prop(control, binding, |c, v| c.set_item_template(v.as_ref()))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -60715,6 +63943,13 @@ impl MenuItem {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -61315,6 +64550,42 @@ impl MenuItem {
         scope.retain_subscription(self.subscribe_submenu_opened(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -61753,6 +65024,12 @@ impl crate::view::El<MenuItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -62002,16 +65279,16 @@ impl crate::view::El<MenuItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -62083,7 +65360,7 @@ impl crate::view::El<MenuItem> {
             Ok(())
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -62113,7 +65390,7 @@ impl crate::view::El<MenuItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_command_parameter(v))
         })
     }
-    pub fn icon(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn icon<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_icon(built)
@@ -62180,6 +65457,42 @@ impl crate::view::El<MenuItem> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_submenu_opened(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -62338,7 +65651,7 @@ impl crate::view::El<MenuItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -62517,6 +65830,13 @@ impl NotificationCard {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -62980,6 +66300,42 @@ impl NotificationCard {
         scope.retain_subscription(self.subscribe_notification_closed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -63360,6 +66716,12 @@ impl crate::view::El<NotificationCard> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -63609,7 +66971,7 @@ impl crate::view::El<NotificationCard> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -63652,6 +67014,42 @@ impl crate::view::El<NotificationCard> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_notification_closed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -63810,7 +67208,7 @@ impl crate::view::El<NotificationCard> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -63989,6 +67387,13 @@ impl WindowNotificationManager {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -64413,6 +67818,42 @@ impl WindowNotificationManager {
     }
     pub fn close_with_object(&self, content: impl Into<Variant>) -> Result<()> { Ok(self.raw.close_with_object(*content.into().to_abi()?)?) }
     pub fn close_all(&self) -> Result<()> { Ok(self.raw.close_all()?) }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -64764,6 +68205,12 @@ impl crate::view::El<WindowNotificationManager> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -65023,6 +68470,42 @@ impl crate::view::El<WindowNotificationManager> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_max_items(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -65357,6 +68840,13 @@ impl NumericUpDown {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -65917,6 +69407,42 @@ impl NumericUpDown {
         scope.retain_subscription(self.subscribe_value_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -66266,6 +69792,12 @@ impl crate::view::El<NumericUpDown> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
+        })
+    }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
         })
     }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
@@ -66623,13 +70155,13 @@ impl crate::view::El<NumericUpDown> {
             crate::view::apply_prop(control, binding, |c, v| c.set_text_alignment(v))
         })
     }
-    pub fn inner_left_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_left_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_left_content(built)
         })
     }
-    pub fn inner_right_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_right_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_right_content(built)
@@ -66645,6 +70177,42 @@ impl crate::view::El<NumericUpDown> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_value_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -66983,6 +70551,13 @@ impl Panel {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -67297,6 +70872,42 @@ impl Panel {
     pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
         let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
         Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -67620,6 +71231,12 @@ impl crate::view::El<Panel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -67779,16 +71396,16 @@ impl crate::view::El<Panel> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -67799,6 +71416,42 @@ impl crate::view::El<Panel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -67957,7 +71610,7 @@ impl crate::view::El<Panel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -68136,6 +71789,13 @@ impl PathIcon {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -68545,6 +72205,42 @@ impl PathIcon {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_data(Some(&value))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -68925,6 +72621,12 @@ impl crate::view::El<PathIcon> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -69178,6 +72880,42 @@ impl crate::view::El<PathIcon> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_data(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -69512,6 +73250,13 @@ impl PipsPager {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -69959,6 +73704,42 @@ impl PipsPager {
         scope.retain_subscription(self.subscribe_selected_index_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -70310,6 +74091,12 @@ impl crate::view::El<PipsPager> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -70614,6 +74401,42 @@ impl crate::view::El<PipsPager> {
             Ok(())
         })
     }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
+    }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -70769,6 +74592,1483 @@ impl crate::view::El<PipsPager> {
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct AccessText {
+    pub(crate) raw: sys::ComPtr<sys::IAvnAccessText>,
+}
+
+impl AccessText {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_access_text())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn is_visible(&self) -> Result<bool> { Ok(self.raw.get_is_visible()?) }
+    pub fn set_visible(&self, value: bool) -> Result<()> {
+        Ok(self.raw.set_is_visible(value)?)
+    }
+    pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
+    pub fn set_opacity(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
+    pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
+        Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
+    }
+    pub fn set_context_menu(&self, value: Option<&ContextMenu>) -> Result<()> {
+        Ok(self.raw.set_context_menu(value.map(|value| &value.raw))?)
+    }
+    pub fn context_flyout(&self) -> Result<Option<FlyoutBase>> {
+        Ok(self.raw.get_context_flyout()?.map(|raw| FlyoutBase { raw }))
+    }
+    pub fn set_context_flyout(&self, value: Option<&FlyoutBase>) -> Result<()> {
+        Ok(self.raw.set_context_flyout(value.map(|value| &value.raw))?)
+    }
+    pub fn is_loaded(&self) -> Result<bool> { Ok(self.raw.get_is_loaded()?) }
+    pub fn tag(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_tag()?))
+    }
+    pub fn set_tag(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_tag(&value)?)
+    }
+    pub fn width(&self) -> Result<f64> { Ok(self.raw.get_width()?) }
+    pub fn set_width(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_width(value)?)
+    }
+    pub fn height(&self) -> Result<f64> { Ok(self.raw.get_height()?) }
+    pub fn set_height(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_height(value)?)
+    }
+    pub fn min_width(&self) -> Result<f64> { Ok(self.raw.get_min_width()?) }
+    pub fn set_min_width(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_min_width(value)?)
+    }
+    pub fn max_width(&self) -> Result<f64> { Ok(self.raw.get_max_width()?) }
+    pub fn set_max_width(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_max_width(value)?)
+    }
+    pub fn min_height(&self) -> Result<f64> { Ok(self.raw.get_min_height()?) }
+    pub fn set_min_height(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_min_height(value)?)
+    }
+    pub fn max_height(&self) -> Result<f64> { Ok(self.raw.get_max_height()?) }
+    pub fn set_max_height(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_max_height(value)?)
+    }
+    pub fn margin(&self) -> Result<Thickness> {
+        Ok(self.raw.get_margin()?.into())
+    }
+    pub fn set_margin(&self, value: impl Into<Thickness>) -> Result<()> {
+        Ok(self.raw.set_margin(value.into().into())?)
+    }
+    pub fn horizontal_alignment(&self) -> Result<HorizontalAlignment> {
+        let value = self.raw.get_horizontal_alignment()?;
+        HorizontalAlignment::try_from(value)
+    }
+    pub fn set_horizontal_alignment(&self, value: HorizontalAlignment) -> Result<()> {
+        Ok(self.raw.set_horizontal_alignment(value as i32)?)
+    }
+    pub fn vertical_alignment(&self) -> Result<VerticalAlignment> {
+        let value = self.raw.get_vertical_alignment()?;
+        VerticalAlignment::try_from(value)
+    }
+    pub fn set_vertical_alignment(&self, value: VerticalAlignment) -> Result<()> {
+        Ok(self.raw.set_vertical_alignment(value as i32)?)
+    }
+    pub fn focusable(&self) -> Result<bool> { Ok(self.raw.get_focusable()?) }
+    pub fn set_focusable(&self, value: bool) -> Result<()> {
+        Ok(self.raw.set_focusable(value)?)
+    }
+    pub fn is_enabled(&self) -> Result<bool> { Ok(self.raw.get_is_enabled()?) }
+    pub fn set_enabled(&self, value: bool) -> Result<()> {
+        Ok(self.raw.set_is_enabled(value)?)
+    }
+    pub fn focus_with_navigation_method_and_key_modifiers(&self, method: NavigationMethod, key_modifiers: KeyModifiers) -> Result<bool> { Ok(self.raw.focus_with_navigation_method_and_key_modifiers(method as i32, key_modifiers.bits())? != 0) }
+    pub fn subscribe_loaded<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("loaded callback failed", &err);
+            }
+        });
+        let handler = sys::control_loaded_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_loaded(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_loaded(subscription_id)))
+    }
+    pub fn on_loaded<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_loaded(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_unloaded<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("unloaded callback failed", &err);
+            }
+        });
+        let handler = sys::control_unloaded_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_unloaded(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_unloaded(subscription_id)))
+    }
+    pub fn on_unloaded<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_unloaded(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_size_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlSizeChangedEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlSizeChangedEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("size_changed callback failed", &err);
+            }
+        });
+        let handler = sys::control_size_changed_handler(move |raw_event| {
+            let mut safe = ControlSizeChangedEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_size_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_size_changed(subscription_id)))
+    }
+    pub fn on_size_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlSizeChangedEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_size_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_got_focus<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlGotFocusEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlGotFocusEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("got_focus callback failed", &err);
+            }
+        });
+        let handler = sys::control_got_focus_handler(move |raw_event| {
+            let mut safe = ControlGotFocusEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_got_focus(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_got_focus(subscription_id)))
+    }
+    pub fn on_got_focus<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlGotFocusEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_got_focus(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_lost_focus<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("lost_focus callback failed", &err);
+            }
+        });
+        let handler = sys::control_lost_focus_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_lost_focus(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_lost_focus(subscription_id)))
+    }
+    pub fn on_lost_focus<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_lost_focus(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_key_down<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlKeyDownEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlKeyDownEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("key_down callback failed", &err);
+            }
+        });
+        let handler = sys::control_key_down_handler(move |raw_event| {
+            let mut safe = ControlKeyDownEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_key_down(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_key_down(subscription_id)))
+    }
+    pub fn on_key_down<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlKeyDownEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_key_down(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_key_up<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlKeyUpEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlKeyUpEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("key_up callback failed", &err);
+            }
+        });
+        let handler = sys::control_key_up_handler(move |raw_event| {
+            let mut safe = ControlKeyUpEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_key_up(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_key_up(subscription_id)))
+    }
+    pub fn on_key_up<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlKeyUpEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_key_up(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_pointer_entered<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlPointerEnteredEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlPointerEnteredEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("pointer_entered callback failed", &err);
+            }
+        });
+        let handler = sys::control_pointer_entered_handler(move |raw_event| {
+            let mut safe = ControlPointerEnteredEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_pointer_entered(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_pointer_entered(subscription_id)))
+    }
+    pub fn on_pointer_entered<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlPointerEnteredEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_pointer_entered(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_pointer_exited<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlPointerExitedEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlPointerExitedEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("pointer_exited callback failed", &err);
+            }
+        });
+        let handler = sys::control_pointer_exited_handler(move |raw_event| {
+            let mut safe = ControlPointerExitedEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_pointer_exited(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_pointer_exited(subscription_id)))
+    }
+    pub fn on_pointer_exited<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlPointerExitedEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_pointer_exited(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_pointer_wheel_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlPointerWheelChangedEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlPointerWheelChangedEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("pointer_wheel_changed callback failed", &err);
+            }
+        });
+        let handler = sys::control_pointer_wheel_changed_handler(move |raw_event| {
+            let mut safe = ControlPointerWheelChangedEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_pointer_wheel_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_pointer_wheel_changed(subscription_id)))
+    }
+    pub fn on_pointer_wheel_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlPointerWheelChangedEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_pointer_wheel_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_tapped<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(&mut ControlTappedEventArgs) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move |ev: &mut ControlTappedEventArgs| {
+            if let Err(err) = callback(ev).into_event_result() {
+                crate::runtime::report_ui_error("tapped callback failed", &err);
+            }
+        });
+        let handler = sys::control_tapped_handler(move |raw_event| {
+            let mut safe = ControlTappedEventArgs::from_sys(raw_event)?;
+            let _ = cb.with(|f| f(&mut safe));
+            safe.write_back(raw_event);
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_tapped(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_tapped(subscription_id)))
+    }
+    pub fn on_tapped<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut ControlTappedEventArgs) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_tapped(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_double_tapped<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("double_tapped callback failed", &err);
+            }
+        });
+        let handler = sys::control_double_tapped_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_double_tapped(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_double_tapped(subscription_id)))
+    }
+    pub fn on_double_tapped<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_double_tapped(callback)?);
+        Ok(())
+    }
+    pub fn padding(&self) -> Result<Thickness> {
+        Ok(self.raw.get_padding()?.into())
+    }
+    pub fn set_padding(&self, value: impl Into<Thickness>) -> Result<()> {
+        Ok(self.raw.set_padding(value.into().into())?)
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn text(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text()?)) }
+    }
+    pub fn set_text(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text(Some(&value))?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn line_height(&self) -> Result<f64> { Ok(self.raw.get_line_height()?) }
+    pub fn set_line_height(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_line_height(value)?)
+    }
+    pub fn line_spacing(&self) -> Result<f64> { Ok(self.raw.get_line_spacing()?) }
+    pub fn set_line_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_line_spacing(value)?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn max_lines(&self) -> Result<i32> { Ok(self.raw.get_max_lines()?) }
+    pub fn set_max_lines(&self, value: i32) -> Result<()> {
+        Ok(self.raw.set_max_lines(value)?)
+    }
+    pub fn text_wrapping(&self) -> Result<TextWrapping> {
+        let value = self.raw.get_text_wrapping()?;
+        TextWrapping::try_from(value)
+    }
+    pub fn set_text_wrapping(&self, value: TextWrapping) -> Result<()> {
+        Ok(self.raw.set_text_wrapping(value as i32)?)
+    }
+    pub fn text_trimming(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_text_trimming()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_text_trimming(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_trimming(&value)?)
+    }
+    pub fn text_alignment(&self) -> Result<TextAlignment> {
+        let value = self.raw.get_text_alignment()?;
+        TextAlignment::try_from(value)
+    }
+    pub fn set_text_alignment(&self, value: TextAlignment) -> Result<()> {
+        Ok(self.raw.set_text_alignment(value as i32)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn baseline_offset(&self) -> Result<f64> { Ok(self.raw.get_baseline_offset()?) }
+    pub fn set_baseline_offset(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_baseline_offset(value)?)
+    }
+    pub fn access_key(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_access_key()?)) }
+    }
+    pub fn show_access_key(&self) -> Result<bool> { Ok(self.raw.get_show_access_key()?) }
+    pub fn set_show_access_key(&self, value: bool) -> Result<()> {
+        Ok(self.raw.set_show_access_key(value)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
+    pub fn canvas_left(&self) -> Result<f64> {
+        Canvas::left(self)
+    }
+    pub fn set_canvas_left(&self, value: f64) -> Result<()> {
+        Canvas::set_left(self, value)
+    }
+    pub fn canvas_top(&self) -> Result<f64> {
+        Canvas::top(self)
+    }
+    pub fn set_canvas_top(&self, value: f64) -> Result<()> {
+        Canvas::set_top(self, value)
+    }
+    pub fn canvas_right(&self) -> Result<f64> {
+        Canvas::right(self)
+    }
+    pub fn set_canvas_right(&self, value: f64) -> Result<()> {
+        Canvas::set_right(self, value)
+    }
+    pub fn canvas_bottom(&self) -> Result<f64> {
+        Canvas::bottom(self)
+    }
+    pub fn set_canvas_bottom(&self, value: f64) -> Result<()> {
+        Canvas::set_bottom(self, value)
+    }
+    pub fn dock_panel_dock(&self) -> Result<Dock> {
+        DockPanel::dock(self)
+    }
+    pub fn set_dock_panel_dock(&self, value: Dock) -> Result<()> {
+        DockPanel::set_dock(self, value)
+    }
+    pub fn grid_column(&self) -> Result<i32> {
+        Grid::column(self)
+    }
+    pub fn set_grid_column(&self, value: i32) -> Result<()> {
+        Grid::set_column(self, value)
+    }
+    pub fn grid_row(&self) -> Result<i32> {
+        Grid::row(self)
+    }
+    pub fn set_grid_row(&self, value: i32) -> Result<()> {
+        Grid::set_row(self, value)
+    }
+    pub fn grid_column_span(&self) -> Result<i32> {
+        Grid::column_span(self)
+    }
+    pub fn set_grid_column_span(&self, value: i32) -> Result<()> {
+        Grid::set_column_span(self, value)
+    }
+    pub fn grid_row_span(&self) -> Result<i32> {
+        Grid::row_span(self)
+    }
+    pub fn set_grid_row_span(&self, value: i32) -> Result<()> {
+        Grid::set_row_span(self, value)
+    }
+    pub fn grid_is_shared_size_scope(&self) -> Result<bool> {
+        Grid::is_shared_size_scope(self)
+    }
+    pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
+        Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
+        RelativePanel::align_left_with_panel(self)
+    }
+    pub fn set_relative_panel_align_left_with_panel(&self, value: bool) -> Result<()> {
+        RelativePanel::set_align_left_with_panel(self, value)
+    }
+    pub fn relative_panel_align_right_with_panel(&self) -> Result<bool> {
+        RelativePanel::align_right_with_panel(self)
+    }
+    pub fn set_relative_panel_align_right_with_panel(&self, value: bool) -> Result<()> {
+        RelativePanel::set_align_right_with_panel(self, value)
+    }
+    pub fn relative_panel_align_top_with_panel(&self) -> Result<bool> {
+        RelativePanel::align_top_with_panel(self)
+    }
+    pub fn set_relative_panel_align_top_with_panel(&self, value: bool) -> Result<()> {
+        RelativePanel::set_align_top_with_panel(self, value)
+    }
+    pub fn relative_panel_align_bottom_with_panel(&self) -> Result<bool> {
+        RelativePanel::align_bottom_with_panel(self)
+    }
+    pub fn set_relative_panel_align_bottom_with_panel(&self, value: bool) -> Result<()> {
+        RelativePanel::set_align_bottom_with_panel(self, value)
+    }
+    pub fn relative_panel_align_horizontal_center_with_panel(&self) -> Result<bool> {
+        RelativePanel::align_horizontal_center_with_panel(self)
+    }
+    pub fn set_relative_panel_align_horizontal_center_with_panel(&self, value: bool) -> Result<()> {
+        RelativePanel::set_align_horizontal_center_with_panel(self, value)
+    }
+    pub fn relative_panel_align_vertical_center_with_panel(&self) -> Result<bool> {
+        RelativePanel::align_vertical_center_with_panel(self)
+    }
+    pub fn set_relative_panel_align_vertical_center_with_panel(&self, value: bool) -> Result<()> {
+        RelativePanel::set_align_vertical_center_with_panel(self, value)
+    }
+    pub fn scroll_viewer_horizontal_scroll_bar_visibility(&self) -> Result<ScrollBarVisibility> {
+        ScrollViewer::attached_horizontal_scroll_bar_visibility(self)
+    }
+    pub fn set_scroll_viewer_horizontal_scroll_bar_visibility(&self, value: ScrollBarVisibility) -> Result<()> {
+        ScrollViewer::set_attached_horizontal_scroll_bar_visibility(self, value)
+    }
+    pub fn tool_tip_tip(&self) -> Result<Option<String>> {
+        ToolTip::tip(self)
+    }
+    pub fn set_tool_tip_tip(&self, value: impl AsRef<str>) -> Result<()> {
+        ToolTip::set_tip(self, value)
+    }
+    pub fn tool_tip_is_open(&self) -> Result<bool> {
+        ToolTip::is_open(self)
+    }
+    pub fn set_tool_tip_is_open(&self, value: bool) -> Result<()> {
+        ToolTip::set_is_open(self, value)
+    }
+    pub fn tool_tip_placement(&self) -> Result<PlacementMode> {
+        ToolTip::placement(self)
+    }
+    pub fn set_tool_tip_placement(&self, value: PlacementMode) -> Result<()> {
+        ToolTip::set_placement(self, value)
+    }
+    pub fn tool_tip_horizontal_offset(&self) -> Result<f64> {
+        ToolTip::horizontal_offset(self)
+    }
+    pub fn set_tool_tip_horizontal_offset(&self, value: f64) -> Result<()> {
+        ToolTip::set_horizontal_offset(self, value)
+    }
+    pub fn tool_tip_vertical_offset(&self) -> Result<f64> {
+        ToolTip::vertical_offset(self)
+    }
+    pub fn set_tool_tip_vertical_offset(&self, value: f64) -> Result<()> {
+        ToolTip::set_vertical_offset(self, value)
+    }
+    pub fn tool_tip_show_delay(&self) -> Result<i32> {
+        ToolTip::show_delay(self)
+    }
+    pub fn set_tool_tip_show_delay(&self, value: i32) -> Result<()> {
+        ToolTip::set_show_delay(self, value)
+    }
+    pub fn tool_tip_between_show_delay(&self) -> Result<i32> {
+        ToolTip::between_show_delay(self)
+    }
+    pub fn set_tool_tip_between_show_delay(&self, value: i32) -> Result<()> {
+        ToolTip::set_between_show_delay(self, value)
+    }
+    pub fn tool_tip_show_on_disabled(&self) -> Result<bool> {
+        ToolTip::show_on_disabled(self)
+    }
+    pub fn set_tool_tip_show_on_disabled(&self, value: bool) -> Result<()> {
+        ToolTip::set_show_on_disabled(self, value)
+    }
+    pub fn tool_tip_service_enabled(&self) -> Result<bool> {
+        ToolTip::service_enabled(self)
+    }
+    pub fn set_tool_tip_service_enabled(&self, value: bool) -> Result<()> {
+        ToolTip::set_service_enabled(self, value)
+    }
+}
+
+impl std::ops::Deref for AccessText {
+    type Target = TextBlock;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for AccessText {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for AccessText {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<AccessText> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnAccessText>().is_ok()
+    }
+    fn downcast(&self) -> Option<AccessText> {
+        self.raw
+            .query_interface::<sys::IAvnAccessText>()
+            .ok()
+            .map(|raw| AccessText { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for AccessText {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for AccessText {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<AccessText> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnAccessText>().is_ok()
+    }
+    fn downcast(&self) -> Option<AccessText> {
+        self.raw
+            .query_interface::<sys::IAvnAccessText>()
+            .ok()
+            .map(|raw| AccessText { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Control> for AccessText {
+    fn upcast(&self) -> Control {
+        Control {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Control {
+        unsafe { &*(self as *const Self as *const Control) }
+    }
+}
+
+impl AsRef<Control> for AccessText {
+    fn as_ref(&self) -> &Control {
+        <Self as crate::Upcast<Control>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<AccessText> for Control {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnAccessText>().is_ok()
+    }
+    fn downcast(&self) -> Option<AccessText> {
+        self.raw
+            .query_interface::<sys::IAvnAccessText>()
+            .ok()
+            .map(|raw| AccessText { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextBlock> for AccessText {
+    fn upcast(&self) -> TextBlock {
+        TextBlock {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextBlock {
+        unsafe { &*(self as *const Self as *const TextBlock) }
+    }
+}
+
+impl AsRef<TextBlock> for AccessText {
+    fn as_ref(&self) -> &TextBlock {
+        <Self as crate::Upcast<TextBlock>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<AccessText> for TextBlock {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnAccessText>().is_ok()
+    }
+    fn downcast(&self) -> Option<AccessText> {
+        self.raw
+            .query_interface::<sys::IAvnAccessText>()
+            .ok()
+            .map(|raw| AccessText { raw })
+    }
+}
+
+impl AsControl for AccessText {
+    fn as_control(&self) -> Result<sys::ComPtr<sys::IAvnControl>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<AccessText> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn visible<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_visible(v))
+        })
+    }
+    pub fn is_visible<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        self.visible(value)
+    }
+    pub fn opacity<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
+        })
+    }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
+    pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_context_menu(v.as_ref()))
+        })
+    }
+    pub fn context_flyout<M>(self, value: impl crate::view::IntoProp<Option<FlyoutBase>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_context_flyout(v.as_ref()))
+        })
+    }
+    pub fn tag<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tag(v))
+        })
+    }
+    pub fn width<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_width(v))
+        })
+    }
+    pub fn height<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_height(v))
+        })
+    }
+    pub fn min_width<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_min_width(v))
+        })
+    }
+    pub fn max_width<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_max_width(v))
+        })
+    }
+    pub fn min_height<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_min_height(v))
+        })
+    }
+    pub fn max_height<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_max_height(v))
+        })
+    }
+    pub fn margin<M>(self, value: impl crate::view::IntoProp<Thickness, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_margin(v))
+        })
+    }
+    pub fn horizontal_alignment<M>(self, value: impl crate::view::IntoProp<HorizontalAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_horizontal_alignment(v))
+        })
+    }
+    pub fn vertical_alignment<M>(self, value: impl crate::view::IntoProp<VerticalAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_vertical_alignment(v))
+        })
+    }
+    pub fn focusable<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_focusable(v))
+        })
+    }
+    pub fn enabled<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_enabled(v))
+        })
+    }
+    pub fn is_enabled<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        self.enabled(value)
+    }
+    pub fn on_loaded<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_loaded(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_unloaded<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_unloaded(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_size_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlSizeChangedEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_size_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_got_focus<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlGotFocusEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_got_focus(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_lost_focus<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_lost_focus(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_key_down<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlKeyDownEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_key_down(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_key_up<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlKeyUpEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_key_up(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_pointer_entered<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlPointerEnteredEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_pointer_entered(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_pointer_exited<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlPointerExitedEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_pointer_exited(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_pointer_wheel_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlPointerWheelChangedEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_pointer_wheel_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_tapped<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(&mut ControlTappedEventArgs) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_tapped(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_double_tapped<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_double_tapped(callback)?);
+            Ok(())
+        })
+    }
+    pub fn padding<M>(self, value: impl crate::view::IntoProp<Thickness, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn line_height<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_line_height(v))
+        })
+    }
+    pub fn line_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_line_spacing(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn max_lines<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_max_lines(v))
+        })
+    }
+    pub fn text_wrapping<M>(self, value: impl crate::view::IntoProp<TextWrapping, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_wrapping(v))
+        })
+    }
+    pub fn text_trimming<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_trimming(v))
+        })
+    }
+    pub fn text_alignment<M>(self, value: impl crate::view::IntoProp<TextAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_alignment(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn baseline_offset<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_offset(v))
+        })
+    }
+    pub fn show_access_key<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_show_access_key(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
+    }
+    pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_canvas_left(v))
+        })
+    }
+    pub fn canvas_top<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_canvas_top(v))
+        })
+    }
+    pub fn canvas_right<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_canvas_right(v))
+        })
+    }
+    pub fn canvas_bottom<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_canvas_bottom(v))
+        })
+    }
+    pub fn dock_panel_dock<M>(self, value: impl crate::view::IntoProp<Dock, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_dock_panel_dock(v))
+        })
+    }
+    pub fn grid_column<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_grid_column(v))
+        })
+    }
+    pub fn grid_row<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_grid_row(v))
+        })
+    }
+    pub fn grid_column_span<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_grid_column_span(v))
+        })
+    }
+    pub fn grid_row_span<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_grid_row_span(v))
+        })
+    }
+    pub fn grid_is_shared_size_scope<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_relative_panel_align_left_with_panel(v))
+        })
+    }
+    pub fn relative_panel_align_right_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_relative_panel_align_right_with_panel(v))
+        })
+    }
+    pub fn relative_panel_align_top_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_relative_panel_align_top_with_panel(v))
+        })
+    }
+    pub fn relative_panel_align_bottom_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_relative_panel_align_bottom_with_panel(v))
+        })
+    }
+    pub fn relative_panel_align_horizontal_center_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_relative_panel_align_horizontal_center_with_panel(v))
+        })
+    }
+    pub fn relative_panel_align_vertical_center_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_relative_panel_align_vertical_center_with_panel(v))
+        })
+    }
+    pub fn scroll_viewer_horizontal_scroll_bar_visibility<M>(self, value: impl crate::view::IntoProp<ScrollBarVisibility, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_scroll_viewer_horizontal_scroll_bar_visibility(v))
+        })
+    }
+    pub fn tool_tip_tip<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_tip(v))
+        })
+    }
+    pub fn tool_tip_is_open<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_is_open(v))
+        })
+    }
+    pub fn tool_tip_placement<M>(self, value: impl crate::view::IntoProp<PlacementMode, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_placement(v))
+        })
+    }
+    pub fn tool_tip_horizontal_offset<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_horizontal_offset(v))
+        })
+    }
+    pub fn tool_tip_vertical_offset<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_vertical_offset(v))
+        })
+    }
+    pub fn tool_tip_show_delay<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_show_delay(v))
+        })
+    }
+    pub fn tool_tip_between_show_delay<M>(self, value: impl crate::view::IntoProp<i32, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_between_show_delay(v))
+        })
+    }
+    pub fn tool_tip_show_on_disabled<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_show_on_disabled(v))
+        })
+    }
+    pub fn tool_tip_service_enabled<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
+        })
+    }
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        self.text(value)
     }
 }
 
@@ -71058,6 +76358,13 @@ impl HeaderedContentControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -71506,6 +76813,42 @@ impl HeaderedContentControl {
     pub fn set_header_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_header_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -71886,6 +77229,12 @@ impl crate::view::El<HeaderedContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -72135,7 +77484,7 @@ impl crate::view::El<HeaderedContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -72159,7 +77508,7 @@ impl crate::view::El<HeaderedContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -72169,6 +77518,42 @@ impl crate::view::El<HeaderedContentControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_header_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -72327,7 +77712,7 @@ impl crate::view::El<HeaderedContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -72506,6 +77891,13 @@ impl HeaderedItemsControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -72952,6 +78344,42 @@ impl HeaderedItemsControl {
     pub fn set_header_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_header_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -73332,6 +78760,12 @@ impl crate::view::El<HeaderedItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -73581,16 +79015,16 @@ impl crate::view::El<HeaderedItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -73603,7 +79037,7 @@ impl crate::view::El<HeaderedItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_item_template(v.as_ref()))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -73613,6 +79047,42 @@ impl crate::view::El<HeaderedItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_header_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -73771,7 +79241,7 @@ impl crate::view::El<HeaderedItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -73950,6 +79420,13 @@ impl HeaderedSelectingItemsControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -74445,6 +79922,42 @@ impl HeaderedSelectingItemsControl {
     pub fn set_header_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_header_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -74854,6 +80367,12 @@ impl crate::view::El<HeaderedSelectingItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -75103,16 +80622,16 @@ impl crate::view::El<HeaderedSelectingItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -75184,7 +80703,7 @@ impl crate::view::El<HeaderedSelectingItemsControl> {
             Ok(())
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -75194,6 +80713,42 @@ impl crate::view::El<HeaderedSelectingItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_header_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -75352,7 +80907,7 @@ impl crate::view::El<HeaderedSelectingItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -75531,6 +81086,13 @@ impl Popup {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -75975,6 +81537,42 @@ impl Popup {
         scope.retain_subscription(self.subscribe_opened(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -76297,6 +81895,12 @@ impl crate::view::El<Popup> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -76462,7 +82066,7 @@ impl crate::view::El<Popup> {
             crate::view::apply_prop(control, binding, |c, v| c.set_window_manager_add_shadow_hint(v))
         })
     }
-    pub fn child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_child(built)
@@ -76527,7 +82131,7 @@ impl crate::view::El<Popup> {
             crate::view::apply_prop(control, binding, |c, v| c.set_placement_rect(v))
         })
     }
-    pub fn placement_target(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn placement_target<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_placement_target(built)
@@ -76543,7 +82147,7 @@ impl crate::view::El<Popup> {
             crate::view::apply_prop(control, binding, |c, v| c.set_overlay_dismiss_event_pass_through(v))
         })
     }
-    pub fn overlay_input_pass_through_element(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn overlay_input_pass_through_element<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_overlay_input_pass_through_element(built)
@@ -76589,6 +82193,42 @@ impl crate::view::El<Popup> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_opened(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -76747,7 +82387,7 @@ impl crate::view::El<Popup> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -77162,6 +82802,13 @@ impl RangeBase {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -77603,6 +83250,42 @@ impl RangeBase {
     pub fn on_value_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut RangeBaseValueChangedEventArgs) -> R + 'static) -> Result<()> {
         scope.retain_subscription(self.subscribe_value_changed(callback)?);
         Ok(())
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -78066,6 +83749,13 @@ impl SelectingItemsControl {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -78544,6 +84234,42 @@ impl SelectingItemsControl {
         scope.retain_subscription(self.subscribe_selection_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -78924,6 +84650,12 @@ impl crate::view::El<SelectingItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -79173,16 +84905,16 @@ impl crate::view::El<SelectingItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -79252,6 +84984,42 @@ impl crate::view::El<SelectingItemsControl> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_selection_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -79410,7 +85178,7 @@ impl crate::view::El<SelectingItemsControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -79589,6 +85357,13 @@ impl TemplatedControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -79991,6 +85766,42 @@ impl TemplatedControl {
     pub fn set_padding(&self, value: impl Into<Thickness>) -> Result<()> {
         Ok(self.raw.set_padding(value.into().into())?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -80313,6 +86124,12 @@ impl crate::view::El<TemplatedControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -80560,6 +86377,42 @@ impl crate::view::El<TemplatedControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -80894,6 +86747,13 @@ impl Thumb {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -81356,6 +87216,42 @@ impl Thumb {
         scope.retain_subscription(self.subscribe_drag_completed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -81707,6 +87603,12 @@ impl crate::view::El<Thumb> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -81972,6 +87874,42 @@ impl crate::view::El<Thumb> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_drag_completed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -82306,6 +88244,13 @@ impl ToggleButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -82825,6 +88770,42 @@ impl ToggleButton {
         scope.retain_subscription(self.subscribe_is_checked_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -83234,6 +89215,12 @@ impl crate::view::El<ToggleButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -83483,7 +89470,7 @@ impl crate::view::El<ToggleButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -83590,6 +89577,42 @@ impl crate::view::El<ToggleButton> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_is_checked_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -83748,7 +89771,7 @@ impl crate::view::El<ToggleButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -83927,6 +89950,13 @@ impl UniformGrid {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -84262,6 +90292,42 @@ impl UniformGrid {
     pub fn column_spacing(&self) -> Result<f64> { Ok(self.raw.get_column_spacing()?) }
     pub fn set_column_spacing(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_column_spacing(value)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -84614,6 +90680,12 @@ impl crate::view::El<UniformGrid> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -84773,16 +90845,16 @@ impl crate::view::El<UniformGrid> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -84823,6 +90895,42 @@ impl crate::view::El<UniformGrid> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_column_spacing(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -84981,7 +91089,7 @@ impl crate::view::El<UniformGrid> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -85160,6 +91268,13 @@ impl ProgressBar {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -85625,6 +91740,42 @@ impl ProgressBar {
     pub fn set_orientation(&self, value: Orientation) -> Result<()> {
         Ok(self.raw.set_orientation(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -86005,6 +92156,12 @@ impl crate::view::El<ProgressBar> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -86322,6 +92479,42 @@ impl crate::view::El<ProgressBar> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_orientation(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -86656,6 +92849,13 @@ impl RadioButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -87182,6 +93382,42 @@ impl RadioButton {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_group_name(Some(&value))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -87620,6 +93856,12 @@ impl crate::view::El<RadioButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -87869,7 +94111,7 @@ impl crate::view::El<RadioButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -87982,6 +94224,42 @@ impl crate::view::El<RadioButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_group_name(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -88140,7 +94418,7 @@ impl crate::view::El<RadioButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -88319,6 +94597,13 @@ impl RefreshContainer {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -88781,6 +95066,42 @@ impl RefreshContainer {
         scope.retain_subscription(self.subscribe_refresh_requested(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -89161,6 +95482,12 @@ impl crate::view::El<RefreshContainer> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -89410,7 +95737,7 @@ impl crate::view::El<RefreshContainer> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -89453,6 +95780,42 @@ impl crate::view::El<RefreshContainer> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_refresh_requested(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -89611,7 +95974,7 @@ impl crate::view::El<RefreshContainer> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -89790,6 +96153,13 @@ impl RelativePanel {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -90160,6 +96530,42 @@ impl RelativePanel {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_relative_panel_statics()?.set_align_vertical_center_with_panel(&target, value))
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -90511,6 +96917,12 @@ impl crate::view::El<RelativePanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -90670,16 +97082,16 @@ impl crate::view::El<RelativePanel> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -90690,6 +97102,42 @@ impl crate::view::El<RelativePanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -90848,7 +97296,7 @@ impl crate::view::El<RelativePanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -91027,6 +97475,13 @@ impl RepeatButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -91528,6 +97983,42 @@ impl RepeatButton {
     pub fn set_delay(&self, value: i32) -> Result<()> {
         Ok(self.raw.set_delay(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -91937,6 +98428,12 @@ impl crate::view::El<RepeatButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -92186,7 +98683,7 @@ impl crate::view::El<RepeatButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -92274,6 +98771,42 @@ impl crate::view::El<RepeatButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_delay(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -92432,7 +98965,7 @@ impl crate::view::El<RepeatButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -92611,6 +99144,13 @@ impl ScrollViewer {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -93175,6 +99715,42 @@ impl ScrollViewer {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_scroll_viewer_statics()?.set_horizontal_scroll_bar_visibility(&target, value as i32))
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -93555,6 +100131,12 @@ impl crate::view::El<ScrollViewer> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -93804,7 +100386,7 @@ impl crate::view::El<ScrollViewer> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -93913,6 +100495,42 @@ impl crate::view::El<ScrollViewer> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_scroll_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -94071,7 +100689,7 @@ impl crate::view::El<ScrollViewer> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -94250,6 +100868,13 @@ impl SelectableTextBlock {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -94717,6 +101342,42 @@ impl SelectableTextBlock {
         scope.retain_subscription(self.subscribe_copying_to_clipboard(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -95068,6 +101729,12 @@ impl crate::view::El<SelectableTextBlock> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -95369,6 +102036,42 @@ impl crate::view::El<SelectableTextBlock> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_copying_to_clipboard(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -95706,6 +102409,13 @@ impl Separator {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -96108,6 +102818,42 @@ impl Separator {
     pub fn set_padding(&self, value: impl Into<Thickness>) -> Result<()> {
         Ok(self.raw.set_padding(value.into().into())?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -96459,6 +103205,12 @@ impl crate::view::El<Separator> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -96706,6 +103458,42 @@ impl crate::view::El<Separator> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -97040,6 +103828,13 @@ impl Arc {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -97408,6 +104203,42 @@ impl Arc {
     pub fn set_sweep_angle(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_sweep_angle(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -97759,6 +104590,12 @@ impl crate::view::El<Arc> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -97982,6 +104819,42 @@ impl crate::view::El<Arc> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_sweep_angle(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -98316,6 +105189,13 @@ impl Ellipse {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -98676,6 +105556,42 @@ impl Ellipse {
     pub fn set_stroke_miter_limit(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_stroke_miter_limit(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -99027,6 +105943,12 @@ impl crate::view::El<Ellipse> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -99238,6 +106160,42 @@ impl crate::view::El<Ellipse> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_stroke_miter_limit(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -99572,6 +106530,13 @@ impl Line {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -99944,6 +106909,42 @@ impl Line {
     pub fn set_end_point(&self, value: impl Into<Point>) -> Result<()> {
         Ok(self.raw.set_end_point(value.into().into())?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -100295,6 +107296,12 @@ impl crate::view::El<Line> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -100518,6 +107525,42 @@ impl crate::view::El<Line> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_end_point(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -100852,6 +107895,13 @@ impl Path {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -101219,6 +108269,42 @@ impl Path {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_data(Some(&value))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -101570,6 +108656,12 @@ impl crate::view::El<Path> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -101787,6 +108879,42 @@ impl crate::view::El<Path> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_data(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -102121,6 +109249,13 @@ impl Polygon {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -102494,6 +109629,42 @@ impl Polygon {
     }
     pub fn set_fill_rule(&self, value: FillRule) -> Result<()> {
         Ok(self.raw.set_fill_rule(value as i32)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -102846,6 +110017,12 @@ impl crate::view::El<Polygon> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -103069,6 +110246,42 @@ impl crate::view::El<Polygon> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_fill_rule(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -103403,6 +110616,13 @@ impl Polyline {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -103777,6 +110997,42 @@ impl Polyline {
     pub fn set_fill_rule(&self, value: FillRule) -> Result<()> {
         Ok(self.raw.set_fill_rule(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -104128,6 +111384,12 @@ impl crate::view::El<Polyline> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -104351,6 +111613,42 @@ impl crate::view::El<Polyline> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_fill_rule(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -104685,6 +111983,13 @@ impl Rectangle {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -105053,6 +112358,42 @@ impl Rectangle {
     pub fn set_radius_y(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_radius_y(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -105404,6 +112745,12 @@ impl crate::view::El<Rectangle> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -105627,6 +112974,42 @@ impl crate::view::El<Rectangle> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_radius_y(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -105961,6 +113344,13 @@ impl Sector {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -106329,6 +113719,42 @@ impl Sector {
     pub fn set_sweep_angle(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_sweep_angle(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -106680,6 +114106,12 @@ impl crate::view::El<Sector> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -106903,6 +114335,42 @@ impl crate::view::El<Sector> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_sweep_angle(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -107230,6 +114698,13 @@ impl Shape {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -107589,6 +115064,42 @@ impl Shape {
     pub fn stroke_miter_limit(&self) -> Result<f64> { Ok(self.raw.get_stroke_miter_limit()?) }
     pub fn set_stroke_miter_limit(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_stroke_miter_limit(value)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -108022,6 +115533,13 @@ impl Slider {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -108497,6 +116015,42 @@ impl Slider {
     pub fn set_tick_placement(&self, value: TickPlacement) -> Result<()> {
         Ok(self.raw.set_tick_placement(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -108877,6 +116431,12 @@ impl crate::view::El<Slider> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -109211,6 +116771,42 @@ impl crate::view::El<Slider> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tick_placement(v))
         })
     }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
+    }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -109536,6 +117132,13 @@ impl Spinner {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -109993,6 +117596,42 @@ impl Spinner {
     pub fn on_spin<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(&mut SpinnerSpinEventArgs) -> R + 'static) -> Result<()> {
         scope.retain_subscription(self.subscribe_spin(callback)?);
         Ok(())
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -110485,6 +118124,13 @@ impl SplitButton {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -110961,6 +118607,42 @@ impl SplitButton {
         scope.retain_subscription(self.subscribe_click(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -111341,6 +119023,12 @@ impl crate::view::El<SplitButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -111590,7 +119278,7 @@ impl crate::view::El<SplitButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -111642,6 +119330,42 @@ impl crate::view::El<SplitButton> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_click(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -111800,7 +119524,7 @@ impl crate::view::El<SplitButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -111979,6 +119703,13 @@ impl SplitView {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -112537,6 +120268,42 @@ impl SplitView {
         scope.retain_subscription(self.subscribe_pane_opening(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -112917,6 +120684,12 @@ impl crate::view::El<SplitView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -113166,7 +120939,7 @@ impl crate::view::El<SplitView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -113237,7 +121010,7 @@ impl crate::view::El<SplitView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_pane_placement(v))
         })
     }
-    pub fn pane(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn pane<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_pane(built)
@@ -113277,6 +121050,42 @@ impl crate::view::El<SplitView> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_pane_opening(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -113435,7 +121244,7 @@ impl crate::view::El<SplitView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -113614,6 +121423,13 @@ impl StackPanel {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -113948,6 +121764,42 @@ impl StackPanel {
     pub fn are_vertical_snap_points_regular(&self) -> Result<bool> { Ok(self.raw.get_are_vertical_snap_points_regular()?) }
     pub fn set_are_vertical_snap_points_regular(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_are_vertical_snap_points_regular(value)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -114300,6 +122152,12 @@ impl crate::view::El<StackPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -114459,16 +122317,16 @@ impl crate::view::El<StackPanel> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -114503,6 +122361,42 @@ impl crate::view::El<StackPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_are_vertical_snap_points_regular(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -114661,7 +122555,7 @@ impl crate::view::El<StackPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -114840,6 +122734,13 @@ impl TabControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -115358,6 +123259,42 @@ impl TabControl {
     pub fn set_indicator_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_indicator_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -115767,6 +123704,12 @@ impl crate::view::El<TabControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -116016,16 +123959,16 @@ impl crate::view::El<TabControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -116125,6 +124068,42 @@ impl crate::view::El<TabControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_indicator_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -116283,7 +124262,7 @@ impl crate::view::El<TabControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -116462,6 +124441,13 @@ impl TabItem {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -116936,6 +124922,42 @@ impl TabItem {
     pub fn set_indicator_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_indicator_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -117345,6 +125367,12 @@ impl crate::view::El<TabItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -117594,7 +125622,7 @@ impl crate::view::El<TabItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -117618,7 +125646,7 @@ impl crate::view::El<TabItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -117655,6 +125683,42 @@ impl crate::view::El<TabItem> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_indicator_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -117813,7 +125877,7 @@ impl crate::view::El<TabItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -117992,6 +126056,13 @@ impl TableView {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -118489,6 +126560,42 @@ impl TableView {
     pub fn set_can_user_resize_columns(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_can_user_resize_columns(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -118927,6 +127034,12 @@ impl crate::view::El<TableView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -119176,16 +127289,16 @@ impl crate::view::El<TableView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -119267,6 +127380,42 @@ impl crate::view::El<TableView> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_can_user_resize_columns(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -119425,7 +127574,7 @@ impl crate::view::El<TableView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -119604,6 +127753,13 @@ impl TableViewCell {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -120036,6 +128192,42 @@ impl TableViewCell {
     pub fn set_vertical_content_alignment(&self, value: VerticalAlignment) -> Result<()> {
         Ok(self.raw.set_vertical_content_alignment(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -120416,6 +128608,12 @@ impl crate::view::El<TableViewCell> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -120665,7 +128863,7 @@ impl crate::view::El<TableViewCell> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -120687,6 +128885,42 @@ impl crate::view::El<TableViewCell> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -120845,7 +129079,7 @@ impl crate::view::El<TableViewCell> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -121197,7 +129431,7 @@ impl crate::view::El<TableViewColumn> {
             crate::view::apply_prop(control, binding, |c, v| c.set_header_template(v.as_ref()))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -121409,6 +129643,13 @@ impl TableViewRow {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -121845,6 +130086,42 @@ impl TableViewRow {
     pub fn set_selected(&self, value: bool) -> Result<()> {
         Ok(self.raw.set_is_selected(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -122254,6 +130531,12 @@ impl crate::view::El<TableViewRow> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -122503,7 +130786,7 @@ impl crate::view::El<TableViewRow> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -122535,6 +130818,42 @@ impl crate::view::El<TableViewRow> {
     }
     pub fn is_selected<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         self.selected(value)
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
+        })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
         let binding = value.into_prop();
@@ -122692,7 +131011,7 @@ impl crate::view::El<TableViewRow> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -122871,6 +131190,13 @@ impl TextBlock {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -123291,6 +131617,42 @@ impl TextBlock {
     pub fn set_baseline_offset(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_baseline_offset(value)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -123613,6 +131975,12 @@ impl crate::view::El<TextBlock> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -123884,6 +132252,42 @@ impl crate::view::El<TextBlock> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_baseline_offset(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -124221,6 +132625,13 @@ impl TextBox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -124902,6 +133313,42 @@ impl TextBox {
         scope.retain_subscription(self.subscribe_text_changing(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -125251,6 +133698,12 @@ impl crate::view::El<TextBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
+        })
+    }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
         })
     }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
@@ -125665,13 +134118,13 @@ impl crate::view::El<TextBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_placeholder_foreground(v))
         })
     }
-    pub fn inner_left_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_left_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_left_content(built)
         })
     }
-    pub fn inner_right_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn inner_right_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_inner_right_content(built)
@@ -125738,6 +134191,42 @@ impl crate::view::El<TextBox> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_text_changing(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -126076,6 +134565,13 @@ impl ThemeVariantScope {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
     }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
+    }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
     }
@@ -126400,6 +134896,42 @@ impl ThemeVariantScope {
     pub fn set_requested_theme_variant(&self, value: impl AsRef<str>) -> Result<()> {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_requested_theme_variant(Some(&value))?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -126752,6 +135284,12 @@ impl crate::view::El<ThemeVariantScope> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -126911,7 +135449,7 @@ impl crate::view::El<ThemeVariantScope> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_child(built)
@@ -126927,6 +135465,42 @@ impl crate::view::El<ThemeVariantScope> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_requested_theme_variant(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -127085,7 +135659,7 @@ impl crate::view::El<ThemeVariantScope> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -127264,6 +135838,13 @@ impl TimePicker {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -127721,6 +136302,42 @@ impl TimePicker {
         scope.retain_subscription(self.subscribe_selected_time_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -128072,6 +136689,12 @@ impl crate::view::El<TimePicker> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -128368,6 +136991,42 @@ impl crate::view::El<TimePicker> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_selected_time_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -128702,6 +137361,13 @@ impl ToggleSplitButton {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -129201,6 +137867,42 @@ impl ToggleSplitButton {
         scope.retain_subscription(self.subscribe_is_checked_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -129610,6 +138312,12 @@ impl crate::view::El<ToggleSplitButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -129859,7 +138567,7 @@ impl crate::view::El<ToggleSplitButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -129933,6 +138641,42 @@ impl crate::view::El<ToggleSplitButton> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_is_checked_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -130091,7 +138835,7 @@ impl crate::view::El<ToggleSplitButton> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -130270,6 +139014,13 @@ impl ToggleSwitch {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -130815,6 +139566,42 @@ impl ToggleSwitch {
     pub fn set_on_content_template(&self, value: Option<&DataTemplate>) -> Result<()> {
         Ok(self.raw.set_on_content_template(value.map(|value| &value.raw))?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -131253,6 +140040,12 @@ impl crate::view::El<ToggleSwitch> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -131502,7 +140295,7 @@ impl crate::view::El<ToggleSwitch> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -131611,13 +140404,13 @@ impl crate::view::El<ToggleSwitch> {
             Ok(())
         })
     }
-    pub fn on_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn on_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_on_content(built)
         })
     }
-    pub fn off_content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn off_content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_off_content(built)
@@ -131633,6 +140426,42 @@ impl crate::view::El<ToggleSwitch> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_on_content_template(v.as_ref()))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -131791,7 +140620,7 @@ impl crate::view::El<ToggleSwitch> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -131970,6 +140799,13 @@ impl ToolTip {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -132484,6 +141320,42 @@ impl ToolTip {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_tool_tip_statics()?.set_service_enabled(&target, value))
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -132864,6 +141736,12 @@ impl crate::view::El<ToolTip> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -133113,7 +141991,7 @@ impl crate::view::El<ToolTip> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -133135,6 +142013,42 @@ impl crate::view::El<ToolTip> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -133293,7 +142207,7 @@ impl crate::view::El<ToolTip> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -133472,6 +142386,13 @@ impl TransitioningContentControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -133928,6 +142849,42 @@ impl TransitioningContentControl {
         scope.retain_subscription(self.subscribe_transition_completed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -134308,6 +143265,12 @@ impl crate::view::El<TransitioningContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -134557,7 +143520,7 @@ impl crate::view::El<TransitioningContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -134594,6 +143557,42 @@ impl crate::view::El<TransitioningContentControl> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_transition_completed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -134752,7 +143751,7 @@ impl crate::view::El<TransitioningContentControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -135094,6 +144093,13 @@ impl TreeView {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -135575,6 +144581,42 @@ impl TreeView {
         scope.retain_subscription(self.subscribe_selection_changed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -135955,6 +144997,12 @@ impl crate::view::El<TreeView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -136204,16 +145252,16 @@ impl crate::view::El<TreeView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -136255,6 +145303,42 @@ impl crate::view::El<TreeView> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_selection_changed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -136413,7 +145497,7 @@ impl crate::view::El<TreeView> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -136592,6 +145676,13 @@ impl TreeViewItem {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -137083,6 +146174,42 @@ impl TreeViewItem {
         scope.retain_subscription(self.subscribe_collapsed(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -137492,6 +146619,12 @@ impl crate::view::El<TreeViewItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -137741,16 +146874,16 @@ impl crate::view::El<TreeViewItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn item(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn item<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_child_el().build(scope)?;
             control.items()?.add(built)
         })
     }
-    pub fn items_iter<I, C>(mut self, items: I) -> Self
+    pub fn items_iter<I, C, M>(mut self, items: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for item in items {
             self = self.item(item);
@@ -137763,7 +146896,7 @@ impl crate::view::El<TreeViewItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_item_template(v.as_ref()))
         })
     }
-    pub fn header(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_header(built)
@@ -137811,6 +146944,42 @@ impl crate::view::El<TreeViewItem> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_collapsed(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -137969,7 +147138,7 @@ impl crate::view::El<TreeViewItem> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.item(value)
     }
 }
@@ -138148,6 +147317,13 @@ impl UserControl {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -138580,6 +147756,42 @@ impl UserControl {
     pub fn set_vertical_content_alignment(&self, value: VerticalAlignment) -> Result<()> {
         Ok(self.raw.set_vertical_content_alignment(value as i32)?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -138960,6 +148172,12 @@ impl crate::view::El<UserControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -139209,7 +148427,7 @@ impl crate::view::El<UserControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -139231,6 +148449,42 @@ impl crate::view::El<UserControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_vertical_content_alignment(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -139389,7 +148643,7 @@ impl crate::view::El<UserControl> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -139568,6 +148822,13 @@ impl Viewbox {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -139895,6 +149156,42 @@ impl Viewbox {
         let value = value.into_content_control()?;
         Ok(self.raw.set_child(value.as_ref())?)
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -140217,6 +149514,12 @@ impl crate::view::El<Viewbox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -140388,10 +149691,46 @@ impl crate::view::El<Viewbox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_stretch_direction(v))
         })
     }
-    pub fn child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_child(built)
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -140550,7 +149889,7 @@ impl crate::view::El<Viewbox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -140729,6 +150068,13 @@ impl Window {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -141276,6 +150622,42 @@ impl Window {
         scope.retain_subscription(self.subscribe_closing(callback)?);
         Ok(())
     }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
+    }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
     }
@@ -141656,6 +151038,12 @@ impl crate::view::El<Window> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -141905,7 +151293,7 @@ impl crate::view::El<Window> {
             crate::view::apply_prop(control, binding, |c, v| c.set_padding(v))
         })
     }
-    pub fn content(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
             let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
             control.set_content(built)
@@ -142023,6 +151411,42 @@ impl crate::view::El<Window> {
         self.with_op(move |scope, control| {
             scope.retain_subscription(control.subscribe_closing(callback)?);
             Ok(())
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -142181,7 +151605,7 @@ impl crate::view::El<Window> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoContentEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.content(value)
     }
 }
@@ -142360,6 +151784,13 @@ impl WrapPanel {
     pub fn opacity(&self) -> Result<f64> { Ok(self.raw.get_opacity()?) }
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_opacity(value)?)
+    }
+    pub fn flow_direction(&self) -> Result<FlowDirection> {
+        let value = self.raw.get_flow_direction()?;
+        FlowDirection::try_from(value)
+    }
+    pub fn set_flow_direction(&self, value: FlowDirection) -> Result<()> {
+        Ok(self.raw.set_flow_direction(value as i32)?)
     }
     pub fn context_menu(&self) -> Result<Option<ContextMenu>> {
         Ok(self.raw.get_context_menu()?.map(|raw| ContextMenu { raw }))
@@ -142705,6 +152136,42 @@ impl WrapPanel {
     pub fn item_height(&self) -> Result<f64> { Ok(self.raw.get_item_height()?) }
     pub fn set_item_height(&self, value: f64) -> Result<()> {
         Ok(self.raw.set_item_height(value)?)
+    }
+    pub fn automation_properties_name(&self) -> Result<Option<String>> {
+        AutomationProperties::name(self)
+    }
+    pub fn set_automation_properties_name(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_name(self, value)
+    }
+    pub fn automation_properties_help_text(&self) -> Result<Option<String>> {
+        AutomationProperties::help_text(self)
+    }
+    pub fn set_automation_properties_help_text(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_help_text(self, value)
+    }
+    pub fn automation_properties_automation_id(&self) -> Result<Option<String>> {
+        AutomationProperties::automation_id(self)
+    }
+    pub fn set_automation_properties_automation_id(&self, value: impl AsRef<str>) -> Result<()> {
+        AutomationProperties::set_automation_id(self, value)
+    }
+    pub fn automation_properties_accessibility_view(&self) -> Result<AccessibilityView> {
+        AutomationProperties::accessibility_view(self)
+    }
+    pub fn set_automation_properties_accessibility_view(&self, value: AccessibilityView) -> Result<()> {
+        AutomationProperties::set_accessibility_view(self, value)
+    }
+    pub fn automation_properties_live_setting(&self) -> Result<AutomationLiveSetting> {
+        AutomationProperties::live_setting(self)
+    }
+    pub fn set_automation_properties_live_setting(&self, value: AutomationLiveSetting) -> Result<()> {
+        AutomationProperties::set_live_setting(self, value)
+    }
+    pub fn automation_properties_is_offscreen_behavior(&self) -> Result<IsOffscreenBehavior> {
+        AutomationProperties::is_offscreen_behavior(self)
+    }
+    pub fn set_automation_properties_is_offscreen_behavior(&self, value: IsOffscreenBehavior) -> Result<()> {
+        AutomationProperties::set_is_offscreen_behavior(self, value)
     }
     pub fn canvas_left(&self) -> Result<f64> {
         Canvas::left(self)
@@ -143057,6 +152524,12 @@ impl crate::view::El<WrapPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_opacity(v))
         })
     }
+    pub fn flow_direction<M>(self, value: impl crate::view::IntoProp<FlowDirection, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_flow_direction(v))
+        })
+    }
     pub fn context_menu<M>(self, value: impl crate::view::IntoProp<Option<ContextMenu>, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -143216,16 +152689,16 @@ impl crate::view::El<WrapPanel> {
             Ok(())
         })
     }
-    pub fn child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.with_panel_child_op(move |scope, control, slot| {
             let built = value.into_child_el().build(scope)?;
             slot.mount(control, &built)
         })
     }
-    pub fn children_iter<I, C>(mut self, children: I) -> Self
+    pub fn children_iter<I, C, M>(mut self, children: I) -> Self
     where
         I: IntoIterator<Item = C>,
-        C: crate::view::IntoChildEl + 'static,
+        C: crate::view::IntoChildEl<M> + 'static,
     {
         for child in children {
             self = self.child(child);
@@ -143272,6 +152745,42 @@ impl crate::view::El<WrapPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_item_height(v))
+        })
+    }
+    pub fn automation_properties_name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_name(v))
+        })
+    }
+    pub fn automation_properties_help_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_help_text(v))
+        })
+    }
+    pub fn automation_properties_automation_id<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_automation_id(v))
+        })
+    }
+    pub fn automation_properties_accessibility_view<M>(self, value: impl crate::view::IntoProp<AccessibilityView, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_accessibility_view(v))
+        })
+    }
+    pub fn automation_properties_live_setting<M>(self, value: impl crate::view::IntoProp<AutomationLiveSetting, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_live_setting(v))
+        })
+    }
+    pub fn automation_properties_is_offscreen_behavior<M>(self, value: impl crate::view::IntoProp<IsOffscreenBehavior, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_automation_properties_is_offscreen_behavior(v))
         })
     }
     pub fn canvas_left<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
@@ -143430,7 +152939,7 @@ impl crate::view::El<WrapPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_tool_tip_service_enabled(v))
         })
     }
-    pub fn rsx_child(self, value: impl crate::view::IntoChildEl + 'static) -> Self {
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
     }
 }
@@ -143689,5 +153198,69 @@ impl crate::view::El<StyledElement> {
             scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
             Ok(())
         })
+    }
+}
+
+/// Static owner for `AutomationProperties` attached properties.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AutomationProperties;
+
+impl AutomationProperties {
+    pub fn name(target: &impl AsControl) -> Result<Option<String>> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_automation_properties_statics()?.get_name(&target))?;
+        unsafe { Ok(sys::take_utf16(value)) }
+    }
+    pub fn set_name(target: &impl AsControl, value: impl AsRef<str>) -> Result<()> {
+        let target = target.as_control()?;
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        with_factory(|factory| factory.get_automation_properties_statics()?.set_name(&target, &value))
+    }
+    pub fn help_text(target: &impl AsControl) -> Result<Option<String>> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_automation_properties_statics()?.get_help_text(&target))?;
+        unsafe { Ok(sys::take_utf16(value)) }
+    }
+    pub fn set_help_text(target: &impl AsControl, value: impl AsRef<str>) -> Result<()> {
+        let target = target.as_control()?;
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        with_factory(|factory| factory.get_automation_properties_statics()?.set_help_text(&target, &value))
+    }
+    pub fn automation_id(target: &impl AsControl) -> Result<Option<String>> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_automation_properties_statics()?.get_automation_id(&target))?;
+        unsafe { Ok(sys::take_utf16(value)) }
+    }
+    pub fn set_automation_id(target: &impl AsControl, value: impl AsRef<str>) -> Result<()> {
+        let target = target.as_control()?;
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        with_factory(|factory| factory.get_automation_properties_statics()?.set_automation_id(&target, &value))
+    }
+    pub fn accessibility_view(target: &impl AsControl) -> Result<AccessibilityView> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_automation_properties_statics()?.get_accessibility_view(&target))?;
+        AccessibilityView::try_from(value)
+    }
+    pub fn set_accessibility_view(target: &impl AsControl, value: AccessibilityView) -> Result<()> {
+        let target = target.as_control()?;
+        with_factory(|factory| factory.get_automation_properties_statics()?.set_accessibility_view(&target, value as i32))
+    }
+    pub fn live_setting(target: &impl AsControl) -> Result<AutomationLiveSetting> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_automation_properties_statics()?.get_live_setting(&target))?;
+        AutomationLiveSetting::try_from(value)
+    }
+    pub fn set_live_setting(target: &impl AsControl, value: AutomationLiveSetting) -> Result<()> {
+        let target = target.as_control()?;
+        with_factory(|factory| factory.get_automation_properties_statics()?.set_live_setting(&target, value as i32))
+    }
+    pub fn is_offscreen_behavior(target: &impl AsControl) -> Result<IsOffscreenBehavior> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_automation_properties_statics()?.get_is_offscreen_behavior(&target))?;
+        IsOffscreenBehavior::try_from(value)
+    }
+    pub fn set_is_offscreen_behavior(target: &impl AsControl, value: IsOffscreenBehavior) -> Result<()> {
+        let target = target.as_control()?;
+        with_factory(|factory| factory.get_automation_properties_statics()?.set_is_offscreen_behavior(&target, value as i32))
     }
 }

@@ -2230,7 +2230,7 @@ impl ControlSlot {
 
     /// Materializes `view` inside a new [`ReactiveScope`] and mounts it into this
     /// slot's host container, disposing any previous subtree's scope.
-    pub fn mount(&self, scope: &AppScope, view: impl IntoContentEl) -> Result<()> {
+    pub fn mount<M>(&self, scope: &AppScope, view: impl IntoContentEl<M>) -> Result<()> {
         let border = self.host.get().ok_or(crate::Error::ControlSlotNotMounted)?;
         let owner = self
             .owner_scope
@@ -2884,36 +2884,76 @@ impl From<Memo<String>> for AnyEl {
 }
 
 /// Conversion into a child [`AnyEl`] for panel/items containers.
-pub trait IntoChildEl {
+///
+/// Accepts elements (`El<T>`, `AnyEl`), static strings, reactive `Signal<String>`,
+/// `Memo<String>`, closures `FnMut() -> S` (`S: IntoValue<String>`), and
+/// `PropertyPath<String>`.
+pub trait IntoChildEl<Marker = markers::ValueMarker> {
     fn into_child_el(self) -> AnyEl;
 }
 
-impl<T: Into<AnyEl>> IntoChildEl for T {
+impl<T: Into<AnyEl>> IntoChildEl<markers::ValueMarker> for T {
     fn into_child_el(self) -> AnyEl {
         self.into()
     }
 }
 
+impl<F, V> IntoChildEl<markers::ClosureMarker> for F
+where
+    F: FnMut() -> V + 'static,
+    V: IntoValue<String>,
+{
+    fn into_child_el(self) -> AnyEl {
+        AnyEl::new(TextBlock::el().text(self))
+    }
+}
+
+impl IntoChildEl<markers::PathMarker> for PropertyPath<String> {
+    fn into_child_el(self) -> AnyEl {
+        AnyEl::new(TextBlock::el().text(self))
+    }
+}
+
 /// Conversion into an optional [`AnyEl`] for `Content`, `Header`, and `Decorator::Child` properties.
-pub trait IntoContentEl {
+///
+/// Accepts optional elements, elements, static strings, reactive `Signal<String>`,
+/// `Memo<String>`, closures `FnMut() -> S` (`S: IntoValue<String>`), and
+/// `PropertyPath<String>`.
+pub trait IntoContentEl<Marker = markers::ValueMarker> {
     fn into_content_el(self) -> Option<AnyEl>;
 }
 
-impl IntoContentEl for Option<AnyEl> {
+impl IntoContentEl<markers::ValueMarker> for Option<AnyEl> {
     fn into_content_el(self) -> Option<AnyEl> {
         self
     }
 }
 
-impl<T: AsControl + 'static> IntoContentEl for Option<El<T>> {
+impl<T: AsControl + 'static> IntoContentEl<markers::ValueMarker> for Option<El<T>> {
     fn into_content_el(self) -> Option<AnyEl> {
         self.map(AnyEl::new)
     }
 }
 
-impl<T: Into<AnyEl>> IntoContentEl for T {
+impl<T: Into<AnyEl>> IntoContentEl<markers::ValueMarker> for T {
     fn into_content_el(self) -> Option<AnyEl> {
         Some(self.into())
+    }
+}
+
+impl<F, V> IntoContentEl<markers::ClosureMarker> for F
+where
+    F: FnMut() -> V + 'static,
+    V: IntoValue<String>,
+{
+    fn into_content_el(self) -> Option<AnyEl> {
+        Some(AnyEl::new(TextBlock::el().text(self)))
+    }
+}
+
+impl IntoContentEl<markers::PathMarker> for PropertyPath<String> {
+    fn into_content_el(self) -> Option<AnyEl> {
+        Some(AnyEl::new(TextBlock::el().text(self)))
     }
 }
 

@@ -394,4 +394,34 @@ public partial interface IAvnApplication
     /// <summary>Promotes a running macOS application to Regular and activates it on the UI thread.</summary>
     [PreserveSig]
     int PromoteMacOSToForeground();
+
+    // Host globalization & application resources.
+
+    /// <summary>Returns the process's initial system/OS culture tag (or empty string under invariant globalization).</summary>
+    [PreserveSig]
+    int GetSystemCulture(out string? culture);
+
+    /// <summary>Returns the current formatting culture (<c>CultureInfo.CurrentCulture.Name</c>).</summary>
+    [PreserveSig]
+    int GetCurrentCulture(out string? culture);
+
+    /// <summary>Returns the current UI culture (<c>CultureInfo.CurrentUICulture.Name</c>).</summary>
+    [PreserveSig]
+    int GetCurrentUICulture(out string? culture);
+
+    /// <summary>
+    /// Sets the formatting and UI cultures (<c>CurrentCulture</c>, <c>CurrentUICulture</c>, and
+    /// <c>DefaultThreadCurrent*</c>). When <paramref name="uiCulture"/> is null or empty,
+    /// <paramref name="culture"/> is used for both. May be called before <c>Run</c> or on the UI thread.
+    /// Returns <c>E_NOTIMPL</c> when running under invariant globalization for a non-invariant culture.
+    /// </summary>
+    [PreserveSig]
+    int SetCurrentCulture(string? culture, string? uiCulture);
+
+    /// <summary>
+    /// Sets (or removes, when <paramref name="value"/> is empty/None) an application-level resource
+    /// in <c>Application.Current.Resources</c>. UI thread only.
+    /// </summary>
+    [PreserveSig]
+    int SetApplicationResource(string? key, AvnVariant value);
 }

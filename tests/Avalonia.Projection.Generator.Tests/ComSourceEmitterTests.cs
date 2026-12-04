@@ -32,6 +32,8 @@ public class ComSourceEmitterTests
         typeof(Window),
         typeof(StackPanel),
         typeof(TextBlock),
+        typeof(AccessText),
+        typeof(Avalonia.Automation.AutomationProperties),
         typeof(Image),
         typeof(TemplatedControl),
         typeof(Button),

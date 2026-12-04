@@ -33,6 +33,8 @@ internal sealed class NativeMenuTree
     public const int FlagChecked = 1;
     public const int FlagDisabled = 2;
     public const int FlagHidden = 4;
+    /// <summary>When passed to <see cref="Update"/>, preserves the item's existing state flags and only updates its header.</summary>
+    public const int FlagPreserveState = 8;
 
     private readonly Dictionary<int, Spec> _specs = new();
     private readonly List<Spec> _order = new();
@@ -53,8 +55,8 @@ internal sealed class NativeMenuTree
     /// <summary>The menu currently holding the primary copy's top-level items.</summary>
     public NativeMenu RootHost => _primary.Host;
 
-    /// <summary>Raised after any change that can affect gestures or enabled state.</summary>
-    public event Action? Changed;
+    /// <summary>Raised after any structural change that can add, remove, or rehost items/gestures.</summary>
+    public event Action? StructureChanged;
 
     public void Clear()
     {
@@ -62,7 +64,7 @@ internal sealed class NativeMenuTree
             view.Clear();
         _specs.Clear();
         _order.Clear();
-        Changed?.Invoke();
+        StructureChanged?.Invoke();
     }
 
     public void Add(int parent, int id, int kind, string? header, string? gesture, int flags)
@@ -80,12 +82,16 @@ internal sealed class NativeMenuTree
         if (parsedGesture is not null && kind is KindSeparator or KindSubmenu)
             throw new ArgumentException("Separators and submenus cannot have a gesture.", nameof(gesture));
 
-        var spec = new Spec(id, parent, kind, parsedGesture) { Header = header ?? string.Empty, Flags = flags };
+        var spec = new Spec(id, parent, kind, parsedGesture)
+        {
+            Header = header ?? string.Empty,
+            Flags = flags & ~FlagPreserveState,
+        };
         _specs.Add(id, spec);
         _order.Add(spec);
         foreach (var view in _views)
             view.Build(spec);
-        Changed?.Invoke();
+        StructureChanged?.Invoke();
     }
 
     public void Update(int id, string? header, int flags)
@@ -94,10 +100,10 @@ internal sealed class NativeMenuTree
             throw new ArgumentException($"Menu item {id} does not exist.", nameof(id));
         if (header is not null)
             spec.Header = header;
-        spec.Flags = flags;
+        if ((flags & FlagPreserveState) == 0)
+            spec.Flags = flags & ~FlagPreserveState;
         foreach (var view in _views)
             view.Refresh(spec);
-        Changed?.Invoke();
     }
 
     /// <summary>
@@ -108,7 +114,7 @@ internal sealed class NativeMenuTree
     public void Rehost(NativeMenu? host)
     {
         _primary.Rehost(host ?? Menu);
-        Changed?.Invoke();
+        StructureChanged?.Invoke();
     }
 
     /// <summary>Builds another copy of every item at the start of <paramref name="host"/>.</summary>

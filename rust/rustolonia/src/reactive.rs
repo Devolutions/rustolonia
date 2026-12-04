@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 
 struct SignalSlot {
-    value: Option<Box<dyn Any>>,
+    value: Option<Rc<RefCell<Box<dyn Any>>>>,
     subscribers: Vec<usize>,
 }
 
@@ -394,7 +394,7 @@ impl<T: 'static> Signal<T> {
             let mut rt = runtime.borrow_mut();
             let id = rt.signals.len();
             rt.signals.push(SignalSlot {
-                value: Some(Box::new(initial)),
+                value: Some(Rc::new(RefCell::new(Box::new(initial)))),
                 subscribers: Vec::new(),
             });
             id
@@ -456,21 +456,25 @@ impl<T: 'static> Signal<T> {
     }
 
     /// Borrows the current value without recording a reactive dependency.
+    ///
+    /// Releases the reactive runtime borrow before invoking `f`, so `f` may
+    /// freely read other [`Signal`]s (for example a locale signal during
+    /// formatting) or trigger reactive tracking without `RefCell` conflicts.
     pub fn with_untracked<R>(&self, f: impl FnOnce(&T) -> R) -> R {
-        RUNTIME.with(|runtime| {
+        let cell = RUNTIME.with(|runtime| {
             let rt = runtime.borrow();
             let slot = rt
                 .signals
                 .get(self.id)
                 .expect("Signal read after reactive runtime was cleared");
-            let value = slot
-                .value
+            slot.value
                 .as_ref()
                 .expect("Signal read after its reactive scope was disposed")
-                .downcast_ref::<T>()
-                .expect("Signal type mismatch");
-            f(value)
-        })
+                .clone()
+        });
+        let guard = cell.borrow();
+        let value = guard.downcast_ref::<T>().expect("Signal type mismatch");
+        f(value)
     }
 
     /// Replaces the signal's value and notifies all subscribed effects and memos.
@@ -482,7 +486,7 @@ impl<T: 'static> Signal<T> {
                     slot.value.is_some(),
                     "Signal updated after its reactive scope was disposed"
                 );
-                slot.value.replace(Box::new(value))
+                slot.value.replace(Rc::new(RefCell::new(Box::new(value))))
             } else {
                 None
             }
@@ -497,21 +501,37 @@ impl<T: 'static> Signal<T> {
     where
         T: PartialEq,
     {
+        let cell = RUNTIME.with(|runtime| {
+            let rt = runtime.borrow();
+            rt.signals.get(self.id).map(|slot| {
+                slot.value
+                    .as_ref()
+                    .expect("Signal updated after its reactive scope was disposed")
+                    .clone()
+            })
+        });
+        let Some(cell) = cell else {
+            return;
+        };
+        let unchanged = {
+            let guard = cell.borrow();
+            let current = guard.downcast_ref::<T>().expect("Signal type mismatch");
+            *current == value
+        };
+        if unchanged {
+            return;
+        }
         let old = RUNTIME.with(|runtime| {
             let mut rt = runtime.borrow_mut();
-            let Some(slot) = rt.signals.get_mut(self.id) else {
-                return None;
-            };
-            let current = slot
-                .value
-                .as_ref()
-                .expect("Signal updated after its reactive scope was disposed")
-                .downcast_ref::<T>()
-                .expect("Signal type mismatch");
-            if *current == value {
-                return None;
+            if let Some(slot) = rt.signals.get_mut(self.id) {
+                assert!(
+                    slot.value.is_some(),
+                    "Signal updated after its reactive scope was disposed"
+                );
+                slot.value.replace(Rc::new(RefCell::new(Box::new(value))))
+            } else {
+                None
             }
-            slot.value.replace(Box::new(value))
         });
         if old.is_some() {
             drop(old);
@@ -521,19 +541,23 @@ impl<T: 'static> Signal<T> {
 
     /// Mutates the signal's value in place and notifies all subscribed effects and memos.
     pub fn update(&self, f: impl FnOnce(&mut T)) {
-        RUNTIME.with(|runtime| {
-            let mut rt = runtime.borrow_mut();
-            if let Some(slot) = rt.signals.get_mut(self.id) {
-                let value = slot
-                    .value
-                    .as_mut()
+        let cell = RUNTIME.with(|runtime| {
+            let rt = runtime.borrow();
+            rt.signals.get(self.id).map(|slot| {
+                slot.value
+                    .as_ref()
                     .expect("Signal updated after its reactive scope was disposed")
-                    .downcast_mut::<T>()
-                    .expect("Signal type mismatch");
+                    .clone()
+            })
+        });
+        if let Some(cell) = cell {
+            {
+                let mut guard = cell.borrow_mut();
+                let value = guard.downcast_mut::<T>().expect("Signal type mismatch");
                 f(value);
             }
-        });
-        enqueue_subscribers(self.id);
+            enqueue_subscribers(self.id);
+        }
     }
 
     /// Wraps this signal for two-way binding to an interactive control property

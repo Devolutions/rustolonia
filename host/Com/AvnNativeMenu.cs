@@ -183,7 +183,7 @@ internal sealed partial class AvnNativeMenu : IAvnNativeMenu, IDisposable
     {
         _handler = handler;
         _tree = new NativeMenuTree(Invoke);
-        _tree.Changed += RefreshKeyBindings;
+        _tree.StructureChanged += RefreshKeyBindings;
     }
 
     public NativeMenu Menu => _tree.Menu;

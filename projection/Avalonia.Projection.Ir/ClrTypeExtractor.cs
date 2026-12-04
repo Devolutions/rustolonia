@@ -23,9 +23,11 @@ public static class ClrTypeExtractor
 
     public static ProjectionIr Extract(IEnumerable<Type> sourceTypes, ProjectionPolicy policy)
     {
-        var selected = sourceTypes
-            .Where(policy.Includes)
+        var allTypes = sourceTypes
             .Distinct()
+            .ToArray();
+        var selected = allTypes
+            .Where(policy.Includes)
             .OrderBy(t => t.FullName, StringComparer.Ordinal)
             .ToArray();
         var projectedNames = selected.ToDictionary(
@@ -36,7 +38,7 @@ public static class ClrTypeExtractor
 
         foreach (var type in selected)
             types.Add(ProjectType(type, selected, projectedNames, policy, skipped));
-        var attachedProperties = ExtractAttachedProperties(selected, projectedNames, policy, skipped);
+        var attachedProperties = ExtractAttachedProperties(allTypes, projectedNames, policy, skipped);
         var brushInterfaceName = BrushMarshalling.QualifiedInterfaceName(policy.ProjectionNamespace);
         var usesBrush = types.Any(type =>
             type.Properties.Any(property => property.Kind == MarshallingKind.Brush));
@@ -156,7 +158,7 @@ public static class ClrTypeExtractor
                 ? CreateDeterministicIid(dialogCompletionInterfaceName)
                 : null,
             Types = types,
-            Enums = ExtractEnums(selected, policy),
+            Enums = ExtractEnums(selected, allTypes, policy),
             AttachedProperties = attachedProperties,
             Skipped = skipped,
         };
@@ -850,21 +852,25 @@ public static class ClrTypeExtractor
 
     private static IReadOnlyList<ProjectedEnum> ExtractEnums(
         IEnumerable<Type> selected,
+        IEnumerable<Type> allSourceTypes,
         ProjectionPolicy policy)
     {
         var selectedTypes = selected.ToArray();
+        var attachedOwners = allSourceTypes
+            .Where(type => policy.AttachedProperties.ContainsKey(type.FullName ?? type.Name))
+            .ToArray();
         return selectedTypes
             .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(property => policy.Includes(type, property))
                 .Select(property => Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType))
-            .Concat(selectedTypes.SelectMany(type =>
+            .Concat(attachedOwners.SelectMany(type =>
                 policy.AttachedProperties.TryGetValue(type.FullName ?? type.Name, out var names)
                     ? names.Where(name => !policy.TryGetAttachedOverride(type, name, out _))
                         .Select(name => type.GetMethod(
                             $"Get{name}",
                             BindingFlags.Public | BindingFlags.Static)?.ReturnType)
                         .Where(attachedType => attachedType is not null)
-                        .Cast<Type>()
+                        .Select(attachedType => Nullable.GetUnderlyingType(attachedType!) ?? attachedType!)
                     : []))
             .Concat(selectedTypes.SelectMany(type => type.GetEvents(BindingFlags.Public | BindingFlags.Instance)
                 .Where(@event => policy.Includes(type, @event) &&
@@ -943,6 +949,7 @@ public static class ClrTypeExtractor
                 if (!TryMapAttachedType(
                         owner,
                         name,
+                        getter.ReturnParameter,
                         getter.ReturnType,
                         projectedNames,
                         policy,
@@ -975,6 +982,7 @@ public static class ClrTypeExtractor
     private static bool TryMapAttachedType(
         Type owner,
         string name,
+        ParameterInfo returnParameter,
         Type returnType,
         IReadOnlyDictionary<Type, string> projectedNames,
         ProjectionPolicy policy,
@@ -986,7 +994,7 @@ public static class ClrTypeExtractor
         if (policy.TryGetAttachedOverride(owner, name, out var value))
         {
             kind = value.Kind;
-            isNullable = value.IsNullable ?? false;
+            isNullable = value.IsNullable ?? IsNullable(returnParameter);
             stringConverterTypeName = value.StringConverterTypeName;
             reason = null;
             if (kind != MarshallingKind.StringUtf16)
@@ -1006,7 +1014,7 @@ public static class ClrTypeExtractor
             return true;
         }
 
-        isNullable = false;
+        isNullable = IsNullable(returnParameter);
         stringConverterTypeName = null;
         return TryMapType(returnType, projectedNames, policy, out kind, out _, out reason);
     }

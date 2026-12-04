@@ -155,11 +155,11 @@ pub fn expand_component(attr: TokenStream, item: TokenStream) -> Result<TokenStr
                 p.name
             ));
             setters.push_str(&format!(
-                "    pub fn rsx_child(mut self, child: impl ::rustolonia::IntoChildEl) -> Self {{\n\
+                "    pub fn rsx_child<M>(mut self, child: impl ::rustolonia::IntoChildEl<M>) -> Self {{\n\
                  \x20       self.{name}.push(child.into_child_el());\n\
                  \x20       self\n\
                  \x20   }}\n\
-                 \x20   pub fn child(self, child: impl ::rustolonia::IntoChildEl) -> Self {{\n\
+                 \x20   pub fn child<M>(self, child: impl ::rustolonia::IntoChildEl<M>) -> Self {{\n\
                  \x20       self.rsx_child(child)\n\
                  \x20   }}\n",
                 name = p.name

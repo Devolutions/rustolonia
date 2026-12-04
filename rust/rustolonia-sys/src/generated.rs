@@ -6726,6 +6726,8 @@ struct IAvnAutoCompleteBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnAutoCompleteBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -7072,6 +7074,20 @@ impl ComPtr<IAvnAutoCompleteBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -8133,6 +8149,8 @@ struct IAvnBorderVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnBorder, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnBorder, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnBorder, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnBorder, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnBorder, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnBorder, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnBorder, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnBorder, *mut *mut IAvnFlyoutBase) -> i32,
@@ -8402,6 +8420,20 @@ impl ComPtr<IAvnBorder> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -8929,6 +8961,8 @@ struct IAvnButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -9236,6 +9270,20 @@ impl ComPtr<IAvnButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -10031,6 +10079,8 @@ struct IAvnButtonSpinnerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnButtonSpinner, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnButtonSpinner, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnButtonSpinner, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnButtonSpinner, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnButtonSpinner, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnButtonSpinner, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnButtonSpinner, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnButtonSpinner, *mut *mut IAvnFlyoutBase) -> i32,
@@ -10331,6 +10381,20 @@ impl ComPtr<IAvnButtonSpinner> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -11075,6 +11139,8 @@ struct IAvnCalendarVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCalendar, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCalendar, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCalendar, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCalendar, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCalendar, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCalendar, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCalendar, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCalendar, *mut *mut IAvnFlyoutBase) -> i32,
@@ -11389,6 +11455,20 @@ impl ComPtr<IAvnCalendar> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -12235,6 +12315,8 @@ struct IAvnCalendarDatePickerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCalendarDatePicker, *mut *mut IAvnFlyoutBase) -> i32,
@@ -12561,6 +12643,20 @@ impl ComPtr<IAvnCalendarDatePicker> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -13491,6 +13587,8 @@ struct IAvnCanvasVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCanvas, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCanvas, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCanvas, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCanvas, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCanvas, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCanvas, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCanvas, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCanvas, *mut *mut IAvnFlyoutBase) -> i32,
@@ -13746,6 +13844,20 @@ impl ComPtr<IAvnCanvas> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -14174,6 +14286,8 @@ struct IAvnCarouselVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCarousel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCarousel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCarousel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCarousel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCarousel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCarousel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCarousel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCarousel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -14489,6 +14603,20 @@ impl ComPtr<IAvnCarousel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -15337,6 +15465,8 @@ struct IAvnCheckBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCheckBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCheckBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCheckBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCheckBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCheckBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCheckBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCheckBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCheckBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -15650,6 +15780,20 @@ impl ComPtr<IAvnCheckBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -16486,6 +16630,8 @@ struct IAvnComboBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnComboBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnComboBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnComboBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnComboBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnComboBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnComboBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnComboBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnComboBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -16814,6 +16960,20 @@ impl ComPtr<IAvnComboBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -17754,6 +17914,8 @@ struct IAvnComboBoxItemVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnComboBoxItem, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnComboBoxItem, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnComboBoxItem, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnComboBoxItem, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnComboBoxItem, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnComboBoxItem, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnComboBoxItem, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnComboBoxItem, *mut *mut IAvnFlyoutBase) -> i32,
@@ -18046,6 +18208,20 @@ impl ComPtr<IAvnComboBoxItem> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -18735,6 +18911,8 @@ struct IAvnCommandBarVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCommandBar, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCommandBar, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCommandBar, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBar, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBar, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCommandBar, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCommandBar, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCommandBar, *mut *mut IAvnFlyoutBase) -> i32,
@@ -19051,6 +19229,20 @@ impl ComPtr<IAvnCommandBar> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -19908,6 +20100,8 @@ struct IAvnCommandBarButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCommandBarButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCommandBarButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCommandBarButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBarButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBarButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCommandBarButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCommandBarButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCommandBarButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -20227,6 +20421,20 @@ impl ComPtr<IAvnCommandBarButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -21107,6 +21315,8 @@ struct IAvnCommandBarSeparatorVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCommandBarSeparator, *mut *mut IAvnFlyoutBase) -> i32,
@@ -21393,6 +21603,20 @@ impl ComPtr<IAvnCommandBarSeparator> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -22040,6 +22264,8 @@ struct IAvnCommandBarToggleButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnCommandBarToggleButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -22365,6 +22591,20 @@ impl ComPtr<IAvnCommandBarToggleButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -23286,6 +23526,8 @@ struct IAvnContentControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnContentControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnContentControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnContentControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnContentControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnContentControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnContentControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnContentControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnContentControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -23576,6 +23818,20 @@ impl ComPtr<IAvnContentControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -24251,6 +24507,8 @@ struct IAvnContextMenuVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnContextMenu, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnContextMenu, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnContextMenu, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnContextMenu, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnContextMenu, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnContextMenu, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnContextMenu, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnContextMenu, *mut *mut IAvnFlyoutBase) -> i32,
@@ -24591,6 +24849,20 @@ impl ComPtr<IAvnContextMenu> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -25609,6 +25881,8 @@ struct IAvnControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -25861,6 +26135,20 @@ impl ComPtr<IAvnControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -26267,6 +26555,8 @@ struct IAvnDatePickerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnDatePicker, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnDatePicker, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnDatePicker, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnDatePicker, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnDatePicker, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnDatePicker, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnDatePicker, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnDatePicker, *mut *mut IAvnFlyoutBase) -> i32,
@@ -26572,6 +26862,20 @@ impl ComPtr<IAvnDatePicker> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -27356,6 +27660,8 @@ struct IAvnDecoratorVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnDecorator, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnDecorator, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnDecorator, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnDecorator, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnDecorator, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnDecorator, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnDecorator, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnDecorator, *mut *mut IAvnFlyoutBase) -> i32,
@@ -27612,6 +27918,20 @@ impl ComPtr<IAvnDecorator> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -28046,6 +28366,8 @@ struct IAvnDockPanelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnDockPanel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnDockPanel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnDockPanel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnDockPanel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnDockPanel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnDockPanel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnDockPanel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnDockPanel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -28307,6 +28629,20 @@ impl ComPtr<IAvnDockPanel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -28777,6 +29113,8 @@ struct IAvnDropDownButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnDropDownButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnDropDownButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnDropDownButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnDropDownButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnDropDownButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnDropDownButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnDropDownButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnDropDownButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -29084,6 +29422,20 @@ impl ComPtr<IAvnDropDownButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -29879,6 +30231,8 @@ struct IAvnExpanderVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnExpander, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnExpander, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnExpander, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnExpander, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnExpander, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnExpander, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnExpander, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnExpander, *mut *mut IAvnFlyoutBase) -> i32,
@@ -30185,6 +30539,20 @@ impl ComPtr<IAvnExpander> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -30968,6 +31336,8 @@ struct IAvnFlexPanelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnFlexPanel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnFlexPanel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnFlexPanel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnFlexPanel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnFlexPanel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnFlexPanel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnFlexPanel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnFlexPanel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -31237,6 +31607,20 @@ impl ComPtr<IAvnFlexPanel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -32107,6 +32491,8 @@ struct IAvnGridVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnGrid, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnGrid, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnGrid, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnGrid, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnGrid, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnGrid, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnGrid, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnGrid, *mut *mut IAvnFlyoutBase) -> i32,
@@ -32378,6 +32764,20 @@ impl ComPtr<IAvnGrid> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -32918,6 +33318,8 @@ struct IAvnGridSplitterVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnGridSplitter, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnGridSplitter, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnGridSplitter, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnGridSplitter, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnGridSplitter, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnGridSplitter, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnGridSplitter, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnGridSplitter, *mut *mut IAvnFlyoutBase) -> i32,
@@ -33216,6 +33618,20 @@ impl ComPtr<IAvnGridSplitter> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -33944,6 +34360,8 @@ struct IAvnGroupBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnGroupBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnGroupBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnGroupBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnGroupBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnGroupBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnGroupBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnGroupBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnGroupBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -34238,6 +34656,20 @@ impl ComPtr<IAvnGroupBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -34941,6 +35373,8 @@ struct IAvnHyperlinkButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnHyperlinkButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnHyperlinkButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnHyperlinkButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnHyperlinkButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnHyperlinkButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnHyperlinkButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnHyperlinkButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnHyperlinkButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -35252,6 +35686,20 @@ impl ComPtr<IAvnHyperlinkButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -36076,6 +36524,8 @@ struct IAvnIconElementVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnIconElement, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnIconElement, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnIconElement, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnIconElement, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnIconElement, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnIconElement, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnIconElement, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnIconElement, *mut *mut IAvnFlyoutBase) -> i32,
@@ -36358,6 +36808,20 @@ impl ComPtr<IAvnIconElement> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -36977,6 +37441,8 @@ struct IAvnImageVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnImage, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnImage, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnImage, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnImage, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnImage, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnImage, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnImage, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnImage, *mut *mut IAvnFlyoutBase) -> i32,
@@ -37237,6 +37703,20 @@ impl ComPtr<IAvnImage> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -37700,6 +38180,8 @@ struct IAvnItemsControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnItemsControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnItemsControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnItemsControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnItemsControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnItemsControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnItemsControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnItemsControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnItemsControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -37994,6 +38476,20 @@ impl ComPtr<IAvnItemsControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -38697,6 +39193,8 @@ struct IAvnLabelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnLabel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnLabel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnLabel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnLabel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnLabel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnLabel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnLabel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnLabel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -38989,6 +39487,20 @@ impl ComPtr<IAvnLabel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -39678,6 +40190,8 @@ struct IAvnLayoutTransformControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnLayoutTransformControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -39936,6 +40450,20 @@ impl ComPtr<IAvnLayoutTransformControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -40384,6 +40912,8 @@ struct IAvnListBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnListBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnListBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnListBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnListBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnListBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnListBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnListBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnListBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -40696,6 +41226,20 @@ impl ComPtr<IAvnListBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -41522,6 +42066,8 @@ struct IAvnListBoxItemVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnListBoxItem, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnListBoxItem, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnListBoxItem, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnListBoxItem, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnListBoxItem, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnListBoxItem, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnListBoxItem, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnListBoxItem, *mut *mut IAvnFlyoutBase) -> i32,
@@ -41814,6 +42360,20 @@ impl ComPtr<IAvnListBoxItem> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -42503,6 +43063,8 @@ struct IAvnMaskedTextBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnMaskedTextBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnMaskedTextBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnMaskedTextBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnMaskedTextBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnMaskedTextBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnMaskedTextBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnMaskedTextBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnMaskedTextBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -42888,6 +43450,20 @@ impl ComPtr<IAvnMaskedTextBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -44226,6 +44802,8 @@ struct IAvnMenuVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnMenu, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnMenu, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnMenu, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnMenu, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnMenu, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnMenu, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnMenu, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnMenu, *mut *mut IAvnFlyoutBase) -> i32,
@@ -44541,6 +45119,20 @@ impl ComPtr<IAvnMenu> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -45387,6 +45979,8 @@ struct IAvnMenuBaseVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnMenuBase, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnMenuBase, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnMenuBase, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnMenuBase, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnMenuBase, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnMenuBase, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnMenuBase, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnMenuBase, *mut *mut IAvnFlyoutBase) -> i32,
@@ -45702,6 +46296,20 @@ impl ComPtr<IAvnMenuBase> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -46901,6 +47509,8 @@ struct IAvnMenuItemVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnMenuItem, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnMenuItem, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnMenuItem, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnMenuItem, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnMenuItem, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnMenuItem, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnMenuItem, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnMenuItem, *mut *mut IAvnFlyoutBase) -> i32,
@@ -47243,6 +47853,20 @@ impl ComPtr<IAvnMenuItem> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -48282,6 +48906,8 @@ struct IAvnNotificationCardVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnNotificationCard, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnNotificationCard, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnNotificationCard, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnNotificationCard, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnNotificationCard, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnNotificationCard, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnNotificationCard, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnNotificationCard, *mut *mut IAvnFlyoutBase) -> i32,
@@ -48580,6 +49206,20 @@ impl ComPtr<IAvnNotificationCard> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -49310,6 +49950,8 @@ struct IAvnWindowNotificationManagerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnWindowNotificationManager, *mut *mut IAvnFlyoutBase) -> i32,
@@ -49601,6 +50243,20 @@ impl ComPtr<IAvnWindowNotificationManager> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -50278,6 +50934,8 @@ struct IAvnNumericUpDownVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnNumericUpDown, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnNumericUpDown, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnNumericUpDown, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnNumericUpDown, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnNumericUpDown, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnNumericUpDown, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnNumericUpDown, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnNumericUpDown, *mut *mut IAvnFlyoutBase) -> i32,
@@ -50600,6 +51258,20 @@ impl ComPtr<IAvnNumericUpDown> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -51504,6 +52176,8 @@ struct IAvnPanelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPanel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPanel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPanel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPanel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPanel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPanel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPanel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPanel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -51759,6 +52433,20 @@ impl ComPtr<IAvnPanel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -52187,6 +52875,8 @@ struct IAvnPathIconVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPathIcon, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPathIcon, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPathIcon, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPathIcon, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPathIcon, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPathIcon, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPathIcon, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPathIcon, *mut *mut IAvnFlyoutBase) -> i32,
@@ -52471,6 +53161,20 @@ impl ComPtr<IAvnPathIcon> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -53105,6 +53809,8 @@ struct IAvnPipsPagerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPipsPager, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPipsPager, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPipsPager, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPipsPager, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPipsPager, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPipsPager, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPipsPager, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPipsPager, *mut *mut IAvnFlyoutBase) -> i32,
@@ -53401,6 +54107,20 @@ impl ComPtr<IAvnPipsPager> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -54083,6 +54803,1014 @@ impl ComPtr<IAvnPipsPager> {
     }
 }
 
+pub const I_AVN_ACCESS_TEXT_IID: Guid = Guid { data1: 0xFE2650F1, data2: 0x9C4A, data3: 0x535F, data4: [0x82, 0x43, 0xFE, 0xBE, 0x97, 0x81, 0xC7, 0x44] };
+
+#[repr(C)]
+struct IAvnAccessTextVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnAccessText, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnAccessText, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnAccessText, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnAccessText, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    get_is_visible: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_is_visible: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_opacity: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_opacity: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_context_menu: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnContextMenu) -> i32,
+    set_context_menu: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnContextMenu) -> i32,
+    get_context_flyout: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnFlyoutBase) -> i32,
+    set_context_flyout: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnFlyoutBase) -> i32,
+    get_is_loaded: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    get_tag: unsafe extern "system" fn(*mut IAvnAccessText, *mut AvnVariant) -> i32,
+    set_tag: unsafe extern "system" fn(*mut IAvnAccessText, AvnVariant) -> i32,
+    get_width: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_width: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_height: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_height: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_min_width: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_min_width: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_max_width: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_max_width: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_min_height: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_min_height: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_max_height: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_max_height: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_margin: unsafe extern "system" fn(*mut IAvnAccessText, *mut AvnThickness) -> i32,
+    set_margin: unsafe extern "system" fn(*mut IAvnAccessText, AvnThickness) -> i32,
+    get_horizontal_alignment: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_horizontal_alignment: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_vertical_alignment: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_vertical_alignment: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_focusable: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_focusable: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_is_enabled: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_is_enabled: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    focus_with_navigation_method_and_key_modifiers: unsafe extern "system" fn(*mut IAvnAccessText, i32, i32, *mut i32) -> i32,
+    advise_loaded: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlLoadedHandler, *mut i64) -> i32,
+    unadvise_loaded: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_unloaded: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlUnloadedHandler, *mut i64) -> i32,
+    unadvise_unloaded: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_size_changed: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlSizeChangedHandler, *mut i64) -> i32,
+    unadvise_size_changed: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_got_focus: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlGotFocusHandler, *mut i64) -> i32,
+    unadvise_got_focus: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_lost_focus: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlLostFocusHandler, *mut i64) -> i32,
+    unadvise_lost_focus: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_key_down: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlKeyDownHandler, *mut i64) -> i32,
+    unadvise_key_down: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_key_up: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlKeyUpHandler, *mut i64) -> i32,
+    unadvise_key_up: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_pointer_entered: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlPointerEnteredHandler, *mut i64) -> i32,
+    unadvise_pointer_entered: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_pointer_exited: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlPointerExitedHandler, *mut i64) -> i32,
+    unadvise_pointer_exited: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_pointer_wheel_changed: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlPointerWheelChangedHandler, *mut i64) -> i32,
+    unadvise_pointer_wheel_changed: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_tapped: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlTappedHandler, *mut i64) -> i32,
+    unadvise_tapped: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    advise_double_tapped: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnControlDoubleTappedHandler, *mut i64) -> i32,
+    unadvise_double_tapped: unsafe extern "system" fn(*mut IAvnAccessText, i64) -> i32,
+    get_padding: unsafe extern "system" fn(*mut IAvnAccessText, *mut AvnThickness) -> i32,
+    set_padding: unsafe extern "system" fn(*mut IAvnAccessText, AvnThickness) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnBrush) -> i32,
+    get_text: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_text: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnBrush) -> i32,
+    get_line_height: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_line_height: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_line_spacing: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_line_spacing: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_max_lines: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_max_lines: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_text_wrapping: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_text_wrapping: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_text_trimming: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_text_trimming: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_text_alignment: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_text_alignment: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_baseline_offset: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
+    set_baseline_offset: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
+    get_access_key: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    get_show_access_key: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
+    set_show_access_key: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnAccessText {
+    vtbl: *const IAvnAccessTextVtbl,
+}
+
+unsafe impl ComInterface for IAvnAccessText {
+    const IID: Guid = I_AVN_ACCESS_TEXT_IID;
+}
+
+impl ComPtr<IAvnAccessText> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_visible(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_visible)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn set_is_visible(&self, value: bool) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_is_visible)(self.as_raw(), i32::from(value));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_opacity(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_opacity)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_opacity(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_context_menu(&self) -> Result<Option<ComPtr<IAvnContextMenu>>> {
+        unsafe {
+            let mut value: *mut IAvnContextMenu = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_context_menu)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn set_context_menu(&self, value: Option<&ComPtr<IAvnContextMenu>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_context_menu)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_context_flyout(&self) -> Result<Option<ComPtr<IAvnFlyoutBase>>> {
+        unsafe {
+            let mut value: *mut IAvnFlyoutBase = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_context_flyout)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn set_context_flyout(&self, value: Option<&ComPtr<IAvnFlyoutBase>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_context_flyout)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_loaded(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_loaded)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_tag(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_tag)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_tag(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_tag)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_width(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_width)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_width(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_width)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_height(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_height)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_height(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_height)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_min_width(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_min_width)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_min_width(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_min_width)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_max_width(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_max_width)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_max_width(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_max_width)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_min_height(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_min_height)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_min_height(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_min_height)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_max_height(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_max_height)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_max_height(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_max_height)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_margin(&self) -> Result<AvnThickness> {
+        unsafe {
+            let mut value: AvnThickness = Default::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_margin)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_margin(&self, value: AvnThickness) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_margin)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_horizontal_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_horizontal_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_horizontal_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_horizontal_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_vertical_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_vertical_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_vertical_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_vertical_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_focusable(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_focusable)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn set_focusable(&self, value: bool) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_focusable)(self.as_raw(), i32::from(value));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_enabled(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_enabled)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn set_is_enabled(&self, value: bool) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_is_enabled)(self.as_raw(), i32::from(value));
+            hresult::check(hr)
+        }
+    }
+    pub fn focus_with_navigation_method_and_key_modifiers(&self, method: i32, key_modifiers: i32) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().focus_with_navigation_method_and_key_modifiers)(self.as_raw(), method, key_modifiers, &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn advise_loaded(&self, handler: &ComPtr<IAvnControlLoadedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_loaded)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_loaded(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_loaded)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_unloaded(&self, handler: &ComPtr<IAvnControlUnloadedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_unloaded)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_unloaded(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_unloaded)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_size_changed(&self, handler: &ComPtr<IAvnControlSizeChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_size_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_size_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_size_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_got_focus(&self, handler: &ComPtr<IAvnControlGotFocusHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_got_focus)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_got_focus(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_got_focus)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_lost_focus(&self, handler: &ComPtr<IAvnControlLostFocusHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_lost_focus)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_lost_focus(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_lost_focus)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_key_down(&self, handler: &ComPtr<IAvnControlKeyDownHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_key_down)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_key_down(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_key_down)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_key_up(&self, handler: &ComPtr<IAvnControlKeyUpHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_key_up)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_key_up(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_key_up)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_pointer_entered(&self, handler: &ComPtr<IAvnControlPointerEnteredHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_pointer_entered)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_pointer_entered(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_pointer_entered)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_pointer_exited(&self, handler: &ComPtr<IAvnControlPointerExitedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_pointer_exited)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_pointer_exited(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_pointer_exited)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_pointer_wheel_changed(&self, handler: &ComPtr<IAvnControlPointerWheelChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_pointer_wheel_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_pointer_wheel_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_pointer_wheel_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_tapped(&self, handler: &ComPtr<IAvnControlTappedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_tapped)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_tapped(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_tapped)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_double_tapped(&self, handler: &ComPtr<IAvnControlDoubleTappedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_double_tapped)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_double_tapped(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_double_tapped)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_padding(&self) -> Result<AvnThickness> {
+        unsafe {
+            let mut value: AvnThickness = Default::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_padding)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_padding(&self, value: AvnThickness) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_padding)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_line_height(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_line_height)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_line_height(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_line_height)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_line_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_line_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_line_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_line_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_max_lines(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_max_lines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_max_lines(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_max_lines)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_wrapping(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_wrapping)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_wrapping(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_wrapping)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_trimming(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_trimming)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_trimming(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_trimming)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_offset(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_offset)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_offset(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_offset)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_access_key(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_access_key)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn get_show_access_key(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_show_access_key)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn set_show_access_key(&self, value: bool) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_show_access_key)(self.as_raw(), i32::from(value));
+            hresult::check(hr)
+        }
+    }
+}
+
 pub const I_AVN_FLYOUT_BASE_IID: Guid = Guid { data1: 0x4B9883D7, data2: 0x3EFD, data3: 0x59C2, data4: [0xA2, 0xFD, 0x85, 0x41, 0xC6, 0x57, 0x8B, 0x17] };
 
 #[repr(C)]
@@ -54223,6 +55951,8 @@ struct IAvnHeaderedContentControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnHeaderedContentControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -54517,6 +56247,20 @@ impl ComPtr<IAvnHeaderedContentControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -55220,6 +56964,8 @@ struct IAvnHeaderedItemsControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnHeaderedItemsControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -55518,6 +57264,20 @@ impl ComPtr<IAvnHeaderedItemsControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -56249,6 +58009,8 @@ struct IAvnHeaderedSelectingItemsControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnHeaderedSelectingItemsControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -56561,6 +58323,20 @@ impl ComPtr<IAvnHeaderedSelectingItemsControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -57389,6 +59165,8 @@ struct IAvnPopupVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPopup, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPopup, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPopup, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPopup, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPopup, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPopup, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPopup, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPopup, *mut *mut IAvnFlyoutBase) -> i32,
@@ -57687,6 +59465,20 @@ impl ComPtr<IAvnPopup> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -58725,6 +60517,8 @@ struct IAvnRangeBaseVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnRangeBase, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnRangeBase, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnRangeBase, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnRangeBase, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnRangeBase, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnRangeBase, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnRangeBase, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnRangeBase, *mut *mut IAvnFlyoutBase) -> i32,
@@ -59019,6 +60813,20 @@ impl ComPtr<IAvnRangeBase> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -59721,6 +61529,8 @@ struct IAvnSelectingItemsControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSelectingItemsControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -60029,6 +61839,20 @@ impl ComPtr<IAvnSelectingItemsControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -60829,6 +62653,8 @@ struct IAvnTemplatedControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTemplatedControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTemplatedControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTemplatedControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTemplatedControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTemplatedControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTemplatedControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTemplatedControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTemplatedControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -61111,6 +62937,20 @@ impl ComPtr<IAvnTemplatedControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -61730,6 +63570,8 @@ struct IAvnThumbVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnThumb, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnThumb, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnThumb, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnThumb, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnThumb, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnThumb, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnThumb, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnThumb, *mut *mut IAvnFlyoutBase) -> i32,
@@ -62018,6 +63860,20 @@ impl ComPtr<IAvnThumb> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -62676,6 +64532,8 @@ struct IAvnToggleButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnToggleButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnToggleButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnToggleButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnToggleButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnToggleButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnToggleButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnToggleButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnToggleButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -62989,6 +64847,20 @@ impl ComPtr<IAvnToggleButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -63825,6 +65697,8 @@ struct IAvnUniformGridVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnUniformGrid, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnUniformGrid, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnUniformGrid, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnUniformGrid, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnUniformGrid, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnUniformGrid, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnUniformGrid, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnUniformGrid, *mut *mut IAvnFlyoutBase) -> i32,
@@ -64090,6 +65964,20 @@ impl ComPtr<IAvnUniformGrid> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -64588,6 +66476,8 @@ struct IAvnProgressBarVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnProgressBar, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnProgressBar, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnProgressBar, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnProgressBar, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnProgressBar, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnProgressBar, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnProgressBar, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnProgressBar, *mut *mut IAvnFlyoutBase) -> i32,
@@ -64891,6 +66781,20 @@ impl ComPtr<IAvnProgressBar> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -65658,6 +67562,8 @@ struct IAvnRadioButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnRadioButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnRadioButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnRadioButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnRadioButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnRadioButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnRadioButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnRadioButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnRadioButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -65973,6 +67879,20 @@ impl ComPtr<IAvnRadioButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -66824,6 +68744,8 @@ struct IAvnRefreshContainerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnRefreshContainer, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnRefreshContainer, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnRefreshContainer, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnRefreshContainer, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnRefreshContainer, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnRefreshContainer, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnRefreshContainer, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnRefreshContainer, *mut *mut IAvnFlyoutBase) -> i32,
@@ -67121,6 +69043,20 @@ impl ComPtr<IAvnRefreshContainer> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -67843,6 +69779,8 @@ struct IAvnRelativePanelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnRelativePanel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnRelativePanel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnRelativePanel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnRelativePanel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnRelativePanel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnRelativePanel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnRelativePanel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnRelativePanel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -68098,6 +70036,20 @@ impl ComPtr<IAvnRelativePanel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -68526,6 +70478,8 @@ struct IAvnRepeatButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnRepeatButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnRepeatButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnRepeatButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnRepeatButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnRepeatButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnRepeatButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnRepeatButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnRepeatButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -68837,6 +70791,20 @@ impl ComPtr<IAvnRepeatButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -69660,6 +71628,8 @@ struct IAvnScrollViewerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnScrollViewer, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnScrollViewer, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnScrollViewer, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnScrollViewer, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnScrollViewer, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnScrollViewer, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnScrollViewer, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnScrollViewer, *mut *mut IAvnFlyoutBase) -> i32,
@@ -69995,6 +71965,20 @@ impl ComPtr<IAvnScrollViewer> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -70979,6 +72963,8 @@ struct IAvnSelectableTextBlockVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut *mut IAvnFlyoutBase) -> i32,
@@ -71284,6 +73270,20 @@ impl ComPtr<IAvnSelectableTextBlock> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -72064,6 +74064,8 @@ struct IAvnSeparatorVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSeparator, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSeparator, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSeparator, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSeparator, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSeparator, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSeparator, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSeparator, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSeparator, *mut *mut IAvnFlyoutBase) -> i32,
@@ -72346,6 +74348,20 @@ impl ComPtr<IAvnSeparator> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -72965,6 +74981,8 @@ struct IAvnArcVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnArc, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnArc, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnArc, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnArc, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnArc, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnArc, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnArc, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnArc, *mut *mut IAvnFlyoutBase) -> i32,
@@ -73239,6 +75257,20 @@ impl ComPtr<IAvnArc> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -73800,6 +75832,8 @@ struct IAvnEllipseVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnEllipse, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnEllipse, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnEllipse, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnEllipse, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnEllipse, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnEllipse, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnEllipse, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnEllipse, *mut *mut IAvnFlyoutBase) -> i32,
@@ -74070,6 +76104,20 @@ impl ComPtr<IAvnEllipse> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -74603,6 +76651,8 @@ struct IAvnLineVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnLine, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnLine, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnLine, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnLine, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnLine, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnLine, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnLine, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnLine, *mut *mut IAvnFlyoutBase) -> i32,
@@ -74877,6 +76927,20 @@ impl ComPtr<IAvnLine> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -75438,6 +77502,8 @@ struct IAvnPathVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPath, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPath, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPath, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPath, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPath, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPath, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPath, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPath, *mut *mut IAvnFlyoutBase) -> i32,
@@ -75710,6 +77776,20 @@ impl ComPtr<IAvnPath> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -76258,6 +78338,8 @@ struct IAvnPolygonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPolygon, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPolygon, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPolygon, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPolygon, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPolygon, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPolygon, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPolygon, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPolygon, *mut *mut IAvnFlyoutBase) -> i32,
@@ -76532,6 +78614,20 @@ impl ComPtr<IAvnPolygon> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -77094,6 +79190,8 @@ struct IAvnPolylineVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnPolyline, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnPolyline, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnPolyline, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnPolyline, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnPolyline, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnPolyline, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnPolyline, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnPolyline, *mut *mut IAvnFlyoutBase) -> i32,
@@ -77368,6 +79466,20 @@ impl ComPtr<IAvnPolyline> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -77930,6 +80042,8 @@ struct IAvnRectangleVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnRectangle, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnRectangle, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnRectangle, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnRectangle, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnRectangle, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnRectangle, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnRectangle, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnRectangle, *mut *mut IAvnFlyoutBase) -> i32,
@@ -78204,6 +80318,20 @@ impl ComPtr<IAvnRectangle> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -78765,6 +80893,8 @@ struct IAvnSectorVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSector, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSector, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSector, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSector, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSector, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSector, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSector, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSector, *mut *mut IAvnFlyoutBase) -> i32,
@@ -79039,6 +81169,20 @@ impl ComPtr<IAvnSector> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -79600,6 +81744,8 @@ struct IAvnShapeVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnShape, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnShape, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnShape, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnShape, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnShape, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnShape, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnShape, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnShape, *mut *mut IAvnFlyoutBase) -> i32,
@@ -79870,6 +82016,20 @@ impl ComPtr<IAvnShape> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -80403,6 +82563,8 @@ struct IAvnSliderVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSlider, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSlider, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSlider, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSlider, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSlider, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSlider, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSlider, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSlider, *mut *mut IAvnFlyoutBase) -> i32,
@@ -80709,6 +82871,20 @@ impl ComPtr<IAvnSlider> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -81496,6 +83672,8 @@ struct IAvnSpinnerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSpinner, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSpinner, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSpinner, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSpinner, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSpinner, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSpinner, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSpinner, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSpinner, *mut *mut IAvnFlyoutBase) -> i32,
@@ -81790,6 +83968,20 @@ impl ComPtr<IAvnSpinner> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -82492,6 +84684,8 @@ struct IAvnSplitButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSplitButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSplitButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSplitButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSplitButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSplitButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSplitButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSplitButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSplitButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -82792,6 +84986,20 @@ impl ComPtr<IAvnSplitButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -83537,6 +85745,8 @@ struct IAvnSplitViewVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnSplitView, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnSplitView, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnSplitView, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnSplitView, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnSplitView, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnSplitView, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnSplitView, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnSplitView, *mut *mut IAvnFlyoutBase) -> i32,
@@ -83853,6 +86063,20 @@ impl ComPtr<IAvnSplitView> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -84706,6 +86930,8 @@ struct IAvnStackPanelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnStackPanel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnStackPanel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnStackPanel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnStackPanel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnStackPanel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnStackPanel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnStackPanel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnStackPanel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -84969,6 +87195,20 @@ impl ComPtr<IAvnStackPanel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -85453,6 +87693,8 @@ struct IAvnTabControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTabControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTabControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTabControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTabControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTabControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTabControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTabControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTabControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -85773,6 +88015,20 @@ impl ComPtr<IAvnTabControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -86659,6 +88915,8 @@ struct IAvnTabItemVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTabItem, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTabItem, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTabItem, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTabItem, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTabItem, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTabItem, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTabItem, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTabItem, *mut *mut IAvnFlyoutBase) -> i32,
@@ -86962,6 +89220,20 @@ impl ComPtr<IAvnTabItem> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -87729,6 +90001,8 @@ struct IAvnTableViewVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTableView, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTableView, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTableView, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTableView, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTableView, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTableView, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTableView, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTableView, *mut *mut IAvnFlyoutBase) -> i32,
@@ -88045,6 +90319,20 @@ impl ComPtr<IAvnTableView> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -88899,6 +91187,8 @@ struct IAvnTableViewCellVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTableViewCell, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTableViewCell, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTableViewCell, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTableViewCell, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTableViewCell, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTableViewCell, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTableViewCell, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTableViewCell, *mut *mut IAvnFlyoutBase) -> i32,
@@ -89189,6 +91479,20 @@ impl ComPtr<IAvnTableViewCell> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -90216,6 +92520,8 @@ struct IAvnTableViewRowVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTableViewRow, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTableViewRow, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTableViewRow, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTableViewRow, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTableViewRow, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTableViewRow, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTableViewRow, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTableViewRow, *mut *mut IAvnFlyoutBase) -> i32,
@@ -90508,6 +92814,20 @@ impl ComPtr<IAvnTableViewRow> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -91197,6 +93517,8 @@ struct IAvnTextBlockVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTextBlock, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTextBlock, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTextBlock, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTextBlock, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTextBlock, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTextBlock, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTextBlock, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTextBlock, *mut *mut IAvnFlyoutBase) -> i32,
@@ -91487,6 +93809,20 @@ impl ComPtr<IAvnTextBlock> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -92164,6 +94500,8 @@ struct IAvnTextBoxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTextBox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTextBox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTextBox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTextBox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTextBox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTextBox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTextBox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTextBox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -92535,6 +94873,20 @@ impl ComPtr<IAvnTextBox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -93772,6 +96124,8 @@ struct IAvnThemeVariantScopeVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnThemeVariantScope, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnThemeVariantScope, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnThemeVariantScope, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnThemeVariantScope, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnThemeVariantScope, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnThemeVariantScope, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnThemeVariantScope, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnThemeVariantScope, *mut *mut IAvnFlyoutBase) -> i32,
@@ -94030,6 +96384,20 @@ impl ComPtr<IAvnThemeVariantScope> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -94479,6 +96847,8 @@ struct IAvnTimePickerVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTimePicker, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTimePicker, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTimePicker, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTimePicker, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTimePicker, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTimePicker, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTimePicker, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTimePicker, *mut *mut IAvnFlyoutBase) -> i32,
@@ -94776,6 +97146,20 @@ impl ComPtr<IAvnTimePicker> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -95500,6 +97884,8 @@ struct IAvnToggleSplitButtonVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnToggleSplitButton, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnToggleSplitButton, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnToggleSplitButton, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnToggleSplitButton, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnToggleSplitButton, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnToggleSplitButton, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnToggleSplitButton, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnToggleSplitButton, *mut *mut IAvnFlyoutBase) -> i32,
@@ -95804,6 +98190,20 @@ impl ComPtr<IAvnToggleSplitButton> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -96576,6 +98976,8 @@ struct IAvnToggleSwitchVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnToggleSwitch, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnToggleSwitch, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnToggleSwitch, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnToggleSwitch, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnToggleSwitch, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnToggleSwitch, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnToggleSwitch, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnToggleSwitch, *mut *mut IAvnFlyoutBase) -> i32,
@@ -96897,6 +99299,20 @@ impl ComPtr<IAvnToggleSwitch> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -97789,6 +100205,8 @@ struct IAvnToolTipVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnToolTip, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnToolTip, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnToolTip, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnToolTip, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnToolTip, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnToolTip, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnToolTip, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnToolTip, *mut *mut IAvnFlyoutBase) -> i32,
@@ -98079,6 +100497,20 @@ impl ComPtr<IAvnToolTip> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -98754,6 +101186,8 @@ struct IAvnTransitioningContentControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTransitioningContentControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -99048,6 +101482,20 @@ impl ComPtr<IAvnTransitioningContentControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -99884,6 +102332,8 @@ struct IAvnTreeViewVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTreeView, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTreeView, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTreeView, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTreeView, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTreeView, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTreeView, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTreeView, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTreeView, *mut *mut IAvnFlyoutBase) -> i32,
@@ -100194,6 +102644,20 @@ impl ComPtr<IAvnTreeView> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -101004,6 +103468,8 @@ struct IAvnTreeViewItemVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnTreeViewItem, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnTreeViewItem, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnTreeViewItem, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnTreeViewItem, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnTreeViewItem, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnTreeViewItem, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnTreeViewItem, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnTreeViewItem, *mut *mut IAvnFlyoutBase) -> i32,
@@ -101311,6 +103777,20 @@ impl ComPtr<IAvnTreeViewItem> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -102104,6 +104584,8 @@ struct IAvnUserControlVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnUserControl, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnUserControl, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnUserControl, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnUserControl, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnUserControl, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnUserControl, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnUserControl, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnUserControl, *mut *mut IAvnFlyoutBase) -> i32,
@@ -102394,6 +104876,20 @@ impl ComPtr<IAvnUserControl> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -103069,6 +105565,8 @@ struct IAvnViewboxVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnViewbox, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnViewbox, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnViewbox, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnViewbox, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnViewbox, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnViewbox, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnViewbox, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnViewbox, *mut *mut IAvnFlyoutBase) -> i32,
@@ -103327,6 +105825,20 @@ impl ComPtr<IAvnViewbox> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -103775,6 +106287,8 @@ struct IAvnWindowVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnWindow, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnWindow, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnWindow, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnWindow, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnWindow, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnWindow, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnWindow, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnWindow, *mut *mut IAvnFlyoutBase) -> i32,
@@ -104106,6 +106620,20 @@ impl ComPtr<IAvnWindow> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -105068,6 +107596,8 @@ struct IAvnWrapPanelVtbl {
     set_is_visible: unsafe extern "system" fn(*mut IAvnWrapPanel, i32) -> i32,
     get_opacity: unsafe extern "system" fn(*mut IAvnWrapPanel, *mut f64) -> i32,
     set_opacity: unsafe extern "system" fn(*mut IAvnWrapPanel, f64) -> i32,
+    get_flow_direction: unsafe extern "system" fn(*mut IAvnWrapPanel, *mut i32) -> i32,
+    set_flow_direction: unsafe extern "system" fn(*mut IAvnWrapPanel, i32) -> i32,
     get_context_menu: unsafe extern "system" fn(*mut IAvnWrapPanel, *mut *mut IAvnContextMenu) -> i32,
     set_context_menu: unsafe extern "system" fn(*mut IAvnWrapPanel, *mut IAvnContextMenu) -> i32,
     get_context_flyout: unsafe extern "system" fn(*mut IAvnWrapPanel, *mut *mut IAvnFlyoutBase) -> i32,
@@ -105335,6 +107865,20 @@ impl ComPtr<IAvnWrapPanel> {
     pub fn set_opacity(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_opacity)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_flow_direction(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_flow_direction)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_flow_direction(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_flow_direction)(self.as_raw(), value);
             hresult::check(hr)
         }
     }
@@ -106018,6 +108562,120 @@ impl ComPtr<IAvnStyledElement> {
     }
 }
 
+pub const I_AVN_AUTOMATION_PROPERTIES_STATICS_IID: Guid = Guid { data1: 0x29AED8A0, data2: 0x7574, data3: 0x5DD9, data4: [0xAC, 0x1E, 0xEB, 0xD2, 0x54, 0xE9, 0x78, 0xD5] };
+
+#[repr(C)]
+struct IAvnAutomationPropertiesStaticsVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_name: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut u16) -> i32,
+    get_help_text: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut *mut u16) -> i32,
+    set_help_text: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut u16) -> i32,
+    get_automation_id: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut *mut u16) -> i32,
+    set_automation_id: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut u16) -> i32,
+    get_accessibility_view: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut i32) -> i32,
+    set_accessibility_view: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, i32) -> i32,
+    get_live_setting: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut i32) -> i32,
+    set_live_setting: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, i32) -> i32,
+    get_is_offscreen_behavior: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, *mut i32) -> i32,
+    set_is_offscreen_behavior: unsafe extern "system" fn(*mut IAvnAutomationPropertiesStatics, *mut IAvnControl, i32) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnAutomationPropertiesStatics {
+    vtbl: *const IAvnAutomationPropertiesStaticsVtbl,
+}
+
+unsafe impl ComInterface for IAvnAutomationPropertiesStatics {
+    const IID: Guid = I_AVN_AUTOMATION_PROPERTIES_STATICS_IID;
+}
+
+impl ComPtr<IAvnAutomationPropertiesStatics> {
+    pub fn get_name(&self, target: &ComPtr<IAvnControl>) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_name(&self, target: &ComPtr<IAvnControl>, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), target.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_help_text(&self, target: &ComPtr<IAvnControl>) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_help_text)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_help_text(&self, target: &ComPtr<IAvnControl>, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_help_text)(self.as_raw(), target.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_automation_id(&self, target: &ComPtr<IAvnControl>) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_automation_id)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_automation_id(&self, target: &ComPtr<IAvnControl>, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_automation_id)(self.as_raw(), target.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_accessibility_view(&self, target: &ComPtr<IAvnControl>) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_accessibility_view)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_accessibility_view(&self, target: &ComPtr<IAvnControl>, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_accessibility_view)(self.as_raw(), target.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_live_setting(&self, target: &ComPtr<IAvnControl>) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_live_setting)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_live_setting(&self, target: &ComPtr<IAvnControl>, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_live_setting)(self.as_raw(), target.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_offscreen_behavior(&self, target: &ComPtr<IAvnControl>) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_offscreen_behavior)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_is_offscreen_behavior(&self, target: &ComPtr<IAvnControl>, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_is_offscreen_behavior)(self.as_raw(), target.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+}
+
 pub const I_AVN_CANVAS_STATICS_IID: Guid = Guid { data1: 0xB9CE7377, data2: 0x46AC, data3: 0x5892, data4: [0xA5, 0xCF, 0xF2, 0x02, 0xA7, 0x6C, 0xAF, 0xD8] };
 
 #[repr(C)]
@@ -106542,6 +109200,7 @@ struct IAvnControlFactoryVtbl {
     query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
     add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
     release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    create_access_text: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnAccessText) -> i32,
     create_arc: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnArc) -> i32,
     create_auto_complete_box: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnAutoCompleteBox) -> i32,
     create_avalonia_object: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnAvaloniaObject) -> i32,
@@ -106639,6 +109298,7 @@ struct IAvnControlFactoryVtbl {
     create_window: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnWindow) -> i32,
     create_window_notification_manager: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnWindowNotificationManager) -> i32,
     create_wrap_panel: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnWrapPanel) -> i32,
+    get_automation_properties_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnAutomationPropertiesStatics) -> i32,
     get_canvas_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnCanvasStatics) -> i32,
     get_dock_panel_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnDockPanelStatics) -> i32,
     get_grid_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnGridStatics) -> i32,
@@ -106660,6 +109320,14 @@ unsafe impl ComInterface for IAvnControlFactory {
 }
 
 impl ComPtr<IAvnControlFactory> {
+    pub fn create_access_text(&self) -> Result<ComPtr<IAvnAccessText>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_access_text)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
     pub fn create_arc(&self) -> Result<ComPtr<IAvnArc>> {
         unsafe {
             let mut value = ptr::null_mut();
@@ -107434,6 +110102,14 @@ impl ComPtr<IAvnControlFactory> {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_wrap_panel)(self.as_raw(), &mut value);
             hresult::check(hr)?;
             ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn get_automation_properties_statics(&self) -> Result<ComPtr<IAvnAutomationPropertiesStatics>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_automation_properties_statics)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
         }
     }
     pub fn get_canvas_statics(&self) -> Result<ComPtr<IAvnCanvasStatics>> {

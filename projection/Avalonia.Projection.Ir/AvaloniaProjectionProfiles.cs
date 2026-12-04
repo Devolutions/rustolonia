@@ -24,6 +24,7 @@ public static class AvaloniaProjectionProfiles
             "Avalonia.Controls.Window",
             "Avalonia.Controls.StackPanel",
             "Avalonia.Controls.TextBlock",
+            "Avalonia.Controls.Primitives.AccessText",
             "Avalonia.Controls.Image",
             "Avalonia.Controls.Primitives.TemplatedControl",
             "Avalonia.Controls.Button",
@@ -148,7 +149,7 @@ public static class AvaloniaProjectionProfiles
             [
                 "Width", "Height", "MinWidth", "MinHeight", "MaxWidth", "MaxHeight",
                 "Margin", "HorizontalAlignment", "VerticalAlignment", "IsVisible",
-                "Opacity", "IsEnabled", "KeyDown", "KeyUp", "GotFocus", "LostFocus",
+                "Opacity", "IsEnabled", "FlowDirection", "KeyDown", "KeyUp", "GotFocus", "LostFocus",
                 "PointerEntered", "PointerExited", "Tapped", "DoubleTapped",
                 "PointerWheelChanged", "Focus", "Focusable",
                 "ContextMenu", "ContextFlyout", "IsLoaded", "Loaded", "Unloaded",
@@ -194,6 +195,7 @@ public static class AvaloniaProjectionProfiles
                 "LineSpacing", "LineHeight", "BaselineOffset", "MaxLines", "TextWrapping",
                 "TextTrimming", "FontFeatures", "FontVariations",
             ],
+            ["Avalonia.Controls.Primitives.AccessText"] = ["AccessKey", "ShowAccessKey"],
             ["Avalonia.Controls.Image"] =
                 ["Source", "Stretch", "StretchDirection", "BlendMode"],
             ["Avalonia.Controls.Button"] =
@@ -1782,6 +1784,11 @@ public static class AvaloniaProjectionProfiles
         },
         AttachedProperties = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
+            ["Avalonia.Automation.AutomationProperties"] =
+            [
+                "Name", "HelpText", "AutomationId", "AccessibilityView",
+                "LiveSetting", "IsOffscreenBehavior",
+            ],
             ["Avalonia.Controls.Grid"] =
                 ["Column", "Row", "ColumnSpan", "RowSpan", "IsSharedSizeScope"],
             ["Avalonia.Controls.Canvas"] = ["Left", "Top", "Right", "Bottom"],
