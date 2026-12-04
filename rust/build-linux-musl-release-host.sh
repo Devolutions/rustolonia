@@ -33,19 +33,9 @@ fi
 mkdir -p "$workspace"
 workspace=$(cd "$workspace" && pwd -P)
 
-# Pin every packaged archive to the source/owner versions verified by staging.
-awk -F '\t' 'NF == 5 && $1 !~ /^#/ && $2 !~ /^xorg-/ { print $2 "=" $3 }' \
-    "$script_dir/linux-musl-static-sources.tsv" | sort -u > "$workspace/apk-pins.txt"
-set --
-while IFS= read -r pin; do
-    set -- "$@" "$pin"
-done < "$workspace/apk-pins.txt"
-# Allow upgrading pre-installed base-image packages (e.g. libcrypto3/libssl3)
-# when Alpine publishes security revisions ahead of the base image, while still
-# strictly honoring the pinned link-input packages in "$@".
-apk add --no-cache --upgrade "$@" \
-    build-base clang21 cmake gn meson samurai \
-    binutils ca-certificates curl git icu-libs pkgconf python3 xorgproto
+export RUSTOLONIA_MUSL_SOURCE_MANIFEST="$workspace/resolved-musl-sources.tsv"
+export RUSTOLONIA_MUSL_SOURCE_CACHE="$workspace/sources"
+sh "$script_dir/install-linux-musl-deps.sh" "$RUSTOLONIA_MUSL_SOURCE_MANIFEST"
 
 mkdir -p "$workspace/bin" "$workspace/dotnet-sdk"
 ln -s /usr/bin/clang-21 "$workspace/bin/clang"
@@ -71,7 +61,6 @@ dotnet --version
 git config --global --add safe.directory "$repo"
 git config --global --add safe.directory "$repo/avalonia-src"
 
-export RUSTOLONIA_MUSL_SOURCE_CACHE="$workspace/sources"
 sh "$script_dir/build-linux-musl-x11.sh" "$workspace/x11-build"
 export RUSTOLONIA_MUSL_X11_DIR="$workspace/x11-build/x11"
 sh "$script_dir/build-linux-static-graphics.sh" "$rid" "$workspace/graphics"

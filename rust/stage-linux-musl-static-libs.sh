@@ -29,7 +29,7 @@ prefix=$(cd "$RUSTOLONIA_MUSL_X11_DIR" && pwd -P)
 RUSTOLONIA_MUSL_SOURCE_CACHE=${RUSTOLONIA_MUSL_SOURCE_CACHE:-"$(dirname "$prefix")/sources"}
 export RUSTOLONIA_MUSL_SOURCE_CACHE
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-musl_source_manifest="$script_dir/linux-musl-static-sources.tsv"
+musl_source_manifest=${RUSTOLONIA_MUSL_SOURCE_MANIFEST:-"$script_dir/linux-musl-static-sources.tsv"}
 . "$script_dir/linux-musl-static-source.sh"
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 flags=$(pkg-config --static --libs-only-l xrandr xi xcursor xfixes sm ice fontconfig freetype2)

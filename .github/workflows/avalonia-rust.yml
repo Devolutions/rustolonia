@@ -30,6 +30,23 @@ env:
   FULL_CI: ${{ github.event_name != 'pull_request' }}
 
 jobs:
+  musl-dependencies:
+    name: verify Alpine static inputs (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-22.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install and verify current Alpine packages and source archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" \
+            alpine:3.24@sha256:3f4d6b32e26703c6082839234f43769d5046b3ac7c910033911d1e71d8cd630a \
+            sh /repo/rust/install-linux-musl-deps.sh /tmp/resolved-musl-sources.tsv
+
   quick-checks:
     name: helper and scaffold checks
     runs-on: ${{ matrix.os }}
@@ -62,6 +79,10 @@ jobs:
       - name: Run helper and scaffold regressions without native builds
         shell: pwsh
         run: ./rust/tests/test-build-app.ps1
+
+      - name: Check Alpine source resolution
+        if: runner.os == 'Linux'
+        run: python3 rust/tests/test-linux-musl-sources.py
 
       - name: Build standalone AXAML app without .NET
         if: runner.os == 'Linux'

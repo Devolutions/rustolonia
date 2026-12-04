@@ -989,7 +989,29 @@ version = "0.1.0"
     $muslSbom = Get-Content -LiteralPath (Join-Path $muslStage 'sbom.cdx.json') -Raw | ConvertFrom-Json
     Assert-True (@($muslSbom.components | Where-Object { $_.type -eq 'library' -and $_.purl -eq 'pkg:apk/alpine/openssl-libs-static@3.5.9-r1?arch=aarch64&distro=3.24' }).Count -eq 2) 'The musl SBOM must identify both static OpenSSL archives.'
     Assert-True (@($muslSbom.components | Where-Object { $_.type -eq 'library' -and $_.purl -eq 'pkg:generic/xorg/libxau@1.0.12?arch=aarch64' }).Count -eq 1) 'The musl SBOM must identify source-built X11 archives.'
-    $muslReleaseScript = Get-Content -LiteralPath (Join-Path $root 'rust/build-linux-musl-release-host.sh') -Raw
+    $resolvedLines = @("# baseline-sha256`t$((Get-FileHash -LiteralPath $sourcePins -Algorithm SHA256).Hash.ToLowerInvariant())")
+    $resolvedLines += @(Get-Content -LiteralPath $sourcePins | ForEach-Object {
+        $_.Replace("3.5.9-r1`topenssl-3.5.9.tar.gz", "3.5.10-r0`topenssl-3.5.10.tar.gz")
+    })
+    $owners = @(Get-Content -LiteralPath $sourcePins | Where-Object { $_ -and -not $_.StartsWith('#') } |
+        ForEach-Object { ($_ -split "`t")[1] } | Where-Object { -not $_.StartsWith('xorg-') } | Sort-Object -Unique)
+    foreach ($owner in $owners) { $resolvedLines += "# alpine-aport`t$owner`tfixture`t$('a' * 40)" }
+    [IO.File]::WriteAllLines($stagedPins, [string[]]$resolvedLines)
+    $resolvedProvenance = @($muslLines | Where-Object { $_ -notmatch '^# sources-sha256' } |
+        ForEach-Object { $_.Replace("`t3.5.9-r1`t", "`t3.5.10-r0`t") })
+    $resolvedProvenance += "# sources-sha256`t$((Get-FileHash -LiteralPath $stagedPins -Algorithm SHA256).Hash.ToLowerInvariant())"
+    [IO.File]::WriteAllLines($muslProvenance, [string[]]$resolvedProvenance)
+    Assert-LinuxMuslStaticProvenance -Rid linux-musl-arm64 -Directory $muslStage
+    & (Join-Path $root 'rust/generate-sbom.ps1') -Rid linux-musl-arm64 -Bundle $muslStage
+    $resolvedSbom = Get-Content -LiteralPath (Join-Path $muslStage 'sbom.cdx.json') -Raw | ConvertFrom-Json
+    Assert-True (@($resolvedSbom.components | Where-Object { $_.type -eq 'library' -and $_.purl -eq 'pkg:apk/alpine/openssl-libs-static@3.5.10-r0?arch=aarch64&distro=3.24' }).Count -eq 2) 'The resolved musl SBOM must use the installed OpenSSL version.'
+    [IO.File]::WriteAllLines($stagedPins, [string[]]@($resolvedLines | Where-Object { $_ -notmatch '^# alpine-aport\topenssl-libs-static\t' }))
+    Assert-Throws { Assert-LinuxMuslStaticProvenance -Rid linux-musl-arm64 -Directory $muslStage } 'Missing static musl aports source commit'
+    [IO.File]::WriteAllLines($stagedPins, [string[]]@($resolvedLines | ForEach-Object { $_.Replace("libXau-1.0.12.tar.xz", "libXau-9.9.9.tar.xz") }))
+    Assert-Throws { Assert-LinuxMuslStaticProvenance -Rid linux-musl-arm64 -Directory $muslStage } 'Source-built X11 pin changed'
+    [IO.File]::WriteAllLines($stagedPins, [string[]]@($resolvedLines | Where-Object { $_ -notmatch '^libssl\.a\t' }))
+    Assert-Throws { Assert-LinuxMuslStaticProvenance -Rid linux-musl-arm64 -Directory $muslStage } 'baseline archive inventory'
+    $muslReleaseScript = Get-Content -LiteralPath (Join-Path $root 'rust/install-linux-musl-deps.sh') -Raw
     Assert-True ($muslReleaseScript -match '(?m)^apk add --no-cache --upgrade "\$@"') 'The musl release builder must allow apk to upgrade pre-installed base-image dependencies.'
     Assert-True ($muslReleaseScript -notmatch '\b(build-base|clang21|cmake|gn|meson|samurai)=') 'Build-only Alpine host tools must not be pinned to mutable apk revisions.'
     $staticCargo = New-CargoBuildCommand -ManifestPath 'Cargo.toml' -PackageName app -TargetTriple aarch64-apple-darwin -BinaryName app -Features @('rustolonia/static-host')

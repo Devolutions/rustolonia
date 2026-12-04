@@ -24,7 +24,7 @@ if [ -e "$prefix" ] || [ -e "$workspace/build" ] || [ -e "$workspace/source" ]; 
     exit 1
 fi
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-musl_source_manifest="$script_dir/linux-musl-static-sources.tsv"
+musl_source_manifest=${RUSTOLONIA_MUSL_SOURCE_MANIFEST:-"$script_dir/linux-musl-static-sources.tsv"}
 RUSTOLONIA_MUSL_SOURCE_CACHE=${RUSTOLONIA_MUSL_SOURCE_CACHE:-"$workspace/sources"}
 export RUSTOLONIA_MUSL_SOURCE_CACHE
 . "$script_dir/linux-musl-static-source.sh"
