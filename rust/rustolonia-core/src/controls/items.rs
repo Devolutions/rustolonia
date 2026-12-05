@@ -191,17 +191,37 @@ pub fn containers(ui: &Ui, owner: NodeId) -> Vec<NodeId> {
         .collect()
 }
 
+/// Avalonia's `TabControl.IndicatorTemplate`: given to each tab item that
+/// does not set its own.
+pub fn apply_indicator_template(ui: &mut Ui, owner: NodeId, container: NodeId) {
+    if ui.kind(owner) != Kind::TabControl
+        || ui.kind(container) != Kind::TabItem
+        || ui.has_local(container, p::INDICATOR_TEMPLATE)
+    {
+        return;
+    }
+    let t = ui.get(owner, p::INDICATOR_TEMPLATE);
+    ui.set_layer(
+        container,
+        p::INDICATOR_TEMPLATE,
+        crate::tree::Layer::Template,
+        (!t.is_null()).then_some(t),
+    );
+}
+
 fn create_container(ui: &mut Ui, owner: NodeId, item: &Value) -> (NodeId, bool) {
     let owner_kind = ui.kind(owner);
     if let Value::Node(n) = item {
         if ui.exists(*n) && is_own_container(ui, owner_kind, *n) {
             ui.node_mut(*n).logical_parent = Some(owner);
+            apply_indicator_template(ui, owner, *n);
             return (*n, false);
         }
     }
     let ty = container_type(owner_kind);
     let c = ui.create(ty);
     ui.node_mut(c).logical_parent = Some(owner);
+    apply_indicator_template(ui, owner, c);
     let item_template = ui.get(owner, p::ITEM_TEMPLATE);
     let template = find_data_template(ui, owner, &item_template, item);
     if !matches!(item, Value::Node(_)) {

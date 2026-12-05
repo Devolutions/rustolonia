@@ -693,7 +693,24 @@ impl Renderer<'_> {
                 self.draw_node(c, &st);
             }
         } else {
+            // `UseLightDismissOverlayMode`: an open overlay pane dims the
+            // content under it.
+            let dim_before = (kind == Kind::SplitView
+                && ui.get_bool(id, p::IS_PANE_OPEN)
+                && ui.get_bool(id, p::USE_LIGHT_DISMISS_OVERLAY_MODE)
+                && crate::controls::split_view_is_overlay(ui, id))
+            .then(|| ui.node(id).state.header_child)
+            .flatten();
             for c in children {
+                if Some(c) == dim_before {
+                    let dim = theme_color(
+                        ui,
+                        id,
+                        "SplitViewLightDismissOverlayBackground",
+                        Color::argb(0x99, 0xFF, 0xFF, 0xFF),
+                    );
+                    self.fill_rect(Rect::from_size(size), dim, &state);
+                }
                 self.draw_node(c, &state);
             }
         }
@@ -1659,7 +1676,8 @@ impl Renderer<'_> {
         let on = ui.get(id, p::IS_CHECKED).as_bool() == Some(true);
         let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
         let fg = self.foreground(id);
-        let y = (size.height - 20.0) / 2.0;
+        let top = crate::layout::toggle_switch_row_top(ui, id);
+        let y = top + (size.height - top - 20.0) / 2.0;
         let track = Rect::new(0.0, y, 40.0, 20.0);
         if on {
             self.fill_round(track, 10.0, accent, state);

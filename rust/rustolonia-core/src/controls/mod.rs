@@ -139,6 +139,10 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
             if kind == Kind::RadioButton && state == Some(true) {
                 uncheck_radio_group(ui, id);
             }
+            if kind == Kind::ToggleSwitch {
+                ui.node_mut(id).state.header_key = None;
+                ui.invalidate_measure(id);
+            }
         }
         p::IS_ENABLED => {
             ui.render_dirty = true;
@@ -188,7 +192,54 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
             );
         }
         p::IS_PANE_OPEN => {
-            ui.set_pseudo(id, pseudo::OPEN, new.is_truthy());
+            let open = new.is_truthy();
+            ui.set_pseudo(id, pseudo::OPEN, open);
+            if kind == Kind::SplitView {
+                OPEN_SPLIT_VIEWS.with(|s| {
+                    let mut s = s.borrow_mut();
+                    s.retain(|n| *n != id && ui.exists(*n));
+                    if open {
+                        s.push(id);
+                    }
+                });
+                ui.invalidate_measure(id);
+                ui.raise(
+                    id,
+                    if open { "PaneOpened" } else { "PaneClosed" },
+                    EventArgs::None,
+                );
+            }
+        }
+        p::INDICATOR_TEMPLATE if kind == Kind::TabControl => {
+            for c in items::containers(ui, id) {
+                items::apply_indicator_template(ui, id, c);
+            }
+        }
+        p::ON_CONTENT | p::OFF_CONTENT | p::ON_CONTENT_TEMPLATE | p::OFF_CONTENT_TEMPLATE
+            if kind == Kind::ToggleSwitch =>
+        {
+            ui.node_mut(id).state.header_key = None;
+            ui.invalidate_measure(id);
+        }
+        p::PANE | p::PANE_TEMPLATE if kind == Kind::SplitView => {
+            ui.node_mut(id).state.header_key = None;
+            ui.invalidate_measure(id);
+        }
+        p::PANE_BACKGROUND
+        | p::DISPLAY_MODE
+        | p::PANE_PLACEMENT
+        | p::OPEN_PANE_LENGTH
+        | p::COMPACT_PANE_LENGTH
+        | p::USE_LIGHT_DISMISS_OVERLAY_MODE
+            if kind == Kind::SplitView =>
+        {
+            if prop == p::PANE_BACKGROUND {
+                if let Some(h) = ui.node(id).state.header_child.filter(|h| ui.exists(*h)) {
+                    ui.set(h, p::BACKGROUND, new.clone());
+                }
+            }
+            ui.invalidate_measure(id);
+            ui.render_dirty = true;
         }
         // Avalonia's LayoutTransformControl.UseRenderTransform: a render
         // transform set while it is on becomes the layout transform.
@@ -531,6 +582,12 @@ fn reconcile_node(ui: &mut Ui, id: NodeId) -> bool {
     {
         changed |= update_header(ui, id);
     }
+    if kind == Kind::SplitView && !has_template {
+        changed |= update_split_view_pane(ui, id);
+    }
+    if kind == Kind::ToggleSwitch && !has_template {
+        changed |= update_toggle_switch_state_content(ui, id);
+    }
     if kind == Kind::Carousel {
         composite::reconcile(ui, id);
     }
@@ -869,6 +926,163 @@ pub fn update_presenter(
 }
 
 /// Header presenter for headered controls without a template.
+/// A `SplitView`'s pane: `Pane` (through `PaneTemplate`) in a border
+/// painted with `PaneBackground`, after the content so an overlay pane
+/// covers it. Kept in `header_child`.
+fn update_split_view_pane(ui: &mut Ui, id: NodeId) -> bool {
+    let pane = ui.get(id, p::PANE);
+    let st = &ui.node(id).state;
+    let host = st
+        .header_child
+        .filter(|c| ui.exists(*c) && ui.parent(*c) == Some(id));
+    if let Some(h) = host {
+        let bg = ui.get(id, p::PANE_BACKGROUND);
+        if !ui.get(h, p::BACKGROUND).same(&bg) {
+            ui.set(h, p::BACKGROUND, bg);
+        }
+        if ui
+            .node(id)
+            .state
+            .header_key
+            .as_ref()
+            .is_some_and(|k| k.same(&pane))
+        {
+            // Keep the pane last.
+            if ui.children(id).last() != Some(&h) {
+                ui.detach(h);
+                let n = ui.children(id).len();
+                ui.insert_child(id, n, h);
+            }
+            return false;
+        }
+    }
+    if let Some(old) = ui.node_mut(id).state.header_child.take() {
+        if ui.exists(old) {
+            let inner = ui.children(old).first().copied();
+            if let Some(c) = inner {
+                ui.detach(c);
+                if !matches!(ui.node(id).state.header_key, Some(Value::Node(_))) {
+                    ui.destroy(c);
+                }
+            }
+            ui.detach(old);
+            ui.destroy(old);
+        }
+    }
+    ui.node_mut(id).state.header_key = Some(pane.clone());
+    let template = ui.get(id, p::PANE_TEMPLATE);
+    let tmpl = find_data_template(ui, id, &template, &pane);
+    let child = match &pane {
+        Value::Null => None,
+        Value::Node(n) => Some(*n),
+        data => match &tmpl {
+            Some(t) => t.build(ui, Some(id), data),
+            None => {
+                let tb = ui.create("TextBlock");
+                ui.set(tb, p::TEXT, Value::from(data.display_string()));
+                Some(tb)
+            }
+        },
+    };
+    let host = ui.create("Border");
+    ui.add_class(host, "splitViewPane");
+    ui.set(host, p::BACKGROUND, ui.get(id, p::PANE_BACKGROUND));
+    ui.set(host, p::CLIP_TO_BOUNDS, Value::Bool(true));
+    ui.node_mut(host).logical_parent = Some(id);
+    if let Some(c) = child {
+        ui.node_mut(c).logical_parent = Some(id);
+        ui.insert_child(host, 0, c);
+    }
+    let n = ui.children(id).len();
+    ui.insert_child(id, n, host);
+    ui.node_mut(id).state.header_child = Some(host);
+    true
+}
+
+/// A `ToggleSwitch`'s `OnContent` or `OffContent` (through
+/// `OnContentTemplate` / `OffContentTemplate`) beside the knob, by
+/// `IsChecked`. Kept in `header_child`.
+fn update_toggle_switch_state_content(ui: &mut Ui, id: NodeId) -> bool {
+    let on = ui.get(id, p::IS_CHECKED).as_bool() == Some(true);
+    let (content, template) = if on {
+        (
+            ui.get(id, p::ON_CONTENT),
+            ui.get(id, p::ON_CONTENT_TEMPLATE),
+        )
+    } else {
+        (
+            ui.get(id, p::OFF_CONTENT),
+            ui.get(id, p::OFF_CONTENT_TEMPLATE),
+        )
+    };
+    let st = &ui.node(id).state;
+    if st.header_key.as_ref().is_some_and(|k| k.same(&content))
+        && st
+            .header_child
+            .is_none_or(|c| ui.exists(c) && ui.parent(c) == Some(id))
+    {
+        return false;
+    }
+    if let Some(old) = ui.node_mut(id).state.header_child.take() {
+        if ui.exists(old) {
+            let generated = !matches!(ui.node(id).state.header_key, Some(Value::Node(_)));
+            ui.detach(old);
+            if generated {
+                ui.destroy(old);
+            }
+        }
+    }
+    ui.node_mut(id).state.header_key = Some(content.clone());
+    let tmpl = find_data_template(ui, id, &template, &content);
+    let child = match &content {
+        Value::Null => None,
+        Value::Node(n) => Some(*n),
+        data => match &tmpl {
+            Some(t) => t.build(ui, Some(id), data),
+            None => {
+                let tb = ui.create("TextBlock");
+                ui.set(tb, p::TEXT, Value::from(data.display_string()));
+                Some(tb)
+            }
+        },
+    };
+    if let Some(c) = child {
+        ui.node_mut(c).logical_parent = Some(id);
+        let n = ui.children(id).len();
+        ui.insert_child(id, n, c);
+        ui.node_mut(id).state.header_child = Some(c);
+    }
+    true
+}
+
+/// True in the display modes where the open pane covers the content.
+pub fn split_view_is_overlay(ui: &Ui, id: NodeId) -> bool {
+    matches!(ui.get_i64(id, p::DISPLAY_MODE), 2 | 3)
+}
+
+/// Avalonia closes an overlay pane on a press outside it.
+pub fn split_view_light_dismiss(ui: &mut Ui, target: NodeId) {
+    let open: Vec<NodeId> = OPEN_SPLIT_VIEWS.with(|s| s.borrow().clone());
+    for sv in open {
+        if !ui.exists(sv) || !ui.get_bool(sv, p::IS_PANE_OPEN) || !split_view_is_overlay(ui, sv) {
+            continue;
+        }
+        let inside = ui
+            .node(sv)
+            .state
+            .header_child
+            .is_some_and(|pane| ui.is_ancestor_or_self(pane, target));
+        if !inside {
+            ui.set_from_ui(sv, p::IS_PANE_OPEN, Value::Bool(false));
+        }
+    }
+}
+
+thread_local! {
+    /// Split views whose pane is open, for light dismiss.
+    static OPEN_SPLIT_VIEWS: std::cell::RefCell<Vec<NodeId>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 fn update_header(ui: &mut Ui, id: NodeId) -> bool {
     let header = ui.get(id, p::HEADER);
     let template = ui.get(id, p::HEADER_TEMPLATE);

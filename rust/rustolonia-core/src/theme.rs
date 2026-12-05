@@ -49,6 +49,8 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
           <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#FFFFFF"/>
           <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99FFFFFF"/>
           <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#F9F9F9"/>
+          <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#F2F2F2"/>
+          <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99FFFFFF"/>
           <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#F3F3F3"/>
           <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#33000000"/>
           <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#66000000"/>
@@ -98,6 +100,8 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
           <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#202020"/>
           <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99000000"/>
           <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#2C2C2C"/>
+          <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#171717"/>
+          <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99000000"/>
           <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#282828"/>
           <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#33FFFFFF"/>
           <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#66FFFFFF"/>
@@ -527,6 +531,11 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
   </Style>
   <Style Selector="TabItem:selected">
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+  </Style>
+
+  <!-- SplitView -->
+  <Style Selector="SplitView">
+    <Setter Property="PaneBackground" Value="{DynamicResource SystemControlPageBackgroundChromeLowBrush}"/>
   </Style>
 
   <!-- Expander -->

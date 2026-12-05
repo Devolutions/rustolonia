@@ -716,6 +716,7 @@ pub fn pointer_pressed(
     let Some(target) = hit_test(ui, window, pos) else {
         return;
     };
+    controls::split_view_light_dismiss(ui, target);
     // Clicking outside popups closes them; some consume the press.
     if controls::close_popups(ui, window, Some(target)) {
         return;

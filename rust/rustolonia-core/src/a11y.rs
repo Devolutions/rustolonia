@@ -146,8 +146,30 @@ fn describe(ui: &Ui, id: NodeId, role: Role) -> Node {
     if let Some(name) = name_of(ui, id, role) {
         node.set_label(name);
     }
-    if let Value::Str(help) = ui.get(id, prop("AutomationProperties.HelpText")) {
+    if let Value::Str(help) = ui.get(id, p::AUTOMATION_HELP_TEXT) {
         node.set_description(help.to_string());
+    }
+    if let Value::Str(aid) = ui.get(id, p::AUTOMATION_ID) {
+        node.set_author_id(aid.to_string());
+    }
+    match ui.get_i64(id, p::LIVE_SETTING) {
+        1 => node.set_live(accesskit::Live::Polite),
+        2 => node.set_live(accesskit::Live::Assertive),
+        _ => {}
+    }
+    // `IsOffscreenBehavior`: Offscreen always, FromClip when clipped away.
+    let offscreen = match ui.get_i64(id, p::IS_OFFSCREEN_BEHAVIOR) {
+        2 => true,
+        3 => {
+            let window = ui.window_of(id).map(|w| ui.node(w).bounds.size());
+            window.is_some_and(|w| {
+                b.right() <= 0.0 || b.bottom() <= 0.0 || b.x >= w.width || b.y >= w.height
+            })
+        }
+        _ => false,
+    };
+    if offscreen {
+        node.set_hidden();
     }
     if !controls::is_effectively_enabled(ui, id) {
         node.set_disabled();
@@ -237,7 +259,14 @@ fn collect(ui: &Ui, id: NodeId, nodes: &mut Vec<(AkId, Node)>) -> Vec<AkId> {
         if !ui.get_bool(c, p::IS_VISIBLE) {
             continue;
         }
-        match role_of(ui, c).filter(|r| *r != Role::Window) {
+        // `AccessibilityView`: Raw leaves the control out; Control and
+        // Content keep one that has no role of its own.
+        let role = match ui.get_i64(c, p::ACCESSIBILITY_VIEW) {
+            1 => None,
+            2 | 3 => role_of(ui, c).or(Some(Role::Group)),
+            _ => role_of(ui, c),
+        };
+        match role.filter(|r| *r != Role::Window) {
             Some(role) => {
                 let mut node = describe(ui, c, role);
                 if !is_leaf(role) {

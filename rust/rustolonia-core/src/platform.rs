@@ -1486,10 +1486,21 @@ fn sync_windows() {
                 ui.get_i64(node, p::SIZE_TO_CONTENT),
                 ui.get_i64(node, p::WINDOW_DECORATIONS),
                 !ui.get_bool(node, p::SHOW_IN_TASKBAR),
+                window_buttons(ui, node),
             ))
         });
-        let Some((title, can_resize, topmost, state, min, icon, stc, decorations, skip_taskbar)) =
-            props
+        let Some((
+            title,
+            can_resize,
+            topmost,
+            state,
+            min,
+            icon,
+            stc,
+            decorations,
+            skip_taskbar,
+            buttons,
+        )) = props
         else {
             continue;
         };
@@ -1502,6 +1513,9 @@ fn sync_windows() {
             if w.can_resize != can_resize {
                 w.window.set_resizable(can_resize);
                 w.can_resize = can_resize;
+            }
+            if w.window.enabled_buttons() != buttons {
+                w.window.set_enabled_buttons(buttons);
             }
             let decorated = has_title_bar(decorations);
             if w.window.is_decorated() != decorated {
@@ -1559,6 +1573,79 @@ fn sync_windows() {
     }
 }
 
+/// The title bar buttons `CanMinimize`, `CanMaximize` and `CanResize`
+/// allow.
+fn window_buttons(ui: &tree::Ui, node: NodeId) -> winit::window::WindowButtons {
+    use winit::window::WindowButtons as B;
+    let mut b = B::CLOSE;
+    if ui.get_bool(node, p::CAN_MINIMIZE) {
+        b |= B::MINIMIZE;
+    }
+    if ui.get_bool(node, p::CAN_MAXIMIZE) && ui.get_bool(node, p::CAN_RESIZE) {
+        b |= B::MAXIMIZE;
+    }
+    b
+}
+
+/// The open windows `owner` owns (shown with it as `Owner`).
+fn owned_windows(owner: NodeId) -> Vec<NodeId> {
+    tree::with_ui(|ui| {
+        ui.windows
+            .iter()
+            .copied()
+            .filter(|w| {
+                *w != owner
+                    && ui.exists(*w)
+                    && ui.get(*w, crate::props::prop("Owner")).as_node() == Some(owner)
+            })
+            .collect()
+    })
+}
+
+/// Runs `node`'s `Closing` handlers; true when one cancels.
+fn run_closing(node: NodeId, programmatic: bool) -> bool {
+    let handlers = tree::with_ui(|ui| ui.handlers_for(node, "Closing"));
+    let mut e = RoutedEvent {
+        name: Rc::from("Closing"),
+        source: node,
+        current: node,
+        handled: false,
+        args: EventArgs::Close {
+            result: Value::Int(if programmatic { 1 } else { 0 }),
+        },
+    };
+    for h in handlers {
+        h(&mut e);
+    }
+    tree::flush_effects();
+    e.handled
+}
+
+/// Avalonia's `ShouldCancelClose`: with `ClosingBehavior`
+/// OwnerAndChildWindows the owned windows are asked first, and any of
+/// them cancelling cancels the owner too.
+fn should_cancel_close(node: NodeId, programmatic: bool) -> bool {
+    let behavior = tree::with_ui(|ui| ui.get_i64(node, p::CLOSING_BEHAVIOR));
+    if behavior == 0 {
+        let mut cancel = false;
+        for child in owned_windows(node) {
+            cancel |= should_cancel_close(child, programmatic);
+        }
+        if cancel {
+            return true;
+        }
+    }
+    run_closing(node, programmatic)
+}
+
+/// Closes `node` and, first, the windows it owns.
+fn destroy_with_owned(node: NodeId) {
+    for child in owned_windows(node) {
+        destroy_with_owned(child);
+    }
+    destroy_window(node);
+}
+
 fn process_closes(el: &ActiveEventLoop) {
     let closes = with_platform(|p| std::mem::take(&mut p.pending_close));
     for (node, programmatic) in closes {
@@ -1567,24 +1654,10 @@ fn process_closes(el: &ActiveEventLoop) {
             continue;
         }
         // Closing handlers run synchronously so they can cancel.
-        let handlers = tree::with_ui(|ui| ui.handlers_for(node, "Closing"));
-        let mut e = RoutedEvent {
-            name: Rc::from("Closing"),
-            source: node,
-            current: node,
-            handled: false,
-            args: EventArgs::Close {
-                result: Value::Int(if programmatic { 1 } else { 0 }),
-            },
-        };
-        for h in handlers {
-            h(&mut e);
-        }
-        tree::flush_effects();
-        if e.handled {
+        if should_cancel_close(node, programmatic) {
             continue;
         }
-        destroy_window(node);
+        destroy_with_owned(node);
         let (mode, main) = with_platform(|p| (p.shutdown_mode, p.main_window));
         let remaining = with_platform(|p| p.windows.len() + p.pending_show.len());
         let exit = match mode {

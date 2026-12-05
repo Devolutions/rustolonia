@@ -278,6 +278,7 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         return measure_children_max(ui, id, avail);
     }
     match kind {
+        Kind::SplitView => split_view(ui, id, avail, false),
         Kind::StackPanel => measure_stack(ui, id, avail),
         Kind::DockPanel => measure_dock(ui, id, avail),
         Kind::Grid => grid(ui, id, avail, false),
@@ -296,9 +297,29 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             }
             Size::default()
         }
-        Kind::Panel | Kind::RelativePanel | Kind::Control | Kind::ItemsPresenter => {
-            measure_children_max(ui, id, avail)
+        Kind::RelativePanel => {
+            for c in visible_children(ui, id) {
+                measure(ui, c, avail);
+            }
+            let w = if avail.width.is_finite() {
+                avail.width
+            } else {
+                0.0
+            };
+            let h = if avail.height.is_finite() {
+                avail.height
+            } else {
+                0.0
+            };
+            let rects = relative_panel_rects(ui, id, Size::new(w, h));
+            let mut s = Size::default();
+            for (_, r) in rects {
+                s.width = s.width.max(r.right()).max(r.width);
+                s.height = s.height.max(r.bottom()).max(r.height);
+            }
+            s
         }
+        Kind::Panel | Kind::Control | Kind::ItemsPresenter => measure_children_max(ui, id, avail),
         Kind::LayoutTransform => measure_layout_transform(ui, id, avail),
         Kind::Border | Kind::Decorator => {
             let inset = padding(ui, id).add(border(ui, id));
@@ -318,7 +339,6 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         | Kind::CheckBox
         | Kind::RadioButton
         | Kind::HeaderedContentControl
-        | Kind::SplitView
         | Kind::Spinner
         | Kind::Flyout
         | Kind::Popup
@@ -418,19 +438,30 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             }
         }
         Kind::ToggleSwitch => {
-            let content = measure_single_inset(
-                ui,
-                id,
-                Size::new((avail.width - 52.0).max(0.0), avail.height),
-                Thickness::default(),
-            );
+            // `Content` is a header above; `On/OffContent` beside the knob.
+            let (state_content, header) = header_and_content(ui, id);
+            let header_size = match header {
+                Some(h) if ui.get_bool(h, p::IS_VISIBLE) => measure(ui, h, avail),
+                _ => Size::default(),
+            };
+            let side = match state_content {
+                Some(c) if ui.get_bool(c, p::IS_VISIBLE) => measure(
+                    ui,
+                    c,
+                    Size::new((avail.width - 52.0).max(0.0), avail.height),
+                ),
+                _ => Size::default(),
+            };
+            let header_h = toggle_switch_header_height(header_size);
             Size::new(
-                40.0 + if content.width > 0.0 {
-                    12.0 + content.width
-                } else {
-                    0.0
-                },
-                content.height.max(32.0),
+                header_size.width.max(
+                    40.0 + if side.width > 0.0 {
+                        12.0 + side.width
+                    } else {
+                        0.0
+                    },
+                ),
+                header_h + side.height.max(32.0),
             )
         }
         Kind::Separator => {
@@ -597,6 +628,145 @@ fn is_vertical_context(ui: &Ui, id: NodeId) -> bool {
         (ui.kind(pnl) == Kind::StackPanel && ui.get_i64(pnl, p::ORIENTATION) == 0)
             || ui.kind(pnl) == Kind::Menu
     })
+}
+
+/// Places the children of a `RelativePanel` of `size`: each edge from
+/// `RelativePanel.Align*WithPanel`, or from a sibling it is `LeftOf`,
+/// `RightOf`, `Above`, `Below` or `Align*With` (by name or reference),
+/// else at the top left. Siblings are placed first; a cycle falls back to
+/// the panel.
+fn relative_panel_rects(ui: &Ui, panel: NodeId, size: Size) -> Vec<(NodeId, Rect)> {
+    use crate::props::prop;
+    let children = visible_children(ui, panel);
+    let sibling = |c: NodeId, name: &str| -> Option<NodeId> {
+        match ui.get(c, prop(name)) {
+            Value::Node(n) => children.contains(&n).then_some(n),
+            Value::Str(s) if !s.is_empty() => children
+                .iter()
+                .copied()
+                .find(|k| ui.get_string(*k, p::NAME) == *s),
+            _ => None,
+        }
+    };
+    let mut placed: std::collections::HashMap<NodeId, Rect> = std::collections::HashMap::new();
+    fn place(
+        ui: &Ui,
+        c: NodeId,
+        size: Size,
+        sibling: &dyn Fn(NodeId, &str) -> Option<NodeId>,
+        placed: &mut std::collections::HashMap<NodeId, Rect>,
+        visiting: &mut Vec<NodeId>,
+    ) -> Rect {
+        if let Some(r) = placed.get(&c) {
+            return *r;
+        }
+        let d = ui.node(c).desired;
+        if visiting.contains(&c) {
+            return Rect::new(0.0, 0.0, d.width, d.height);
+        }
+        visiting.push(c);
+        let mut of = |name: &str| -> Option<Rect> {
+            let s = sibling(c, name)?;
+            Some(place(ui, s, size, sibling, placed, visiting))
+        };
+        // Horizontal: left and right edges, or a centre.
+        let mut left: Option<f64> = None;
+        let mut right: Option<f64> = None;
+        let mut hcenter: Option<f64> = None;
+        if ui.get_bool(c, p::ALIGN_LEFT_WITH_PANEL) {
+            left = Some(0.0);
+        }
+        if ui.get_bool(c, p::ALIGN_RIGHT_WITH_PANEL) {
+            right = Some(size.width);
+        }
+        if ui.get_bool(c, p::ALIGN_HORIZONTAL_CENTER_WITH_PANEL) {
+            hcenter = Some(size.width / 2.0);
+        }
+        if let Some(r) = of("RelativePanel.RightOf") {
+            left = Some(r.right());
+        }
+        if let Some(r) = of("RelativePanel.LeftOf") {
+            right = Some(r.x);
+        }
+        if let Some(r) = of("RelativePanel.AlignLeftWith") {
+            left = Some(r.x);
+        }
+        if let Some(r) = of("RelativePanel.AlignRightWith") {
+            right = Some(r.right());
+        }
+        if let Some(r) = of("RelativePanel.AlignHorizontalCenterWith") {
+            hcenter = Some(r.x + r.width / 2.0);
+        }
+        let mut top: Option<f64> = None;
+        let mut bottom: Option<f64> = None;
+        let mut vcenter: Option<f64> = None;
+        if ui.get_bool(c, p::ALIGN_TOP_WITH_PANEL) {
+            top = Some(0.0);
+        }
+        if ui.get_bool(c, p::ALIGN_BOTTOM_WITH_PANEL) {
+            bottom = Some(size.height);
+        }
+        if ui.get_bool(c, p::ALIGN_VERTICAL_CENTER_WITH_PANEL) {
+            vcenter = Some(size.height / 2.0);
+        }
+        if let Some(r) = of("RelativePanel.Below") {
+            top = Some(r.bottom());
+        }
+        if let Some(r) = of("RelativePanel.Above") {
+            bottom = Some(r.y);
+        }
+        if let Some(r) = of("RelativePanel.AlignTopWith") {
+            top = Some(r.y);
+        }
+        if let Some(r) = of("RelativePanel.AlignBottomWith") {
+            bottom = Some(r.bottom());
+        }
+        if let Some(r) = of("RelativePanel.AlignVerticalCenterWith") {
+            vcenter = Some(r.y + r.height / 2.0);
+        }
+        let span = |a: Option<f64>, b: Option<f64>, center: Option<f64>, len: f64| match (a, b) {
+            (Some(a), Some(b)) => (a, (b - a).max(0.0)),
+            (Some(a), None) => (a, len),
+            (None, Some(b)) => (b - len, len),
+            (None, None) => match center {
+                Some(m) => (m - len / 2.0, len),
+                None => (0.0, len),
+            },
+        };
+        let (x, w) = span(left, right, hcenter, d.width);
+        let (y, h) = span(top, bottom, vcenter, d.height);
+        let r = Rect::new(x, y, w, h);
+        visiting.pop();
+        placed.insert(c, r);
+        r
+    }
+    let mut out = Vec::with_capacity(children.len());
+    for c in &children {
+        let mut visiting = Vec::new();
+        let r = place(ui, *c, size, &sibling, &mut placed, &mut visiting);
+        out.push((*c, r));
+    }
+    out
+}
+
+/// A toggle switch's header row: the header and the 6px under it.
+fn toggle_switch_header_height(header: Size) -> f64 {
+    if header.height > 0.0 {
+        header.height + 6.0
+    } else {
+        0.0
+    }
+}
+
+/// The y of a toggle switch's knob row (below its `Content` header).
+pub fn toggle_switch_row_top(ui: &Ui, id: NodeId) -> f64 {
+    ui.node(id)
+        .state
+        .content_child
+        .filter(|c| ui.parent(*c) == Some(id) && ui.get_bool(*c, p::IS_VISIBLE))
+        .map_or(0.0, |c| {
+            toggle_switch_header_height(ui.node(c).bounds.size())
+        })
 }
 
 fn header_and_content(ui: &Ui, id: NodeId) -> (Option<NodeId>, Option<NodeId>) {
@@ -2110,6 +2280,82 @@ fn arrange_children_fill(ui: &mut Ui, id: NodeId, rect: Rect) {
 }
 
 /// Arranges a single content child honoring `Horizontal/VerticalContentAlignment`.
+/// A `SplitView` without a template: the pane (`header_child`) on the
+/// `PanePlacement` side, `OpenPaneLength` wide when open and
+/// `CompactPaneLength` (compact modes) or nothing when closed; the content
+/// beside it in the inline modes, under it in the overlay modes. Measures
+/// when `arrange` is false, else arranges in `avail`.
+fn split_view(ui: &mut Ui, id: NodeId, avail: Size, arrange_now: bool) -> Size {
+    let inset = padding(ui, id).add(border(ui, id));
+    let inner = avail.deflate(inset);
+    let open = ui.get_bool(id, p::IS_PANE_OPEN);
+    let mode = ui.get_i64(id, p::DISPLAY_MODE);
+    let compact = matches!(mode, 1 | 3);
+    let len = |prop| {
+        let v = ui.get_f64(id, prop);
+        if v.is_finite() {
+            v.max(0.0)
+        } else {
+            0.0
+        }
+    };
+    let (open_len, compact_len) = (len(p::OPEN_PANE_LENGTH), len(p::COMPACT_PANE_LENGTH));
+    let closed_len = if compact { compact_len } else { 0.0 };
+    let pane_len = if open { open_len } else { closed_len };
+    // Space the content gives up to the pane.
+    let reserved = match mode {
+        0 | 1 if open => open_len,
+        _ => closed_len,
+    };
+    let placement = ui.get_i64(id, p::PANE_PLACEMENT);
+    let vertical = matches!(placement, 2 | 3);
+    let pane = ui
+        .node(id)
+        .state
+        .header_child
+        .filter(|c| ui.parent(*c) == Some(id));
+    let main = if vertical { inner.height } else { inner.width };
+    let reserved = reserved.min(main.max(0.0));
+    let pane_len = pane_len.min(main.max(0.0));
+    let content_rect = match placement {
+        1 => Rect::new(0.0, 0.0, inner.width - reserved, inner.height),
+        2 => Rect::new(0.0, reserved, inner.width, inner.height - reserved),
+        3 => Rect::new(0.0, 0.0, inner.width, inner.height - reserved),
+        _ => Rect::new(reserved, 0.0, inner.width - reserved, inner.height),
+    };
+    let pane_rect = match placement {
+        1 => Rect::new(inner.width - pane_len, 0.0, pane_len, inner.height),
+        2 => Rect::new(0.0, 0.0, inner.width, pane_len),
+        3 => Rect::new(0.0, inner.height - pane_len, inner.width, pane_len),
+        _ => Rect::new(0.0, 0.0, pane_len, inner.height),
+    };
+    let mut content_desired = Size::default();
+    for c in visible_children(ui, id) {
+        let is_pane = Some(c) == pane;
+        let r = if is_pane { pane_rect } else { content_rect };
+        let r = Rect::new(
+            r.x + inset.left,
+            r.y + inset.top,
+            r.width.max(0.0),
+            r.height.max(0.0),
+        );
+        if arrange_now {
+            arrange(ui, c, r);
+        } else {
+            let d = measure(ui, c, r.size());
+            if !is_pane {
+                content_desired.width = content_desired.width.max(d.width);
+                content_desired.height = content_desired.height.max(d.height);
+            }
+        }
+    }
+    if vertical {
+        Size::new(content_desired.width, content_desired.height + reserved).inflate(inset)
+    } else {
+        Size::new(content_desired.width + reserved, content_desired.height).inflate(inset)
+    }
+}
+
 fn arrange_content(ui: &mut Ui, id: NodeId, size: Size, inset: Thickness) {
     let rect = Rect::from_size(size).deflate(inset);
     let hca = ui
@@ -2154,6 +2400,14 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
         return size;
     }
     match kind {
+        Kind::SplitView => {
+            split_view(ui, id, size, true);
+        }
+        Kind::RelativePanel => {
+            for (c, r) in relative_panel_rects(ui, id, size) {
+                arrange(ui, c, r);
+            }
+        }
         Kind::StackPanel => {
             let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
             let spacing = f(ui, id, p::SPACING);
@@ -2241,7 +2495,6 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
         | Kind::CheckBox
         | Kind::RadioButton
         | Kind::HeaderedContentControl
-        | Kind::SplitView
         | Kind::Spinner
         | Kind::Flyout
         | Kind::Popup
@@ -2261,14 +2514,23 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
         }
         Kind::ScrollViewer => arrange_scroll(ui, id, size),
         Kind::ToggleSwitch => {
-            for c in visible_children(ui, id) {
+            let (state_content, header) = header_and_content(ui, id);
+            let header_h = header
+                .filter(|h| ui.get_bool(*h, p::IS_VISIBLE))
+                .map_or(0.0, |h| toggle_switch_header_height(desired(ui, h)));
+            if let Some(h) = header.filter(|h| ui.get_bool(*h, p::IS_VISIBLE)) {
+                let d = desired(ui, h);
+                arrange(ui, h, Rect::new(0.0, 0.0, size.width, d.height));
+            }
+            if let Some(c) = state_content.filter(|c| ui.get_bool(*c, p::IS_VISIBLE)) {
                 let d = desired(ui, c);
+                let row = size.height - header_h;
                 arrange(
                     ui,
                     c,
                     Rect::new(
                         52.0,
-                        (size.height - d.height) / 2.0,
+                        header_h + (row - d.height) / 2.0,
                         (size.width - 52.0).max(0.0),
                         d.height,
                     ),
