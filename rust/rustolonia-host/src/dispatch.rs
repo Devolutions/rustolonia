@@ -532,7 +532,12 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
         }
         "unselect_all" => {
             with_host_ui(|ui| rustolonia_core::controls::items::unselect_all(ui, n));
-            list_of(n, props::p::SELECTED_ITEMS).clear();
+            ok
+        }
+        "select_all"
+            if with_host_ui(|ui| rustolonia_core::controls::items::is_selecting(ui.kind(n))) =>
+        {
+            with_host_ui(|ui| rustolonia_core::controls::items::select_all(ui, n));
             ok
         }
         "expand_sub_tree_with_tree_view_item" | "collapse_sub_tree_with_tree_view_item" => {
@@ -946,6 +951,12 @@ thread_local! {
 /// seeded from the current value) on first use.
 pub fn list_of(n: NodeId, prop: Prop) -> Rc<VecList> {
     with_host_ui(|ui| {
+        if prop == props::p::SELECTED_ITEMS
+            && rustolonia_core::controls::items::is_selecting(ui.kind(n))
+        {
+            // The core's own list: changing it changes the selection.
+            return rustolonia_core::controls::items::selected_items(ui, n);
+        }
         let current = ui.get(n, prop);
         let existing = LISTS.with(|l| l.borrow().get(&(n, prop)).cloned());
         if let (Some(list), Value::List(cur)) = (&existing, &current) {

@@ -613,6 +613,17 @@ fn reconcile_node(ui: &mut Ui, id: NodeId) -> bool {
     if kind == Kind::TabControl {
         changed |= items::update_tab_content(ui, id);
     }
+    if items::is_selecting(kind) {
+        items::poll_selected_items(ui, id);
+        items::ensure_always_selected(ui, id);
+    }
+    if kind == Kind::Carousel
+        && ui.get_i64(id, p::SELECTED_INDEX) < 0
+        && items::item_count(ui, id) > 0
+    {
+        // Carousel is `AlwaysSelected`.
+        ui.set(id, p::SELECTED_INDEX, Value::Int(0));
+    }
     changed |= update_popup(ui, id);
     changed
 }

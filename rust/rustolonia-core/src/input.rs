@@ -923,7 +923,11 @@ fn press_behavior(
                         start_drag(ui, n, Drag::Button);
                         return;
                     }
-                    items::select_container(ui, owner, n, true);
+                    if matches!(ui.kind(owner), Kind::ListBox) {
+                        items::click_select(ui, owner, n, mods);
+                    } else {
+                        items::select_container(ui, owner, n, true);
+                    }
                     if let Some(f) = focus_target_from(ui, owner) {
                         set_focus(ui, Some(f));
                     }
@@ -945,7 +949,7 @@ fn press_behavior(
                     }
                 }
                 if let Some(tree) = tree_of(ui, n) {
-                    items::select_container(ui, tree, n, true);
+                    items::click_select(ui, tree, n, mods);
                     if let Some(f) = focus_target_from(ui, tree) {
                         set_focus(ui, Some(f));
                     }
@@ -1942,7 +1946,19 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
         match ui.kind(n) {
             Kind::ListBox | Kind::TableView | Kind::ComboBox => {
                 let count = items::item_count(ui, n) as i64;
-                let idx = ui.get_i64(n, p::SELECTED_INDEX);
+                if ui.kind(n) == Kind::ListBox
+                    && k == key::A
+                    && m & (modifiers::CONTROL | modifiers::META) != 0
+                    && items::selection_mode(ui, n) & items::mode::MULTIPLE != 0
+                {
+                    items::select_all(ui, n);
+                    return true;
+                }
+                let idx = if ui.kind(n) == Kind::ListBox {
+                    items::key_cursor(ui, n)
+                } else {
+                    ui.get_i64(n, p::SELECTED_INDEX)
+                };
                 let page = 10;
                 let new = match k {
                     key::UP => Some(idx - 1),
@@ -1979,8 +1995,16 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
                 };
                 if let Some(new) = new {
                     if count > 0 {
-                        items::select_index(ui, n, new.clamp(0, count - 1));
-                        let sel = ui.get_i64(n, p::SELECTED_INDEX).max(0) as usize;
+                        if ui.kind(n) == Kind::ListBox {
+                            items::key_select(ui, n, new.clamp(0, count - 1), m);
+                        } else {
+                            items::select_index(ui, n, new.clamp(0, count - 1));
+                        }
+                        let sel = if ui.kind(n) == Kind::ListBox {
+                            items::key_cursor(ui, n).max(0) as usize
+                        } else {
+                            ui.get_i64(n, p::SELECTED_INDEX).max(0) as usize
+                        };
                         items::scroll_index_into_view(ui, n, sel);
                         if let Some(c) = items::container_at(ui, n, sel) {
                             layout::bring_into_view(ui, c);

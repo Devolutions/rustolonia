@@ -2,13 +2,366 @@
 //! panels, and single selection.
 
 use super::{find_data_template, set_template_value};
-use crate::data::ListSource;
+use crate::data::{ListSource, VecList};
 use crate::props::{p, Prop};
 use crate::template::TemplateKind;
 use crate::tree::{EventArgs, NodeId, Ui};
 use crate::types::Kind;
 use crate::value::Value;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
+
+thread_local! {
+    /// Each selecting control's `SelectedItems` list, the list version last
+    /// applied and the selection it held then.
+    static SELECTED: RefCell<HashMap<NodeId, (Rc<VecList>, u64, Vec<Value>)>> =
+        RefCell::new(HashMap::new());
+    /// Set while the selection is being applied, so the index and item
+    /// changes it makes do not reset the list.
+    static SYNCING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// `SelectionMode` flags.
+pub mod mode {
+    pub const MULTIPLE: i64 = 1;
+    pub const TOGGLE: i64 = 2;
+    pub const ALWAYS_SELECTED: i64 = 4;
+}
+
+pub fn selection_mode(ui: &Ui, owner: NodeId) -> i64 {
+    ui.get_i64(owner, p::SELECTION_MODE)
+}
+
+fn is_multiple(ui: &Ui, owner: NodeId) -> bool {
+    selection_mode(ui, owner) & mode::MULTIPLE != 0
+}
+
+/// The `SelectedItems` list of `owner` if one was made and is still the
+/// property's value.
+fn existing_selected_items(ui: &Ui, owner: NodeId) -> Option<Rc<VecList>> {
+    let list = SELECTED.with(|s| s.borrow().get(&owner).map(|e| e.0.clone()))?;
+    match ui.get(owner, p::SELECTED_ITEMS) {
+        Value::List(cur) if std::ptr::addr_eq(Rc::as_ptr(&cur), Rc::as_ptr(&list)) => Some(list),
+        _ => None,
+    }
+}
+
+/// The `SelectedItems` list of `owner`, made on first use (from the
+/// property's list or the current selection) and shared with the hosts:
+/// changing it changes the selection.
+pub fn selected_items(ui: &mut Ui, owner: NodeId) -> Rc<VecList> {
+    if let Some(list) = existing_selected_items(ui, owner) {
+        return list;
+    }
+    let seed: Vec<Value> = match ui.get(owner, p::SELECTED_ITEMS) {
+        Value::List(l) => (0..l.len()).map(|i| l.get(i)).collect(),
+        _ => {
+            let item = ui.get(owner, p::SELECTED_ITEM);
+            if item.is_null() {
+                Vec::new()
+            } else {
+                vec![item]
+            }
+        }
+    };
+    let list = VecList::from_vec(seed.clone());
+    // The seed is the selection already applied, unless it came from a
+    // list the app set: then the next reconcile applies it.
+    let applied = if matches!(ui.get(owner, p::SELECTED_ITEMS), Value::List(_)) {
+        0
+    } else {
+        list.version()
+    };
+    SELECTED.with(|s| {
+        s.borrow_mut()
+            .insert(owner, (list.clone(), applied, seed.clone()))
+    });
+    SYNCING.with(|s| s.set(true));
+    ui.set(owner, p::SELECTED_ITEMS, Value::List(list.clone()));
+    SYNCING.with(|s| s.set(false));
+    list
+}
+
+fn contains(items: &[Value], v: &Value) -> bool {
+    items.iter().any(|i| i.same(v))
+}
+
+/// Makes `items` the selection of `owner`. `primary` becomes
+/// `SelectedIndex` / `SelectedItem` while it stays selected (else the
+/// first item does), and `SelectionChanged` reports what was added and
+/// removed.
+pub fn apply_selection(
+    ui: &mut Ui,
+    owner: NodeId,
+    items: Vec<Value>,
+    primary: Option<Value>,
+    from_ui: bool,
+) {
+    let list = selected_items(ui, owner);
+    let before = SELECTED.with(|s| {
+        s.borrow()
+            .get(&owner)
+            .map(|e| e.2.clone())
+            .unwrap_or_default()
+    });
+    let added: Vec<Value> = items
+        .iter()
+        .filter(|v| !contains(&before, v))
+        .cloned()
+        .collect();
+    let removed: Vec<Value> = before
+        .iter()
+        .filter(|v| !contains(&items, v))
+        .cloned()
+        .collect();
+    if list.to_vec().len() != items.len()
+        || !list.to_vec().iter().zip(&items).all(|(a, b)| a.same(b))
+    {
+        list.set_all(items.clone());
+    }
+    SELECTED.with(|s| {
+        if let Some(e) = s.borrow_mut().get_mut(&owner) {
+            e.1 = list.version();
+            e.2 = items.clone();
+        }
+    });
+    let primary = primary
+        .filter(|p| contains(&items, p))
+        .or_else(|| items.first().cloned())
+        .unwrap_or(Value::Null);
+    SYNCING.with(|s| s.set(true));
+    let set = |ui: &mut Ui, prop: Prop, v: Value| {
+        if !ui.get(owner, prop).same(&v) {
+            if from_ui {
+                ui.set_from_ui(owner, prop, v);
+            } else {
+                ui.set(owner, prop, v);
+            }
+        }
+    };
+    if ui.kind(owner) != Kind::TreeView {
+        let index = items_of(ui, owner)
+            .and_then(|l| {
+                let current = ui.get_i64(owner, p::SELECTED_INDEX);
+                if current >= 0
+                    && (current as usize) < l.len()
+                    && l.get(current as usize).same(&primary)
+                {
+                    return Some(current);
+                }
+                (0..l.len())
+                    .find(|i| !primary.is_null() && l.get(*i).same(&primary))
+                    .map(|i| i as i64)
+            })
+            .unwrap_or(-1);
+        set(ui, p::SELECTED_INDEX, Value::Int(index));
+    }
+    set(ui, p::SELECTED_ITEM, primary);
+    SYNCING.with(|s| s.set(false));
+    sync_selection(ui, owner);
+    if !added.is_empty() || !removed.is_empty() {
+        ui.raise_bubbling(
+            owner,
+            "SelectionChanged",
+            EventArgs::Selection { added, removed },
+        );
+    }
+}
+
+/// Applies changes the app made to the `SelectedItems` list (or a list it
+/// set); called on every reconcile.
+pub fn poll_selected_items(ui: &mut Ui, owner: NodeId) {
+    if !is_selecting(ui.kind(owner)) {
+        return;
+    }
+    let tracked = SELECTED.with(|s| s.borrow().get(&owner).map(|e| (e.0.clone(), e.1)));
+    let list = match (tracked, existing_selected_items(ui, owner)) {
+        (Some((list, seen)), Some(_)) => {
+            if list.version() == seen {
+                return;
+            }
+            list
+        }
+        // The app set a list of its own: adopt its items.
+        _ if matches!(ui.get(owner, p::SELECTED_ITEMS), Value::List(_)) => {
+            SELECTED.with(|s| s.borrow_mut().remove(&owner));
+            selected_items(ui, owner)
+        }
+        _ => return,
+    };
+    let mut items = list.to_vec();
+    if !is_multiple(ui, owner) {
+        items.truncate(1);
+    }
+    let primary = ui.get(owner, p::SELECTED_ITEM);
+    apply_selection(ui, owner, items, Some(primary), false);
+}
+
+/// The items `owner` can select, in order (a tree view's realized items).
+fn selectable_items(ui: &Ui, owner: NodeId) -> Vec<Value> {
+    if ui.kind(owner) == Kind::TreeView {
+        let mut out = Vec::new();
+        let mut stack: Vec<NodeId> = containers(ui, owner).into_iter().rev().collect();
+        while let Some(c) = stack.pop() {
+            out.push(tree_item_value(ui, c));
+            if ui.get_bool(c, p::IS_EXPANDED) {
+                stack.extend(containers(ui, c).into_iter().rev());
+            }
+        }
+        return out;
+    }
+    items_of(ui, owner)
+        .map(|l| (0..l.len()).map(|i| l.get(i)).collect())
+        .unwrap_or_default()
+}
+
+/// The value a tree view item stands for in its tree's selection.
+fn tree_item_value(ui: &Ui, container: NodeId) -> Value {
+    let item = ui.get(container, p::DATA_CONTEXT);
+    let item = if item.is_null() {
+        Value::Node(container)
+    } else {
+        item
+    };
+    let header = ui.get(container, p::HEADER);
+    if matches!(header, Value::Node(_)) || header.is_null() {
+        item
+    } else {
+        header
+    }
+}
+
+/// The selection value of `container` in `owner`.
+fn container_value(ui: &Ui, owner: NodeId, container: NodeId) -> Option<Value> {
+    if ui.kind(owner) == Kind::TreeView {
+        return Some(tree_item_value(ui, container));
+    }
+    let index = container_index(ui, owner, container)?;
+    let first = ui.node(owner).state.virt_first;
+    Some(ui.node(owner).state.containers[index - first].0.clone())
+}
+
+/// A click on `container`: `SelectionMode` and the modifiers decide.
+/// Single mode selects it (Ctrl deselects a selected one); Multiple
+/// toggles with Ctrl and selects a range from the anchor with Shift;
+/// Toggle toggles; AlwaysSelected keeps the last item selected.
+pub fn click_select(ui: &mut Ui, owner: NodeId, container: NodeId, mods: u32) {
+    use crate::tree::modifiers;
+    let Some(value) = container_value(ui, owner, container) else {
+        return;
+    };
+    let m = selection_mode(ui, owner);
+    let multiple = m & mode::MULTIPLE != 0;
+    let toggle = m & mode::TOGGLE != 0 || mods & (modifiers::CONTROL | modifiers::META) != 0;
+    let range = multiple && mods & modifiers::SHIFT != 0;
+    let always = m & mode::ALWAYS_SELECTED != 0;
+    let current = selected_items(ui, owner).to_vec();
+    let all = selectable_items(ui, owner);
+    let at = all.iter().position(|v| v.same(&value));
+    let selected = contains(&current, &value);
+    let st = &ui.node(owner).state;
+    let anchor = st.selection_anchor;
+    let (items, primary) = if range && anchor.is_some() && at.is_some() {
+        let (a, b) = (
+            anchor.unwrap().min(all.len().saturating_sub(1)),
+            at.unwrap(),
+        );
+        let span: Vec<Value> = all[a.min(b)..=a.max(b)].to_vec();
+        let items = if toggle {
+            let mut items = current.clone();
+            items.extend(span.into_iter().filter(|v| !contains(&current, v)));
+            items
+        } else {
+            span
+        };
+        let primary = ui.get(owner, p::SELECTED_ITEM);
+        (items, Some(primary))
+    } else if toggle && selected {
+        if always && current.len() <= 1 {
+            return;
+        }
+        let items: Vec<Value> = current.into_iter().filter(|v| !v.same(&value)).collect();
+        let primary = ui.get(owner, p::SELECTED_ITEM);
+        (items, Some(primary))
+    } else if toggle && multiple {
+        let mut items = current;
+        items.push(value.clone());
+        let primary = ui.get(owner, p::SELECTED_ITEM);
+        (items, Some(primary))
+    } else {
+        (vec![value.clone()], Some(value.clone()))
+    };
+    if !range {
+        ui.node_mut(owner).state.selection_anchor = at;
+    }
+    ui.node_mut(owner).state.caret = at.unwrap_or(0);
+    apply_selection(ui, owner, items, primary, true);
+}
+
+/// Keyboard selection of item `index`: with Shift in Multiple mode the
+/// range from the anchor, else that item alone.
+pub fn key_select(ui: &mut Ui, owner: NodeId, index: i64, mods: u32) {
+    use crate::tree::modifiers;
+    let all = selectable_items(ui, owner);
+    if all.is_empty() {
+        return;
+    }
+    let index = index.clamp(0, all.len() as i64 - 1) as usize;
+    if is_multiple(ui, owner) && mods & modifiers::SHIFT != 0 {
+        let anchor = ui
+            .node(owner)
+            .state
+            .selection_anchor
+            .unwrap_or(index)
+            .min(all.len() - 1);
+        let span = all[anchor.min(index)..=anchor.max(index)].to_vec();
+        ui.node_mut(owner).state.caret = index;
+        let primary = ui.get(owner, p::SELECTED_ITEM);
+        apply_selection(ui, owner, span, Some(primary), true);
+        return;
+    }
+    let st = &mut ui.node_mut(owner).state;
+    st.selection_anchor = Some(index);
+    st.caret = index;
+    select_index(ui, owner, index as i64);
+}
+
+/// The item keyboard navigation moves from: the last clicked or keyed
+/// item while several are selected, else `SelectedIndex`.
+pub fn key_cursor(ui: &Ui, owner: NodeId) -> i64 {
+    if is_multiple(ui, owner) && ui.node(owner).state.selection_anchor.is_some() {
+        ui.node(owner).state.caret as i64
+    } else {
+        ui.get_i64(owner, p::SELECTED_INDEX)
+    }
+}
+
+/// `SelectAll()`: every item in Multiple mode, the first otherwise.
+pub fn select_all(ui: &mut Ui, owner: NodeId) {
+    let all = selectable_items(ui, owner);
+    let items = if is_multiple(ui, owner) {
+        all
+    } else {
+        all.into_iter().take(1).collect()
+    };
+    let primary = ui.get(owner, p::SELECTED_ITEM);
+    apply_selection(ui, owner, items, Some(primary), false);
+}
+
+/// `AlwaysSelected`: a selecting control with items and no selection
+/// selects its first item.
+pub fn ensure_always_selected(ui: &mut Ui, owner: NodeId) {
+    if selection_mode(ui, owner) & mode::ALWAYS_SELECTED == 0 || !is_selecting(ui.kind(owner)) {
+        return;
+    }
+    if !ui.get(owner, p::SELECTED_ITEM).is_null() {
+        return;
+    }
+    if let Some(first) = selectable_items(ui, owner).into_iter().next() {
+        apply_selection(ui, owner, vec![first.clone()], Some(first), false);
+    }
+}
 
 /// The effective item list of `owner`.
 pub fn items_of(ui: &Ui, owner: NodeId) -> Option<Rc<dyn ListSource>> {
@@ -481,9 +834,15 @@ pub fn sync_selection(ui: &mut Ui, owner: NodeId) {
     let index = ui.get_i64(owner, p::SELECTED_INDEX);
     let containers: Vec<(Value, NodeId)> = ui.node(owner).state.containers.clone();
     let first = ui.node(owner).state.virt_first;
+    // Several selected (`SelectedItems`): selection is membership.
+    let several = existing_selected_items(ui, owner)
+        .map(|l| l.to_vec())
+        .filter(|l| l.len() > 1);
     for (i, (item, c)) in containers.iter().enumerate() {
         let i = i + first;
-        let selected = if kind == Kind::TreeView {
+        let selected = if let Some(all) = &several {
+            contains(all, item)
+        } else if kind == Kind::TreeView {
             !selected_item.is_null() && item.same(&selected_item)
         } else {
             i as i64 == index
@@ -503,10 +862,13 @@ pub fn sync_selection(ui: &mut Ui, owner: NodeId) {
         for c in all {
             let item = ui.get(c, p::HEADER);
             let data = ui.get(c, p::DATA_CONTEXT);
-            let selected = !selected_item.is_null()
-                && (item.same(&selected_item)
-                    || data.same(&selected_item)
-                    || Value::Node(c).same(&selected_item));
+            let is = |v: &Value| {
+                !v.is_null() && (item.same(v) || data.same(v) || Value::Node(c).same(v))
+            };
+            let selected = match &several {
+                Some(all) => all.iter().any(is),
+                None => is(&selected_item),
+            };
             if ui.get_bool(c, p::IS_SELECTED) != selected {
                 ui.set_layer(
                     c,
@@ -531,11 +893,18 @@ pub fn tree_items(ui: &Ui, tree: NodeId) -> Vec<NodeId> {
 }
 
 /// Reacts to `SelectedIndex`/`SelectedItem` changes.
-pub fn on_selection_property(ui: &mut Ui, id: NodeId, prop: Prop, _old: &Value, new: &Value) {
+pub fn on_selection_property(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new: &Value) {
     let kind = ui.kind(id);
     if !is_selecting(kind) {
         return;
     }
+    let syncing = SYNCING.with(|s| s.get());
+    // The item selected before (for `SelectionChanged`'s removed items).
+    let old_item = if prop == p::SELECTED_ITEM {
+        old.clone()
+    } else {
+        ui.get(id, p::SELECTED_ITEM)
+    };
     if kind != Kind::TreeView {
         let list = items_of(ui, id);
         if prop == p::SELECTED_INDEX {
@@ -578,8 +947,49 @@ pub fn on_selection_property(ui: &mut Ui, id: NodeId, prop: Prop, _old: &Value, 
             ui.set(id, p::SELECTED_VALUE, value);
         }
     }
-    if prop == p::SELECTED_INDEX || kind == Kind::TreeView {
-        ui.raise_bubbling(id, "SelectionChanged", EventArgs::None);
+    if (prop == p::SELECTED_INDEX || kind == Kind::TreeView) && !syncing {
+        // Set directly: the selection becomes that one item.
+        let item = ui.get(id, p::SELECTED_ITEM);
+        let before = SELECTED.with(|s| s.borrow().get(&id).map(|e| e.2.clone()));
+        let before = before.unwrap_or_else(|| {
+            if old_item.is_null() {
+                Vec::new()
+            } else {
+                vec![old_item.clone()]
+            }
+        });
+        let now: Vec<Value> = if item.is_null() {
+            Vec::new()
+        } else {
+            vec![item]
+        };
+        if let Some(list) = existing_selected_items(ui, id) {
+            list.set_all(now.clone());
+            SELECTED.with(|s| {
+                if let Some(e) = s.borrow_mut().get_mut(&id) {
+                    e.1 = list.version();
+                    e.2 = now.clone();
+                }
+            });
+            if before.len() > 1 {
+                sync_selection(ui, id);
+            }
+        }
+        let added: Vec<Value> = now
+            .iter()
+            .filter(|v| !contains(&before, v))
+            .cloned()
+            .collect();
+        let removed: Vec<Value> = before
+            .iter()
+            .filter(|v| !contains(&now, v))
+            .cloned()
+            .collect();
+        ui.raise_bubbling(
+            id,
+            "SelectionChanged",
+            EventArgs::Selection { added, removed },
+        );
     }
     // `AutoScrollToSelectedItem`: the new selection scrolls into view.
     if prop == p::SELECTED_INDEX
@@ -880,6 +1290,10 @@ pub fn set_sub_tree_expanded(ui: &mut Ui, item: NodeId, expanded: bool) {
 
 /// Clears the selection of a selecting items control.
 pub fn unselect_all(ui: &mut Ui, owner: NodeId) {
+    if existing_selected_items(ui, owner).is_some() {
+        apply_selection(ui, owner, Vec::new(), None, false);
+        return;
+    }
     if ui.kind(owner) != Kind::TreeView {
         ui.set(owner, p::SELECTED_INDEX, Value::Int(-1));
     }
