@@ -352,6 +352,20 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             }
             s
         }
+        Kind::Panel if carousel_panel(ui, id).is_some() => {
+            let (_, f) = carousel_panel(ui, id).unwrap();
+            let item = Size::new(avail.width * f, avail.height);
+            let mut s = Size::default();
+            for c in ui.children(id).to_vec() {
+                let d = measure(ui, c, item);
+                s.width = s.width.max(d.width);
+                s.height = s.height.max(d.height);
+            }
+            if avail.width.is_finite() {
+                s.width = avail.width;
+            }
+            s
+        }
         Kind::Panel | Kind::Control | Kind::ItemsPresenter => measure_children_max(ui, id, avail),
         Kind::LayoutTransform => measure_layout_transform(ui, id, avail),
         Kind::Border | Kind::Decorator => {
@@ -841,6 +855,18 @@ fn expander_header_width(header: Size) -> f64 {
     } else {
         36.0
     }
+}
+
+/// The carousel whose items panel `panel` is, with its viewport fraction,
+/// when that is not 1.
+fn carousel_panel(ui: &Ui, panel: NodeId) -> Option<(NodeId, f64)> {
+    let first = *ui.children(panel).first()?;
+    let owner = items::owner_of_container(ui, first)?;
+    if ui.kind(owner) != Kind::Carousel {
+        return None;
+    }
+    let f = crate::controls::composite::carousel_viewport_fraction(ui, owner)?;
+    Some((owner, f))
 }
 
 /// The toggle area of an Expander of `size`, by `ExpandDirection`.
@@ -2542,6 +2568,22 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
     match kind {
         Kind::SplitView => {
             split_view(ui, id, size, true);
+        }
+        Kind::Panel if carousel_panel(ui, id).is_some() => {
+            // `Carousel.ViewportFraction`: pages of `fraction` of the width,
+            // the selected one centred (VirtualizingCarouselPanel).
+            let (owner, f) = carousel_panel(ui, id).unwrap();
+            let units = 1.0 / f;
+            let item = size.width / units;
+            let inset = (units - 1.0) / 2.0;
+            let selected = crate::controls::composite::carousel_selected(ui, owner).max(0) as f64;
+            for c in ui.children(id).to_vec() {
+                let Some(i) = items::container_index(ui, owner, c) else {
+                    continue;
+                };
+                let x = (inset + i as f64 - selected) * item;
+                arrange(ui, c, Rect::new(x, 0.0, item, size.height));
+            }
         }
         Kind::TextBox | Kind::NumericUpDown => {
             let mut r = Rect::from_size(size).deflate(border(ui, id));

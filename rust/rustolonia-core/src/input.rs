@@ -1141,6 +1141,19 @@ fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
     }
 }
 
+/// Ends a press without a click or release (a touch that became a pan).
+pub fn cancel_press(ui: &mut Ui) {
+    with_state(|s| {
+        s.drag = Drag::None;
+        s.press_target = None;
+    });
+    crate::platform::stop_repeat();
+    if let Some(c) = ui.captured.take().filter(|c| ui.exists(*c)) {
+        ui.set(c, p::IS_PRESSED, Value::Bool(false));
+        ui.raise(c, "PointerCaptureLost", EventArgs::None);
+    }
+}
+
 pub fn pointer_released(ui: &mut Ui, window: NodeId, pos: Point, button: i32, mods: u32) {
     if crate::dnd::is_dragging() {
         // The drag owns the release: no click on the source.

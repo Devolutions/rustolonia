@@ -43,6 +43,7 @@ pub mod template;
 pub mod text;
 pub mod theme;
 pub mod theme_controls;
+pub mod touch;
 pub mod tray;
 pub mod tree;
 pub mod types;

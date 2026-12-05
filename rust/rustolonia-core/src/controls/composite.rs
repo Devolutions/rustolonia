@@ -403,6 +403,10 @@ pub fn property_changed(ui: &mut Ui, id: NodeId, kind: Kind, prop: Prop, old: &V
             }
         }
         ("Carousel", p::SELECTED_INDEX) => carousel_changed(ui, id, old, new),
+        ("Carousel", p::VIEWPORT_FRACTION) => {
+            carousel_show(ui, id);
+            ui.invalidate_measure(id);
+        }
         ("PipsPager", p::SELECTED_PAGE_INDEX) => {
             changed_event(ui, id, "SelectedIndexChanged", prop, old, new);
             pips_update(ui, id);
@@ -1896,13 +1900,26 @@ fn carousel_index(ui: &Ui, id: NodeId) -> i64 {
     }
 }
 
+/// `Carousel.ViewportFraction` when it is not 1: each page takes that
+/// fraction of the viewport and its neighbours show beside it.
+pub fn carousel_viewport_fraction(ui: &Ui, id: NodeId) -> Option<f64> {
+    let f = ui.get_f64(id, p::VIEWPORT_FRACTION);
+    (f.is_finite() && f > 0.0 && (f - 1.0).abs() > 1e-9).then_some(f)
+}
+
+/// The selected page of a carousel (clamped), or -1 with no items.
+pub fn carousel_selected(ui: &Ui, id: NodeId) -> i64 {
+    carousel_index(ui, id)
+}
+
 fn carousel_show(ui: &mut Ui, id: NodeId) {
     if ui.node(id).state.transitioning {
         return;
     }
     let index = carousel_index(ui, id);
+    let all = carousel_viewport_fraction(ui, id).is_some();
     for (i, c) in items::containers(ui, id).into_iter().enumerate() {
-        let visible = i as i64 == index;
+        let visible = all || i as i64 == index;
         if ui.get_bool(c, p::IS_VISIBLE) != visible {
             ui.set(c, p::IS_VISIBLE, Value::Bool(visible));
         }
@@ -1915,7 +1932,12 @@ fn carousel_changed(ui: &mut Ui, id: NodeId, old: &Value, new: &Value) {
     };
     let from_c = items::container_at(ui, id, from.max(0) as usize);
     let to_c = items::container_at(ui, id, to.max(0) as usize);
-    let transition = anim::page_transition_of(&ui.get(id, p::PAGE_TRANSITION));
+    let transition = anim::page_transition_of(&ui.get(id, p::PAGE_TRANSITION))
+        // With a viewport fraction the pages slide by layout instead.
+        .filter(|_| carousel_viewport_fraction(ui, id).is_none());
+    if carousel_viewport_fraction(ui, id).is_some() {
+        ui.invalidate_measure(id);
+    }
     match (transition, from_c, to_c) {
         (Some(t), Some(a), Some(b)) if a != b && ui.node(id).bounds.width > 0.0 => {
             let extent = ui.node(id).bounds.size();

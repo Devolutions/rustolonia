@@ -788,6 +788,21 @@ impl ApplicationHandler<()> for App {
                 tree::with_ui(|ui| crate::input::pointer_moved(ui, node, pos, mods));
                 update_cursor(id);
             }
+            WindowEvent::Touch(t) => {
+                let mut pos = to_logical(id, t.location);
+                if let Some(o) = popup_offset {
+                    pos = Point::new(pos.x + o.x, pos.y + o.y);
+                }
+                let phase = match t.phase {
+                    winit::event::TouchPhase::Started => crate::touch::Phase::Started,
+                    winit::event::TouchPhase::Moved => crate::touch::Phase::Moved,
+                    winit::event::TouchPhase::Ended => crate::touch::Phase::Ended,
+                    winit::event::TouchPhase::Cancelled => crate::touch::Phase::Cancelled,
+                };
+                let now = crate::anim::now();
+                tree::with_ui(|ui| crate::touch::touch(ui, node, t.id, phase, pos, now));
+                update_cursor(id);
+            }
             WindowEvent::CursorLeft { .. } => {
                 with_platform(|p| {
                     if let Some(w) = p.windows.get_mut(&id) {
