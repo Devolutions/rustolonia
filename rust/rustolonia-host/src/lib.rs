@@ -18,6 +18,7 @@ mod automation;
 pub mod com;
 mod composite;
 pub mod convert;
+pub mod coverage;
 pub mod dispatch;
 mod pixel;
 pub mod presentation;

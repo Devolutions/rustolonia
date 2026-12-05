@@ -35,6 +35,26 @@ The full policy is in
   `pwsh ./rust/regenerate-and-build.ps1 -Configuration Release -SkipManagedBuild`.
   CI reruns it and fails on any diff.
 
+## Host parity
+
+The .NET NativeAOT host (`host/`) and the Rust host (`rustolonia-host` on
+`rustolonia-core`) serve the same COM ABI, and an application must behave the
+same on either. [rust/PARITY.md](rust/PARITY.md) describes the tooling.
+
+- `pwsh ./rust/parity.ps1 [-Type IAvnTextBox,...]` probes both hosts through
+  the ABI and writes `rust/target/parity/report.md` and `report.json`, listing
+  every difference by category.
+- `rust/target/release/rustolonia-parity explain <Interface>.<Member>` shows,
+  for one member:
+  - the IR entry and the ABI slots;
+  - both hosts' readings;
+  - where the Rust host and core handle it, and where Avalonia declares it.
+- A member whose Rust route is `prop-dynamic` (category `silent`) is not
+  implemented: the core stores the value but nothing reads it. Declaring the
+  property in `props.rs` without acting on it does not fix the gap.
+- After changing the Rust core or host, re-run the probe for the affected
+  interfaces and check that you closed findings without adding new ones.
+
 ## Validation
 
 - The repository uses Microsoft.Testing.Platform, so run a test project with

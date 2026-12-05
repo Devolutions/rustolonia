@@ -10,6 +10,7 @@ use crate::com::{
     Target,
 };
 use crate::convert::{self, arg_value, release_raw, with_host_ui, write_value};
+use crate::coverage::{self, Route};
 use rustolonia_core::data::{ListSource, VecList};
 use rustolonia_core::props::{self, Prop};
 use rustolonia_core::tree::{EventArgs, NodeId, RoutedEvent, Ui};
@@ -52,6 +53,13 @@ fn not_impl(iface: &str, member: &str) -> i32 {
 }
 
 pub(crate) fn dispatch(obj: &ComObj, member: &'static str, args: &mut [Arg]) -> i32 {
+    let outer = coverage::begin();
+    let hr = dispatch_inner(obj, member, args);
+    coverage::finish(outer, IFACES[obj.iface].name, member, hr);
+    hr
+}
+
+fn dispatch_inner(obj: &ComObj, member: &'static str, args: &mut [Arg]) -> i32 {
     let iface = IFACES[obj.iface].name;
     if member == "get_lifetime_token" {
         // The token is an owned COM reference that keeps the projected object
@@ -64,6 +72,7 @@ pub(crate) fn dispatch(obj: &ComObj, member: &'static str, args: &mut [Arg]) -> 
         return S_OK;
     }
     if let Target::Other(data) = &obj.target {
+        coverage::mark(Route::Hand);
         return crate::app::dispatch_hand(iface, data.as_ref(), member, args);
     }
     if !platform::check_access() {
@@ -171,12 +180,16 @@ fn factory(member: &str, args: &mut [Arg]) -> i32 {
 
 fn attached_prop(owner: &str, name: &str) -> Prop {
     let full = format!("{owner}.{name}");
-    props::find_prop(&full)
-        .or_else(|| match (owner, name) {
-            ("ToolTip", "Tip") => props::find_prop("ToolTip.Tip"),
-            _ => None,
-        })
-        .unwrap_or_else(|| props::prop(&full))
+    let found = props::find_prop(&full).or_else(|| match (owner, name) {
+        ("ToolTip", "Tip") => props::find_prop("ToolTip.Tip"),
+        _ => None,
+    });
+    coverage::mark(if found.is_some_and(props::is_builtin) {
+        Route::PropDeclared
+    } else {
+        Route::PropDynamic
+    });
+    found.unwrap_or_else(|| props::prop(&full))
 }
 
 fn statics(owner: &str, member: &str, args: &mut [Arg]) -> i32 {
@@ -426,12 +439,14 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
         }
         if let Some(rest) = member.strip_prefix("set_") {
             let name = pascal(rest);
+            coverage::mark_prop(&name);
             let prop = props::prop(&name);
             let value = arg_value(&name, &args[0]);
             with_host_ui(|ui| set_prop(ui, n, prop, value));
             return S_OK;
         }
         if let Some(rest) = member.strip_prefix("advise_") {
+            coverage::mark(Route::Advise);
             return advise(n, &pascal(rest), args);
         }
     }
@@ -455,9 +470,11 @@ unsafe fn get(n: NodeId, rest: &str, arg: &Arg) -> i32 {
                 Target::ValueList(list_of(n, props::prop(prop)))
             };
             out(p, new_obj(iface, target));
+            coverage::mark(Route::List);
             return S_OK;
         }
     }
+    coverage::mark_prop(&name);
     let prop = props::prop(&name);
     let value = with_host_ui(|ui| ui.get(n, prop));
     write_value(&name, arg, &value);
