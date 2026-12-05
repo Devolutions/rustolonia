@@ -499,6 +499,8 @@ props! {
     CLOSING_BEHAVIOR = "ClosingBehavior": T::Enum(&WINDOW_CLOSING_BEHAVIOR), false, Def::Int(0);
     EXTEND_CLIENT_AREA_TO_DECORATIONS_HINT = "ExtendClientAreaToDecorationsHint": T::Bool, false, Def::Bool(false);
     EXTEND_CLIENT_AREA_TITLE_BAR_HEIGHT_HINT = "ExtendClientAreaTitleBarHeightHint": T::Double, false, Def::F64(-1.0);
+    IS_EXTENDED_INTO_WINDOW_DECORATIONS = "IsExtendedIntoWindowDecorations": T::Bool, false, Def::Bool(false);
+    WINDOW_DECORATION_MARGIN = "WindowDecorationMargin": T::Thickness, false, Def::Thickness;
     TOOL_TIP_TEXT = "ToolTipText": T::Str, false, Def::Null;
     // automation
     AUTOMATION_ID = "AutomationProperties.AutomationId": T::Str, false, Def::Null;

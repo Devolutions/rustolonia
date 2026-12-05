@@ -2697,7 +2697,13 @@ fn text_index_at(ui: &Ui, tb: NodeId, pos: Point) -> usize {
         inner.y + (inner.height - l.line_height) / 2.0
     };
     let text = layout::display_text(ui, tb);
-    let bi = l.hit_test(Point::new(local.x - inner.x + scroll_x, local.y - y0));
+    // The text reads left to right in a right-to-left text box.
+    let x = if layout::is_right_to_left(ui, tb) {
+        inner.x + inner.right() - local.x
+    } else {
+        local.x
+    };
+    let bi = l.hit_test(Point::new(x - inner.x + scroll_x, local.y - y0));
     text::char_of_byte(&text, bi)
 }
 
@@ -2708,9 +2714,9 @@ fn block_index_at(ui: &Ui, tb: NodeId, pos: Point) -> usize {
     let b = ui.node(tb).bounds;
     let inner = Rect::from_size(b.size()).deflate(pad);
     let l = layout::text_layout(ui, tb, inner.width);
-    let x0 = match ui.get_i64(tb, p::TEXT_ALIGNMENT) {
+    let x0 = match layout::text_alignment(ui, tb, &l.text) {
         1 if l.lines.len() <= 1 => inner.x + (inner.width - l.size.width) / 2.0,
-        2 | 4 if l.lines.len() <= 1 => inner.x + inner.width - l.size.width,
+        2 if l.lines.len() <= 1 => inner.x + inner.width - l.size.width,
         _ => inner.x,
     };
     let bi = l.hit_test(Point::new(local.x - x0, local.y - inner.y));

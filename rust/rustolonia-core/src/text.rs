@@ -869,3 +869,19 @@ mod tests {
         );
     }
 }
+
+/// Whether the first strongly directional character of `text` is right to
+/// left (Hebrew, Arabic, Syriac, Thaana, N'Ko and their presentation forms).
+pub fn starts_right_to_left(text: &str) -> bool {
+    for c in text.chars() {
+        let u = c as u32;
+        if matches!(u, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+        {
+            return true;
+        }
+        if c.is_alphabetic() {
+            return false;
+        }
+    }
+    false
+}

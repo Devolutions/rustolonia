@@ -560,6 +560,32 @@ pub fn window_scale(window: NodeId) -> f64 {
     with_native(window, |w| w.window.scale_factor()).unwrap_or(1.0)
 }
 
+/// [`window_scale`] that is safe to call while the platform is busy
+/// (1 then, or when the window has no native window yet).
+pub fn window_scale_or_one(window: NodeId) -> f64 {
+    PLATFORM.with(|p| {
+        let Ok(p) = p.try_borrow() else {
+            return 1.0;
+        };
+        p.by_node
+            .get(&window)
+            .and_then(|id| p.windows.get(id))
+            .map_or(1.0, |w| w.window.scale_factor())
+    })
+}
+
+/// Avalonia's `Window.BeginMoveDrag`: the window follows the pointer
+/// until the button is released.
+pub fn begin_move_drag(window: NodeId) {
+    PLATFORM.with(|p| {
+        if let Ok(p) = p.try_borrow() {
+            if let Some(w) = p.by_node.get(&window).and_then(|id| p.windows.get(id)) {
+                let _ = w.window.drag_window();
+            }
+        }
+    });
+}
+
 // ----- event loop --------------------------------------------------------------------
 
 /// Runs the event loop; `started` runs once the platform is ready.
@@ -1165,6 +1191,17 @@ fn has_title_bar(decorations: i64) -> bool {
     decorations >= 2
 }
 
+/// The decorations the OS draws: a window extended into its decorations
+/// keeps only the frame (BorderOnly, 1), the core drawing the title bar.
+fn native_decorations(ui: &tree::Ui, node: NodeId) -> i64 {
+    let d = ui.get_i64(node, p::WINDOW_DECORATIONS);
+    if d >= 2 && ui.get_bool(node, p::EXTEND_CLIENT_AREA_TO_DECORATIONS_HINT) {
+        1
+    } else {
+        d
+    }
+}
+
 /// False for the client size Windows can report, as a negative number
 /// wrapped, for a window moved far off screen: there is nothing to lay out
 /// or draw then.
@@ -1329,7 +1366,7 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
             ui.get_bool(node, p::TOPMOST),
             ui.get_i64(node, p::WINDOW_STATE),
             min,
-            ui.get_i64(node, p::WINDOW_DECORATIONS),
+            native_decorations(ui, node),
             !ui.get_bool(node, p::SHOW_IN_TASKBAR),
             ui.get_bool(node, p::SHOW_ACTIVATED),
         ))
@@ -1349,7 +1386,9 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
     #[cfg(windows)]
     {
         use winit::platform::windows::WindowAttributesExtWindows;
-        attrs = attrs.with_skip_taskbar(skip_taskbar);
+        attrs = attrs
+            .with_skip_taskbar(skip_taskbar)
+            .with_undecorated_shadow(decorations == 1);
     }
     if min.0 > 0.0 || min.1 > 0.0 {
         attrs = attrs.with_min_inner_size(LogicalSize::new(min.0.max(1.0), min.1.max(1.0)));
@@ -1499,7 +1538,7 @@ fn sync_windows() {
                 ),
                 icon,
                 ui.get_i64(node, p::SIZE_TO_CONTENT),
-                ui.get_i64(node, p::WINDOW_DECORATIONS),
+                native_decorations(ui, node),
                 !ui.get_bool(node, p::SHOW_IN_TASKBAR),
                 window_buttons(ui, node),
             ))
@@ -1535,6 +1574,12 @@ fn sync_windows() {
             let decorated = has_title_bar(decorations);
             if w.window.is_decorated() != decorated {
                 w.window.set_decorations(decorated);
+                // BorderOnly keeps the frame's shadow.
+                #[cfg(windows)]
+                {
+                    use winit::platform::windows::WindowExtWindows;
+                    w.window.set_undecorated_shadow(decorations == 1);
+                }
             }
             if w.skip_taskbar != skip_taskbar {
                 #[cfg(windows)]

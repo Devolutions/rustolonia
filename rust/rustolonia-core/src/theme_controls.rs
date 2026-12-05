@@ -13,6 +13,35 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="Padding" Value="8,4"/>
     <Setter Property="MinHeight" Value="0"/>
   </Style>
+  <!-- Drawn window decorations: Fluent's caption buttons -->
+  <Style Selector="Button.captionButton">
+    <Setter Property="Foreground" Value="{DynamicResource CaptionButtonForeground}"/>
+    <Setter Property="Width" Value="45"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter" Background="Transparent"
+                          HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                          Content="{TemplateBinding Content}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.captionButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CaptionButtonBackground}"/>
+  </Style>
+  <Style Selector="Button.captionButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CaptionButtonBorderBrush}"/>
+  </Style>
+  <Style Selector="Button.captionClose:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#ffe81123"/>
+  </Style>
+  <Style Selector="Button.captionClose:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#fff1707a"/>
+  </Style>
+  <Style Selector="Button.captionButton:disabled">
+    <Setter Property="Opacity" Value="0.2"/>
+  </Style>
   <Style Selector="RepeatButton.chrome">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>

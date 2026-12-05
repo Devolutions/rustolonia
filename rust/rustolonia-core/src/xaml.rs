@@ -809,6 +809,9 @@ impl<'a> Loader<'a> {
                 {
                     gl.max = m;
                 }
+                if let Some(g) = el.attr("SharedSizeGroup") {
+                    gl.group = crate::value::shared_size_group(g);
+                }
                 Value::Any(Rc::new(gl))
             }
             "KeyBinding"

@@ -329,6 +329,34 @@ pub struct GridLength {
     pub unit: GridUnit,
     pub min: f64,
     pub max: f64,
+    /// The definition's `SharedSizeGroup`, interned (0 for none; see
+    /// [`shared_size_group`]).
+    pub group: u32,
+}
+
+thread_local! {
+    static SHARED_GROUPS: std::cell::RefCell<Vec<Rc<str>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Interns a `SharedSizeGroup` name (empty for none).
+pub fn shared_size_group(name: &str) -> u32 {
+    let name = name.trim();
+    if name.is_empty() {
+        return 0;
+    }
+    SHARED_GROUPS.with(|g| {
+        let mut g = g.borrow_mut();
+        if let Some(i) = g.iter().position(|n| &**n == name) {
+            return i as u32 + 1;
+        }
+        g.push(name.into());
+        g.len() as u32
+    })
+}
+
+/// The name of an interned `SharedSizeGroup`.
+pub fn shared_size_group_name(group: u32) -> Option<Rc<str>> {
+    (group > 0).then(|| SHARED_GROUPS.with(|g| g.borrow().get(group as usize - 1).cloned()))?
 }
 
 impl GridLength {
@@ -341,6 +369,14 @@ impl GridLength {
             GridUnit::Pixel => format_double(self.value),
         }
     }
+
+    /// The ABI's track form: the length, then `@SharedSizeGroup` if any.
+    pub fn to_track_string(&self) -> String {
+        match shared_size_group_name(self.group) {
+            Some(g) => format!("{}@{g}", self.to_avalonia_string()),
+            None => self.to_avalonia_string(),
+        }
+    }
 }
 
 impl GridLength {
@@ -349,6 +385,7 @@ impl GridLength {
         unit: GridUnit::Auto,
         min: 0.0,
         max: f64::INFINITY,
+        group: 0,
     };
 
     pub fn star(v: f64) -> Self {
@@ -368,6 +405,11 @@ impl GridLength {
     }
 
     pub fn parse(s: &str) -> Option<GridLength> {
+        if let Some((length, group)) = s.split_once('@') {
+            let mut gl = Self::parse(length)?;
+            gl.group = shared_size_group(group);
+            return Some(gl);
+        }
         let s = s.trim();
         if s.eq_ignore_ascii_case("auto") {
             return Some(Self::AUTO);
@@ -700,7 +742,7 @@ impl Value {
             Value::Object(o) => o.display_string(),
             Value::GridLengths(v) => v
                 .iter()
-                .map(GridLength::to_avalonia_string)
+                .map(GridLength::to_track_string)
                 .collect::<Vec<_>>()
                 .join(","),
             Value::Thickness(t) => format!(

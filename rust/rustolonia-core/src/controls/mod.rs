@@ -2,6 +2,7 @@
 //! (pseudo-classes, events), and the reconcile pass that realizes templates,
 //! content presenters, decorator children, items and popups before layout.
 
+pub mod chrome;
 pub mod composite;
 pub mod items;
 pub mod menu;
@@ -146,6 +147,16 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
         }
         p::IS_ENABLED => {
             ui.render_dirty = true;
+        }
+        p::IS_SHARED_SIZE_SCOPE => {
+            // The grids below join or leave the scope's shared size groups.
+            let mut stack = vec![id];
+            while let Some(n) = stack.pop() {
+                if ui.kind(n) == Kind::Grid {
+                    ui.invalidate_measure(n);
+                }
+                stack.extend(ui.children(n).iter().copied());
+            }
         }
         p::IS_SELECTED => {
             ui.set_pseudo(id, pseudo::SELECTED, new.is_truthy());
@@ -571,6 +582,7 @@ fn reconcile_node(ui: &mut Ui, id: NodeId) -> bool {
     let mut changed = false;
     if kind == Kind::Window {
         changed |= ensure_overlay(ui, id);
+        changed |= chrome::sync(ui, id);
     }
     // Control template.
     if kind.is_templated() || crate::types::is_dynamic(ui.type_name(id)) {

@@ -631,10 +631,9 @@ impl Renderer<'_> {
         state.transform = state
             .transform
             .pre_translate(bounds.x as f32, bounds.y as f32);
-        if let Value::Transform(t) = ui.get(id, p::RENDER_TRANSFORM) {
-            let origin = layout::render_origin(ui, id, bounds.size());
-            let (ox, oy) = (origin.x, origin.y);
-            let m = t.matrix();
+        // `RenderTransform` about its origin, after any `FlowDirection`
+        // mirror.
+        if let Some(m) = layout::render_transform(ui, id) {
             let skm = SkTransform::from_row(
                 m.m11 as f32,
                 m.m12 as f32,
@@ -643,11 +642,7 @@ impl Renderer<'_> {
                 m.dx as f32,
                 m.dy as f32,
             );
-            state.transform = state
-                .transform
-                .pre_translate(ox as f32, oy as f32)
-                .pre_concat(skm)
-                .pre_translate(-ox as f32, -oy as f32);
+            state.transform = state.transform.pre_concat(skm);
         }
         // Cull subtrees entirely outside the clip.
         let dev = device_rect(&state.transform, Rect::from_size(bounds.size()));
@@ -955,14 +950,12 @@ impl Renderer<'_> {
                 // `ButtonSpinnerLocation`: Left (0) or Right (1).
                 let left = spinner && ui.get_i64(id, p::BUTTON_SPINNER_LOCATION) == 0;
                 let (inner_left, _) = layout::inner_content_widths(ui, id);
+                let tx = pad.left + inner_left + if left { 32.0 } else { 0.0 };
                 self.draw_text(
                     &l,
-                    Point::new(
-                        pad.left + inner_left + if left { 32.0 } else { 0.0 },
-                        (size.height - l.size.height) / 2.0,
-                    ),
+                    Point::new(tx, (size.height - l.size.height) / 2.0),
                     fg,
-                    state,
+                    &unmirrored(ui, id, state, tx, l.size.width),
                 );
                 if !spinner {
                     return;
@@ -1026,7 +1019,7 @@ impl Renderer<'_> {
         let inner = Rect::from_size(size).deflate(pad);
         let layout = text_layout(ui, id, inner.width);
         let fg = self.foreground(id);
-        let align = ui.get_i64(id, p::TEXT_ALIGNMENT);
+        let align = layout::text_alignment(ui, id, &layout.text);
         // SelectableTextBlock selection.
         let s = &ui.node(id).state;
         let mut selected_rects = Vec::new();
@@ -1038,7 +1031,7 @@ impl Renderer<'_> {
             );
             let x0 = match align {
                 1 if layout.lines.len() <= 1 => inner.x + (inner.width - layout.size.width) / 2.0,
-                2 | 4 if layout.lines.len() <= 1 => inner.x + inner.width - layout.size.width,
+                2 if layout.lines.len() <= 1 => inner.x + inner.width - layout.size.width,
                 _ => inner.x,
             };
             let sel = ui
@@ -1057,7 +1050,7 @@ impl Renderer<'_> {
         if layout.lines.len() <= 1 {
             let x = match align {
                 1 => inner.x + (inner.width - layout.size.width) / 2.0,
-                2 | 4 => inner.x + inner.width - layout.size.width,
+                2 => inner.x + inner.width - layout.size.width,
                 _ => inner.x,
             };
             self.draw_text(&layout, Point::new(x, inner.y), fg, state);
@@ -1082,7 +1075,7 @@ impl Renderer<'_> {
             for line in &layout.lines {
                 let x = match align {
                     1 => inner.x + (inner.width - line.width) / 2.0,
-                    2 | 4 => inner.x + inner.width - line.width,
+                    2 => inner.x + inner.width - line.width,
                     _ => inner.x,
                 };
                 let single = text::TextLayout {
@@ -1114,7 +1107,7 @@ impl Renderer<'_> {
         if let Some(sel_fg) = ui.get_brush(id, p::SELECTION_FOREGROUND_BRUSH) {
             let x = match align {
                 1 if layout.lines.len() <= 1 => inner.x + (inner.width - layout.size.width) / 2.0,
-                2 | 4 if layout.lines.len() <= 1 => inner.x + inner.width - layout.size.width,
+                2 if layout.lines.len() <= 1 => inner.x + inner.width - layout.size.width,
                 _ => inner.x,
             };
             for r in &selected_rects {
@@ -1156,6 +1149,9 @@ impl Renderer<'_> {
         }
         let inset = ui.get_thickness(id, p::PADDING).add(bt);
         let inner = layout::text_box_text_area(ui, id, size);
+        // The text presenter bypasses the `FlowDirection` mirror: its text
+        // reads left to right in its (mirrored) place.
+        let state = &unmirrored(ui, id, state, inner.x, inner.width);
         let floating = inner.y - inset.top;
         if floating > 0.0 {
             // The floating placeholder, above the text.
@@ -2051,4 +2047,18 @@ pub fn table_column_edges(ui: &Ui, table_id: NodeId) -> Vec<f64> {
             x
         })
         .collect()
+}
+
+/// `state` mirrored back about the band `x..x + width` when `id` lays out
+/// right to left, for text drawn by a mirrored control (Avalonia's text
+/// presenters bypass the mirror).
+fn unmirrored(ui: &Ui, id: NodeId, state: &State, x: f64, width: f64) -> State {
+    let mut st = state.clone();
+    if layout::is_right_to_left(ui, id) {
+        st.transform = st
+            .transform
+            .pre_translate((2.0 * x + width) as f32, 0.0)
+            .pre_scale(-1.0, 1.0);
+    }
+    st
 }

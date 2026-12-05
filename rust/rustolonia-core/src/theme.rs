@@ -47,6 +47,10 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
           <Color x:Key="SystemAltHighColor">#FFFFFF</Color>
           <Color x:Key="SystemBaseHighColor">#000000</Color>
           <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="CaptionButtonForeground" Color="Black"/>
+          <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ffe5e5e5"/>
+          <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#ffcacaca"/>
           <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99FFFFFF"/>
           <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#F9F9F9"/>
           <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#F2F2F2"/>
@@ -98,6 +102,10 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
           <Color x:Key="SystemAltHighColor">#000000</Color>
           <Color x:Key="SystemBaseHighColor">#FFFFFF</Color>
           <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#202020"/>
+          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#202020"/>
+          <SolidColorBrush x:Key="CaptionButtonForeground" Color="White"/>
+          <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ff1d170f"/>
+          <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#ffcacaca"/>
           <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99000000"/>
           <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#2C2C2C"/>
           <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#171717"/>

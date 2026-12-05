@@ -8,7 +8,8 @@ use crate::text::{self, TextLayout, TextStyle, Trimming};
 use crate::tree::{EventArgs, NodeId, Ui};
 use crate::types::Kind;
 use crate::value::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 thread_local! {
@@ -398,7 +399,8 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             let overlay = ui.node(id).state.panel;
             for c in visible_children(ui, id) {
                 let d = measure(ui, c, avail);
-                if Some(c) != overlay {
+                // Popups and drawn decorations do not size the window.
+                if Some(c) != overlay && !crate::controls::chrome::is_chrome(c) {
                     s.width = s.width.max(d.width);
                     s.height = s.height.max(d.height);
                 }
@@ -1165,9 +1167,104 @@ fn resolve_tracks(
     sizes
 }
 
+/// The `Grid.IsSharedSizeScope` a grid's `SharedSizeGroup`s belong to:
+/// itself or its nearest ancestor with the flag.
+fn shared_size_scope(ui: &Ui, id: NodeId) -> Option<NodeId> {
+    std::iter::once(id)
+        .chain(ui.ancestors(id))
+        .find(|n| ui.get_bool(*n, p::IS_SHARED_SIZE_SCOPE))
+}
+
+type SharedKey = (NodeId, u32);
+type SharedEntry = (NodeId, bool, usize);
+
+thread_local! {
+    /// Each shared size group's members' own sizes, by scope and group.
+    static SHARED_SIZES: RefCell<HashMap<SharedKey, HashMap<SharedEntry, f64>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// In a shared size scope, tracks with a `SharedSizeGroup` size as Auto
+/// (Avalonia treats a shared star track as Auto).
+fn shared_defs(defs: &mut [GridLength], scope: Option<NodeId>) -> Vec<f64> {
+    let mut own = vec![f64::NAN; defs.len()];
+    if scope.is_none() {
+        return own;
+    }
+    for (i, d) in defs.iter_mut().enumerate() {
+        if d.group != 0 {
+            if d.unit == GridUnit::Pixel {
+                own[i] = d.value;
+            }
+            d.unit = GridUnit::Auto;
+        }
+    }
+    own
+}
+
+/// Records this grid's grouped track sizes and widens each to its group's
+/// largest, re-measuring the other members when a group's size changes.
+fn share_sizes(
+    ui: &mut Ui,
+    grid: NodeId,
+    scope: Option<NodeId>,
+    defs: &[GridLength],
+    pixel: &[f64],
+    rows: bool,
+    content: &mut [f64],
+) {
+    let Some(scope) = scope else {
+        return;
+    };
+    for (i, d) in defs.iter().enumerate() {
+        if d.group == 0 {
+            continue;
+        }
+        let own = if pixel[i].is_nan() {
+            content[i]
+        } else {
+            pixel[i]
+        }
+        .clamp(d.min, d.max);
+        let (shared, others) = SHARED_SIZES.with(|s| {
+            let mut s = s.borrow_mut();
+            let members = s.entry((scope, d.group)).or_default();
+            members.retain(|(g, _, _), _| {
+                *g == grid || (ui.exists(*g) && shared_size_scope(ui, *g) == Some(scope))
+            });
+            let before = members.values().copied().fold(0.0, f64::max);
+            let previous = members.insert((grid, rows, i), own);
+            let after = members.values().copied().fold(0.0, f64::max);
+            let changed = before != after || previous.is_none();
+            let others: Vec<NodeId> = if changed {
+                members
+                    .keys()
+                    .map(|(g, _, _)| *g)
+                    .filter(|g| *g != grid)
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            (after, others)
+        });
+        content[i] = shared;
+        for g in others {
+            ui.invalidate_measure(g);
+        }
+    }
+}
+
 fn grid(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
-    let cols = defs(ui, id, p::COLUMN_DEFINITIONS);
-    let rows = defs(ui, id, p::ROW_DEFINITIONS);
+    let mut cols = defs(ui, id, p::COLUMN_DEFINITIONS);
+    let mut rows = defs(ui, id, p::ROW_DEFINITIONS);
+    // `SharedSizeGroup` tracks in a `Grid.IsSharedSizeScope`.
+    let scope = if cols.iter().chain(&rows).any(|d| d.group != 0) {
+        shared_size_scope(ui, id)
+    } else {
+        None
+    };
+    let col_pixels = shared_defs(&mut cols, scope);
+    let row_pixels = shared_defs(&mut rows, scope);
     let cs = f(ui, id, p::COLUMN_SPACING);
     let rsp = f(ui, id, p::ROW_SPACING);
     let cs = if cs.is_finite() { cs } else { 0.0 };
@@ -1311,6 +1408,8 @@ fn grid(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
             );
         }
     }
+    share_sizes(ui, id, scope, &cols, &col_pixels, false, &mut col_content);
+    share_sizes(ui, id, scope, &rows, &row_pixels, true, &mut row_content);
     let row_sizes = resolve_tracks(&rows, &row_content, &row_content, size.height, rsp);
     let col_sizes = resolve_tracks(&cols, &col_content, &col_content, size.width, cs);
     // Re-measure star-row children with their final row heights.
@@ -1372,16 +1471,83 @@ fn positions(sizes: &[f64], spacing: f64) -> Vec<f64> {
 /// own space to its parent's (before the offset of its bounds), as drawn.
 pub fn render_transform(ui: &Ui, id: NodeId) -> Option<crate::geom::Matrix> {
     use crate::geom::Matrix;
-    let Value::Transform(t) = ui.get(id, p::RENDER_TRANSFORM) else {
-        return None;
+    let size = ui.node(id).bounds.size();
+    // Avalonia's mirror for `FlowDirection`, before the render transform.
+    let mirror = has_mirror_transform(ui, id)
+        .then(|| Matrix::scale(-1.0, 1.0).then(&Matrix::translation(size.width, 0.0)));
+    let render = match ui.get(id, p::RENDER_TRANSFORM) {
+        Value::Transform(t) => {
+            let o = render_origin(ui, id, size);
+            Some(
+                Matrix::translation(-o.x, -o.y)
+                    .then(&t.matrix())
+                    .then(&Matrix::translation(o.x, o.y)),
+            )
+        }
+        _ => None,
     };
-    let o = render_origin(ui, id, ui.node(id).bounds.size());
-    let (ox, oy) = (o.x, o.y);
-    Some(
-        Matrix::translation(-ox, -oy)
-            .then(&t.matrix())
-            .then(&Matrix::translation(ox, oy)),
-    )
+    match (mirror, render) {
+        (Some(m), Some(r)) => Some(m.then(&r)),
+        (m, r) => m.or(r),
+    }
+}
+
+/// Avalonia's `BypassFlowDirectionPolicies`: top levels, overlay layers,
+/// text blocks and images are never mirrored themselves.
+pub fn bypasses_flow_direction(ui: &Ui, id: NodeId) -> bool {
+    ui.node(id).is_root
+        || matches!(
+            ui.kind(id),
+            Kind::Window | Kind::OverlayLayer | Kind::TextBlock | Kind::Image
+        )
+}
+
+/// Whether `id` lays out right to left in its window: `FlowDirection` is
+/// RightToLeft and it does not bypass the policy.
+pub fn is_right_to_left(ui: &Ui, id: NodeId) -> bool {
+    ui.get_i64(id, p::FLOW_DIRECTION) == 1 && !bypasses_flow_direction(ui, id)
+}
+
+/// Avalonia's `HasMirrorTransform`: drawn mirrored when it lays out in
+/// the other direction from its parent.
+pub fn has_mirror_transform(ui: &Ui, id: NodeId) -> bool {
+    let parent = if ui.node(id).is_root {
+        None
+    } else {
+        ui.parent(id)
+    };
+    is_right_to_left(ui, id) != parent.is_some_and(|p| is_right_to_left(ui, p))
+}
+
+/// `TextAlignment` resolved to Left (0), Center (1) or Right (2) by the
+/// control's `FlowDirection`: Start, End and Justify follow the paragraph
+/// direction, DetectFromContent the text's first strong character.
+pub fn text_alignment(ui: &Ui, id: NodeId, text: &str) -> i64 {
+    let rtl = ui.get_i64(id, p::FLOW_DIRECTION) == 1;
+    match ui.get_i64(id, p::TEXT_ALIGNMENT) {
+        a @ 0..=2 => a,
+        4 => {
+            if rtl {
+                0
+            } else {
+                2
+            }
+        }
+        5 => {
+            if text::starts_right_to_left(text) {
+                2
+            } else {
+                0
+            }
+        }
+        _ => {
+            if rtl {
+                2
+            } else {
+                0
+            }
+        }
+    }
 }
 
 /// `RenderTransformOrigin` in pixels for a control of `size`: Avalonia's

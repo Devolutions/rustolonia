@@ -36,6 +36,10 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ("event", "subscribing to the event behaves differently"),
     ("method", "a method returns different results"),
     ("reference-fails", "the reference fails where the candidate succeeds (informational)"),
+    (
+        "stored-only",
+        "unread, but the reference only stores it too as far as the ABI can reach (informational; see the note)",
+    ),
     ("unprobed", "the member was probed on one side only"),
 ];
 
@@ -161,6 +165,20 @@ pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
     out
 }
 
+/// Core properties Avalonia itself only stores, as far as the ABI can
+/// reach: what reads them cannot be created through it. They are reported
+/// as `stored-only` instead of `unread`, with the reason.
+pub const REFERENCE_STORES_ONLY: &[(&str, &str)] = &[
+    (
+        "BASELINE_OFFSET",
+        "Avalonia reads TextBlock.BaselineOffset only to place an InlineUIContainer's control on the text baseline; the ABI has no InlineUIContainer",
+    ),
+    (
+        "ICON_TEMPLATE",
+        "Avalonia's TabItem templates ignore Icon and IconTemplate; only TabbedPage's tab template shows them, and the ABI has no TabbedPage",
+    ),
+];
+
 /// The core property a member sets when it is declared but unread.
 type Unread<'a> = &'a dyn Fn(&str, &str) -> Option<String>;
 
@@ -216,15 +234,18 @@ fn compare_member(
     }
     if kind == "set" && route == "prop-declared" {
         if let Some(constant) = unread(iface, member) {
-            push(
-                "unread",
-                r.get("readback")
-                    .and_then(|v| v.get("value"))
-                    .cloned()
-                    .unwrap_or(Value::Null),
-                json!(route),
-                format!("props::p::{constant} is never read"),
-            );
+            match REFERENCE_STORES_ONLY.iter().find(|(c, _)| *c == constant) {
+                Some((_, why)) => push("stored-only", Value::Null, json!(route), why.to_string()),
+                None => push(
+                    "unread",
+                    r.get("readback")
+                        .and_then(|v| v.get("value"))
+                        .cloned()
+                        .unwrap_or(Value::Null),
+                    json!(route),
+                    format!("props::p::{constant} is never read"),
+                ),
+            }
         }
     }
     if kind == "set" && route == "prop-dynamic" {
