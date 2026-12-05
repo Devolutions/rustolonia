@@ -1150,7 +1150,15 @@ impl App {
     /// In browser builds (`wasm32-unknown-emscripten`) and with the
     /// `static-host` feature the host is statically linked into the app, so
     /// no discovery takes place.
+    ///
+    /// With the `rust-host` feature the in-process Rust host
+    /// (`rustolonia-host`) is used instead, unless `RUSTOLONIA_HOST_LIB`
+    /// names a native host library.
     pub fn load_from_env() -> Result<Self> {
+        #[cfg(feature = "rust-host")]
+        if std::env::var_os("RUSTOLONIA_HOST_LIB").is_none() {
+            return Self::load_rust_host();
+        }
         #[cfg(target_os = "emscripten")]
         return Self::load(Path::new(""));
         #[cfg(not(target_os = "emscripten"))]
@@ -1159,6 +1167,15 @@ impl App {
         } else {
             Self::load(discover_host_path()?)
         }
+    }
+
+    /// Connects to the in-process Rust host (`rustolonia-host`), which serves
+    /// the host ABI on top of `rustolonia-core` without the managed runtime.
+    #[cfg(feature = "rust-host")]
+    pub fn load_rust_host() -> Result<Self> {
+        // SAFETY: the Rust host's exports are static functions with the
+        // declared ABI and live for the whole process.
+        unsafe { Self::from_in_process(rustolonia_host::exports()) }
     }
 
     /// Binds the host linked into this binary by the `static-host` feature.

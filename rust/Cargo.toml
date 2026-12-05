@@ -4,6 +4,8 @@ members = [
     "rustolonia",
     "rustolonia-macros",
     "rustolonia-sys",
+    "rustolonia-core",
+    "rustolonia-host",
     "rustolonia-bindgen",
     "rustolonia-apk",
     "avalonia-sample",

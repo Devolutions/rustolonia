@@ -1,0 +1,1694 @@
+//! Software rendering of a window's visual tree with tiny-skia.
+
+use crate::controls::{items, menu, table};
+use crate::geom::*;
+use crate::layout::{self, display_text, text_layout, text_style};
+use crate::props::p;
+use crate::text::{self, Target};
+use crate::tree::{pseudo, NodeId, Ui};
+use crate::types::Kind;
+use crate::value::*;
+use tiny_skia::{
+    FillRule, GradientStop as SkStop, LinearGradient, Mask, Paint, PathBuilder, Pixmap,
+    PixmapPaint, RadialGradient, SpreadMode, Stroke, Transform as SkTransform,
+};
+
+#[derive(Clone)]
+struct State {
+    transform: SkTransform,
+    alpha: f32,
+    /// Device clip rectangle (x0, y0, x1, y1).
+    clip_rect: (i32, i32, i32, i32),
+    mask: Option<std::rc::Rc<Mask>>,
+}
+
+pub struct Renderer<'a> {
+    ui: &'a Ui,
+    pixmap: &'a mut Pixmap,
+    caret_visible: bool,
+    /// Masks for rectangular clips, made on first use by a shape that
+    /// crosses the clip (axis-aligned clips are otherwise only culled).
+    rect_masks: std::collections::HashMap<(i32, i32, i32, i32), std::rc::Rc<Mask>>,
+    /// The popup root drawn by [`render_popup`]; other OS-hosted popup
+    /// roots are skipped.
+    popup: Option<NodeId>,
+}
+
+/// How a shape relates to the current clip.
+enum Clip {
+    /// Entirely outside: skip it.
+    Hidden,
+    /// Draw with this mask (or none).
+    Draw(Option<std::rc::Rc<Mask>>),
+}
+
+/// Renders `window` into `pixmap` (physical pixels) at `scale`.
+pub fn render_window(
+    ui: &Ui,
+    window: NodeId,
+    pixmap: &mut Pixmap,
+    scale: f32,
+    caret_visible: bool,
+) {
+    let bg = ui
+        .get(window, p::BACKGROUND)
+        .as_brush()
+        .and_then(|b| b.solid_color())
+        .or_else(|| {
+            crate::resources::find_resource(ui, window, "SystemControlBackgroundAltHighBrush")
+                .and_then(|v| v.as_brush())
+                .and_then(|b| b.solid_color())
+        })
+        .unwrap_or(Color::WHITE);
+    pixmap.fill(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, 255));
+    let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
+    let mut r = Renderer {
+        ui,
+        pixmap,
+        caret_visible,
+        rect_masks: std::collections::HashMap::new(),
+        popup: None,
+    };
+    let state = State {
+        transform: SkTransform::from_scale(scale, scale),
+        alpha: 1.0,
+        clip_rect: (0, 0, w, h),
+        mask: None,
+    };
+    let children = ui.children(window).to_vec();
+    for c in children {
+        r.draw_node(c, &state);
+    }
+}
+
+/// Draws popup root `root` (shown in an OS window of its own) with its
+/// top-left corner at the pixmap origin.
+pub fn render_popup(ui: &Ui, root: NodeId, pixmap: &mut Pixmap, scale: f32, caret_visible: bool) {
+    pixmap.fill(tiny_skia::Color::WHITE);
+    let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
+    let b = ui.node(root).bounds;
+    let mut r = Renderer {
+        ui,
+        pixmap,
+        caret_visible,
+        rect_masks: std::collections::HashMap::new(),
+        popup: Some(root),
+    };
+    let state = State {
+        transform: SkTransform::from_scale(scale, scale).pre_translate(-b.x as f32, -b.y as f32),
+        alpha: 1.0,
+        clip_rect: (0, 0, w, h),
+        mask: None,
+    };
+    r.draw_node(root, &state);
+}
+
+fn sk_color(c: Color, alpha: f32) -> tiny_skia::Color {
+    tiny_skia::Color::from_rgba8(
+        c.r,
+        c.g,
+        c.b,
+        ((c.a as f32) * alpha.clamp(0.0, 1.0)).round() as u8,
+    )
+}
+
+fn paint_for(brush: &Brush, bounds: Rect, alpha: f32) -> Option<Paint<'static>> {
+    let mut paint = Paint {
+        anti_alias: true,
+        ..Paint::default()
+    };
+    match brush {
+        Brush::Solid { color, opacity } => {
+            if color.a == 0 || *opacity <= 0.0 {
+                return None;
+            }
+            paint.set_color(sk_color(*color, alpha * *opacity as f32));
+        }
+        Brush::Linear {
+            start,
+            end,
+            stops,
+            opacity,
+        } => {
+            let a = alpha * *opacity as f32;
+            let map = |pt: &Point| {
+                let rel = pt.x.abs() <= 1.0 && pt.y.abs() <= 1.0;
+                if rel {
+                    tiny_skia::Point::from_xy(
+                        (bounds.x + pt.x * bounds.width) as f32,
+                        (bounds.y + pt.y * bounds.height) as f32,
+                    )
+                } else {
+                    tiny_skia::Point::from_xy((bounds.x + pt.x) as f32, (bounds.y + pt.y) as f32)
+                }
+            };
+            let sk_stops: Vec<SkStop> = stops
+                .iter()
+                .map(|s| SkStop::new(s.offset as f32, sk_color(s.color, a)))
+                .collect();
+            if sk_stops.len() < 2 {
+                let c = stops.first().map(|s| s.color).unwrap_or(Color::TRANSPARENT);
+                paint.set_color(sk_color(c, a));
+            } else {
+                paint.shader = LinearGradient::new(
+                    map(start),
+                    map(end),
+                    sk_stops,
+                    SpreadMode::Pad,
+                    SkTransform::identity(),
+                )?;
+            }
+        }
+        Brush::Radial {
+            center,
+            radius_x,
+            radius_y,
+            stops,
+            opacity,
+        } => {
+            let a = alpha * *opacity as f32;
+            let c = tiny_skia::Point::from_xy(
+                (bounds.x + center.x * bounds.width) as f32,
+                (bounds.y + center.y * bounds.height) as f32,
+            );
+            let r = (radius_x * bounds.width).max(radius_y * bounds.height) as f32;
+            let sk_stops: Vec<SkStop> = stops
+                .iter()
+                .map(|s| SkStop::new(s.offset as f32, sk_color(s.color, a)))
+                .collect();
+            if sk_stops.len() < 2 || r <= 0.0 {
+                let c = stops.first().map(|s| s.color).unwrap_or(Color::TRANSPARENT);
+                paint.set_color(sk_color(c, a));
+            } else {
+                paint.shader = RadialGradient::new(
+                    c,
+                    c,
+                    r,
+                    sk_stops,
+                    SpreadMode::Pad,
+                    SkTransform::identity(),
+                )?;
+            }
+        }
+    }
+    Some(paint)
+}
+
+fn solid_paint(c: Color, alpha: f32) -> Paint<'static> {
+    let mut paint = Paint {
+        anti_alias: true,
+        ..Paint::default()
+    };
+    paint.set_color(sk_color(c, alpha));
+    paint
+}
+
+pub fn rounded_rect(r: Rect, cr: CornerRadius) -> Option<tiny_skia::Path> {
+    if r.width <= 0.0 || r.height <= 0.0 {
+        return None;
+    }
+    let max = (r.width.min(r.height) / 2.0).max(0.0);
+    let tl = cr.top_left.min(max) as f32;
+    let tr = cr.top_right.min(max) as f32;
+    let br = cr.bottom_right.min(max) as f32;
+    let bl = cr.bottom_left.min(max) as f32;
+    let (x, y, w, h) = (r.x as f32, r.y as f32, r.width as f32, r.height as f32);
+    if tl <= 0.0 && tr <= 0.0 && br <= 0.0 && bl <= 0.0 {
+        return Some(PathBuilder::from_rect(tiny_skia::Rect::from_xywh(
+            x, y, w, h,
+        )?));
+    }
+    const K: f32 = 0.552_284_8;
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + tl, y);
+    pb.line_to(x + w - tr, y);
+    if tr > 0.0 {
+        pb.cubic_to(
+            x + w - tr + tr * K,
+            y,
+            x + w,
+            y + tr - tr * K,
+            x + w,
+            y + tr,
+        );
+    }
+    pb.line_to(x + w, y + h - br);
+    if br > 0.0 {
+        pb.cubic_to(
+            x + w,
+            y + h - br + br * K,
+            x + w - br + br * K,
+            y + h,
+            x + w - br,
+            y + h,
+        );
+    }
+    pb.line_to(x + bl, y + h);
+    if bl > 0.0 {
+        pb.cubic_to(
+            x + bl - bl * K,
+            y + h,
+            x,
+            y + h - bl + bl * K,
+            x,
+            y + h - bl,
+        );
+    }
+    pb.line_to(x, y + tl);
+    if tl > 0.0 {
+        pb.cubic_to(x, y + tl - tl * K, x + tl - tl * K, y, x + tl, y);
+    }
+    pb.close();
+    pb.finish()
+}
+
+fn deflate_radius(cr: CornerRadius, t: Thickness) -> CornerRadius {
+    CornerRadius {
+        top_left: (cr.top_left - t.left.max(t.top) / 2.0).max(0.0),
+        top_right: (cr.top_right - t.right.max(t.top) / 2.0).max(0.0),
+        bottom_right: (cr.bottom_right - t.right.max(t.bottom) / 2.0).max(0.0),
+        bottom_left: (cr.bottom_left - t.left.max(t.bottom) / 2.0).max(0.0),
+    }
+}
+
+impl Renderer<'_> {
+    /// The mask a shape covering local `bounds` needs under `state`'s clip.
+    fn clip_for(&mut self, state: &State, bounds: Rect) -> Clip {
+        if state.mask.is_some() {
+            return Clip::Draw(state.mask.clone());
+        }
+        let c = state.clip_rect;
+        let d = device_rect(&state.transform, bounds);
+        if d.0 >= c.2 || d.1 >= c.3 || d.2 <= c.0 || d.3 <= c.1 || c.2 <= c.0 || c.3 <= c.1 {
+            return Clip::Hidden;
+        }
+        if d.0 >= c.0 && d.1 >= c.1 && d.2 <= c.2 && d.3 <= c.3 {
+            return Clip::Draw(None);
+        }
+        let (w, h) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
+        if c.0 <= 0 && c.1 <= 0 && c.2 >= w && c.3 >= h {
+            return Clip::Draw(None);
+        }
+        if let Some(m) = self.rect_masks.get(&c) {
+            return Clip::Draw(Some(m.clone()));
+        }
+        let mask = Mask::new(w as u32, h as u32).and_then(|mut m| {
+            let r = tiny_skia::Rect::from_ltrb(
+                c.0.max(0) as f32,
+                c.1.max(0) as f32,
+                c.2.min(w) as f32,
+                c.3.min(h) as f32,
+            )?;
+            m.fill_path(
+                &PathBuilder::from_rect(r),
+                FillRule::Winding,
+                false,
+                SkTransform::identity(),
+            );
+            Some(std::rc::Rc::new(m))
+        });
+        match mask {
+            Some(m) => {
+                self.rect_masks.insert(c, m.clone());
+                Clip::Draw(Some(m))
+            }
+            None => Clip::Hidden,
+        }
+    }
+
+    fn path_bounds(path: &tiny_skia::Path, outset: f64) -> Rect {
+        let b = path.bounds();
+        Rect::new(
+            b.x() as f64 - outset,
+            b.y() as f64 - outset,
+            b.width() as f64 + 2.0 * outset,
+            b.height() as f64 + 2.0 * outset,
+        )
+    }
+
+    fn fill_path(&mut self, path: &tiny_skia::Path, paint: &Paint, state: &State, rule: FillRule) {
+        if let Clip::Draw(mask) = self.clip_for(state, Self::path_bounds(path, 1.0)) {
+            self.pixmap
+                .fill_path(path, paint, rule, state.transform, mask.as_deref());
+        }
+    }
+
+    fn stroke_path(
+        &mut self,
+        path: &tiny_skia::Path,
+        paint: &Paint,
+        stroke: &Stroke,
+        state: &State,
+    ) {
+        let outset = stroke.width as f64 / 2.0 + stroke.miter_limit as f64;
+        if let Clip::Draw(mask) = self.clip_for(state, Self::path_bounds(path, outset)) {
+            self.pixmap
+                .stroke_path(path, paint, stroke, state.transform, mask.as_deref());
+        }
+    }
+
+    /// Background + border box in local coordinates.
+    fn draw_box(
+        &mut self,
+        size: Size,
+        bg: Option<Brush>,
+        border_brush: Option<Brush>,
+        bt: Thickness,
+        cr: CornerRadius,
+        state: &State,
+    ) {
+        let outer = Rect::from_size(size);
+        if let Some(bg) = bg {
+            if let (Some(path), Some(paint)) =
+                (rounded_rect(outer, cr), paint_for(&bg, outer, state.alpha))
+            {
+                self.fill_path(&path, &paint, state, FillRule::Winding);
+            }
+        }
+        if bt.is_zero() {
+            return;
+        }
+        let Some(bb) = border_brush else {
+            return;
+        };
+        let Some(paint) = paint_for(&bb, outer, state.alpha) else {
+            return;
+        };
+        if bt.is_uniform() {
+            let t = bt.left;
+            let inner = Rect::new(t / 2.0, t / 2.0, size.width - t, size.height - t);
+            if let Some(path) = rounded_rect(inner, deflate_radius(cr, bt)) {
+                let stroke = Stroke {
+                    width: t as f32,
+                    ..Stroke::default()
+                };
+                self.stroke_path(&path, &paint, &stroke, state);
+            }
+        } else {
+            let inner = outer.deflate(bt);
+            let mut pb = PathBuilder::new();
+            if let Some(o) = rounded_rect(outer, cr) {
+                pb.push_path(&o);
+            }
+            if let Some(i) = rounded_rect(inner, deflate_radius(cr, bt)) {
+                pb.push_path(&i);
+            }
+            if let Some(path) = pb.finish() {
+                self.fill_path(&path, &paint, state, FillRule::EvenOdd);
+            }
+        }
+    }
+
+    fn fill_rect(&mut self, r: Rect, color: Color, state: &State) {
+        if let Some(path) = rounded_rect(r, CornerRadius::default()) {
+            self.fill_path(
+                &path,
+                &solid_paint(color, state.alpha),
+                state,
+                FillRule::Winding,
+            );
+        }
+    }
+
+    fn fill_round(&mut self, r: Rect, radius: f64, color: Color, state: &State) {
+        if let Some(path) = rounded_rect(r, CornerRadius::uniform(radius)) {
+            self.fill_path(
+                &path,
+                &solid_paint(color, state.alpha),
+                state,
+                FillRule::Winding,
+            );
+        }
+    }
+
+    fn stroke_polyline(&mut self, pts: &[(f64, f64)], width: f64, color: Color, state: &State) {
+        let mut pb = PathBuilder::new();
+        for (i, (x, y)) in pts.iter().enumerate() {
+            if i == 0 {
+                pb.move_to(*x as f32, *y as f32);
+            } else {
+                pb.line_to(*x as f32, *y as f32);
+            }
+        }
+        if let Some(path) = pb.finish() {
+            let stroke = Stroke {
+                width: width as f32,
+                line_cap: tiny_skia::LineCap::Round,
+                line_join: tiny_skia::LineJoin::Round,
+                ..Stroke::default()
+            };
+            self.stroke_path(&path, &solid_paint(color, state.alpha), &stroke, state);
+        }
+    }
+
+    /// Draws a text layout at local position `at`.
+    fn draw_text(&mut self, layout: &text::TextLayout, at: Point, color: Color, state: &State) {
+        let t = state.transform;
+        let origin = (t.tx + at.x as f32 * t.sx, t.ty + at.y as f32 * t.sy);
+        let (w, h) = (self.pixmap.width(), self.pixmap.height());
+        let mut target = Target {
+            data: self.pixmap.data_mut(),
+            width: w,
+            height: h,
+            clip: state.clip_rect,
+        };
+        text::draw(&mut target, layout, origin, t.sx, color, state.alpha);
+    }
+
+    fn foreground(&self, id: NodeId) -> Color {
+        self.ui
+            .get(id, p::FOREGROUND)
+            .as_brush()
+            .map(|b| b.approx_color())
+            .unwrap_or_else(|| {
+                theme_color(
+                    self.ui,
+                    id,
+                    "SystemControlForegroundBaseHighBrush",
+                    Color::BLACK,
+                )
+            })
+    }
+
+    fn draw_node(&mut self, id: NodeId, parent: &State) {
+        let ui = self.ui;
+        let Some(node) = ui.try_node(id) else {
+            return;
+        };
+        if node.state.os_popup && self.popup != Some(id) {
+            return;
+        }
+        if !ui.get_bool(id, p::IS_VISIBLE) {
+            return;
+        }
+        let bounds = node.bounds;
+        if bounds.width <= 0.0 && bounds.height <= 0.0 && node.children.is_empty() {
+            return;
+        }
+        let opacity = ui.get_f64(id, p::OPACITY);
+        let opacity = if opacity.is_finite() {
+            opacity as f32
+        } else {
+            1.0
+        };
+        if opacity <= 0.0 {
+            return;
+        }
+        let mut state = parent.clone();
+        state.alpha *= opacity;
+        state.transform = state
+            .transform
+            .pre_translate(bounds.x as f32, bounds.y as f32);
+        if let Value::Transform(t) = ui.get(id, p::RENDER_TRANSFORM) {
+            let origin = match ui.get(id, p::RENDER_TRANSFORM_ORIGIN) {
+                Value::Point(pt) => pt,
+                _ => Point::new(0.5, 0.5),
+            };
+            let ox = origin.x * bounds.width;
+            let oy = origin.y * bounds.height;
+            let m = t.matrix();
+            let skm = SkTransform::from_row(
+                m.m11 as f32,
+                m.m12 as f32,
+                m.m21 as f32,
+                m.m22 as f32,
+                m.dx as f32,
+                m.dy as f32,
+            );
+            state.transform = state
+                .transform
+                .pre_translate(ox as f32, oy as f32)
+                .pre_concat(skm)
+                .pre_translate(-ox as f32, -oy as f32);
+        }
+        // Cull subtrees entirely outside the clip.
+        let dev = device_rect(&state.transform, Rect::from_size(bounds.size()));
+        let culled = dev.0 >= state.clip_rect.2
+            || dev.1 >= state.clip_rect.3
+            || dev.2 <= state.clip_rect.0
+            || dev.3 <= state.clip_rect.1;
+        let kind = node.kind;
+        if culled && kind != Kind::OverlayLayer && !matches!(kind, Kind::Canvas) {
+            return;
+        }
+        let clip =
+            ui.get_bool(id, p::CLIP_TO_BOUNDS) || matches!(kind, Kind::ScrollContentPresenter);
+        if clip {
+            let cr = if kind == Kind::Border
+                || kind == Kind::ContentPresenter
+                || kind == Kind::TableView
+            {
+                ui.get_corner_radius(id, p::CORNER_RADIUS)
+            } else {
+                CornerRadius::default()
+            };
+            self.push_clip(&mut state, Rect::from_size(bounds.size()), cr);
+        }
+        let size = bounds.size();
+        self.draw_self(id, kind, size, &state);
+        // Children in z-order.
+        let mut children: Vec<NodeId> = node.children.clone();
+        if children
+            .iter()
+            .any(|c| ui.get(*c, p::ZINDEX).as_i64().unwrap_or(0) != 0)
+        {
+            children.sort_by_key(|c| ui.get(*c, p::ZINDEX).as_i64().unwrap_or(0));
+        }
+        if kind == Kind::LayoutTransform {
+            // Children are laid out untransformed; draw them transformed,
+            // their transformed bounds at the control's origin.
+            let m = layout::layout_transform(ui, id);
+            if !m.is_identity() {
+                let child = children
+                    .first()
+                    .map(|c| ui.node(*c).bounds)
+                    .unwrap_or_default();
+                let bb = m.transform_rect(&Rect::from_size(child.size()));
+                let mut st = state.clone();
+                st.transform = st
+                    .transform
+                    .pre_translate(-bb.x as f32, -bb.y as f32)
+                    .pre_concat(m.to_skia());
+                for c in children {
+                    self.draw_node(c, &st);
+                }
+                self.draw_over(id, kind, size, &state);
+                return;
+            }
+        }
+        if kind == Kind::Viewbox {
+            let s = ui.node(id).state.offset;
+            let vp = ui.node(id).state.viewport;
+            let mut st = state.clone();
+            st.transform = st
+                .transform
+                .pre_translate(
+                    ((size.width - vp.width) / 2.0) as f32,
+                    ((size.height - vp.height) / 2.0) as f32,
+                )
+                .pre_scale(s.x as f32, s.y as f32);
+            for c in children {
+                self.draw_node(c, &st);
+            }
+        } else {
+            for c in children {
+                self.draw_node(c, &state);
+            }
+        }
+        self.draw_over(id, kind, size, &state);
+    }
+
+    fn push_clip(&mut self, state: &mut State, r: Rect, cr: CornerRadius) {
+        let dev = device_rect(&state.transform, r);
+        let c = state.clip_rect;
+        state.clip_rect = (
+            dev.0.max(c.0),
+            dev.1.max(c.1),
+            dev.2.min(c.2),
+            dev.3.min(c.3),
+        );
+        let axis_aligned = state.transform.kx == 0.0 && state.transform.ky == 0.0;
+        if !axis_aligned || !cr.is_zero() || state.mask.is_some() {
+            let Some(mut mask) = (match &state.mask {
+                Some(m) => Some((**m).clone()),
+                None => {
+                    let mut m = Mask::new(self.pixmap.width(), self.pixmap.height());
+                    if let Some(m2) = m.as_mut() {
+                        let full = PathBuilder::from_rect(
+                            tiny_skia::Rect::from_xywh(
+                                0.0,
+                                0.0,
+                                self.pixmap.width() as f32,
+                                self.pixmap.height() as f32,
+                            )
+                            .unwrap(),
+                        );
+                        m2.fill_path(&full, FillRule::Winding, false, SkTransform::identity());
+                    }
+                    m
+                }
+            }) else {
+                return;
+            };
+            if let Some(path) = rounded_rect(r, cr) {
+                mask.intersect_path(&path, FillRule::Winding, true, state.transform);
+            }
+            state.mask = Some(std::rc::Rc::new(mask));
+        }
+    }
+
+    fn draw_self(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
+        let ui = self.ui;
+        let has_template = ui.node(id).state.template_root.is_some();
+        let box_props = || {
+            (
+                ui.get_brush(id, p::BACKGROUND),
+                ui.get_brush(id, p::BORDER_BRUSH),
+                ui.get_thickness(id, p::BORDER_THICKNESS),
+                ui.get_corner_radius(id, p::CORNER_RADIUS),
+            )
+        };
+        if has_template {
+            return;
+        }
+        match kind {
+            Kind::Border
+            | Kind::ContentPresenter
+            | Kind::ContentControl
+            | Kind::UserControl
+            | Kind::Label
+            | Kind::ListBoxItem
+            | Kind::ComboBoxItem
+            | Kind::TableViewCell
+            | Kind::TableViewRow
+            | Kind::TableViewHeader
+            | Kind::TableView
+            | Kind::ListBox
+            | Kind::ItemsControl
+            | Kind::TreeView
+            | Kind::TabItem
+            | Kind::TabControl
+            | Kind::Expander
+            | Kind::HeaderedContentControl
+            | Kind::ScrollViewer
+            | Kind::Button
+            | Kind::ToggleButton
+            | Kind::RepeatButton
+            | Kind::Thumb
+            | Kind::GridSplitter
+            | Kind::Menu
+            | Kind::NativeMenuBar
+            | Kind::ToolTip
+            | Kind::Spinner
+            | Kind::SplitView => {
+                let (bg, bb, bt, cr) = box_props();
+                self.draw_box(size, bg, bb, bt, cr, state);
+            }
+            Kind::Panel
+            | Kind::StackPanel
+            | Kind::DockPanel
+            | Kind::Grid
+            | Kind::WrapPanel
+            | Kind::Canvas
+            | Kind::UniformGrid
+            | Kind::RelativePanel
+            | Kind::FlexPanel
+            | Kind::TextBlock => {
+                if let Some(bg) = ui.get_brush(id, p::BACKGROUND) {
+                    self.draw_box(
+                        size,
+                        Some(bg),
+                        None,
+                        Thickness::default(),
+                        CornerRadius::default(),
+                        state,
+                    );
+                }
+            }
+            Kind::Window => {}
+            _ => {}
+        }
+        match kind {
+            Kind::TextBlock => self.draw_text_block(id, size, state),
+            Kind::TextBox => self.draw_text_box(id, size, state),
+            Kind::Image => self.draw_image(id, size, state),
+            Kind::PixelSurface => self.draw_pixel_surface(id, size, state),
+            Kind::Rectangle
+            | Kind::Ellipse
+            | Kind::Path
+            | Kind::Line
+            | Kind::Polygon
+            | Kind::Polyline
+            | Kind::Arc
+            | Kind::Sector
+            | Kind::PathIcon => self.draw_shape(id, kind, size, state),
+            Kind::ProgressBar => self.draw_progress(id, size, state),
+            Kind::Slider => self.draw_slider(id, size, state),
+            Kind::ToggleSwitch => self.draw_toggle_switch(id, size, state),
+            Kind::ComboBox => {
+                let (bg, bb, bt, cr) = box_props();
+                self.draw_box(size, bg, bb, bt, cr, state);
+                let fg = self.foreground(id);
+                let cx = size.width - 18.0;
+                let cy = size.height / 2.0;
+                self.stroke_polyline(
+                    &[(cx - 4.5, cy - 2.0), (cx, cy + 2.5), (cx + 4.5, cy - 2.0)],
+                    1.3,
+                    fg,
+                    state,
+                );
+            }
+            Kind::Separator => {
+                let c = ui
+                    .get_brush(id, p::BACKGROUND)
+                    .map(|b| b.approx_color())
+                    .unwrap_or_else(|| {
+                        theme_color(
+                            ui,
+                            id,
+                            "SystemControlForegroundBaseLowBrush",
+                            Color::rgba(0, 0, 0, 0x33),
+                        )
+                    });
+                self.fill_rect(Rect::from_size(size), c, state);
+            }
+            Kind::Expander => {
+                let fg = self.foreground(id);
+                let pad = ui.get_thickness(id, p::PADDING);
+                let cy = pad.top + 16.0;
+                let cx = pad.left + 16.0;
+                if ui.get_bool(id, p::IS_EXPANDED) {
+                    self.stroke_polyline(
+                        &[(cx - 4.5, cy - 2.0), (cx, cy + 2.5), (cx + 4.5, cy - 2.0)],
+                        1.3,
+                        fg,
+                        state,
+                    );
+                } else {
+                    self.stroke_polyline(
+                        &[(cx - 2.0, cy - 4.5), (cx + 2.5, cy), (cx - 2.0, cy + 4.5)],
+                        1.3,
+                        fg,
+                        state,
+                    );
+                }
+            }
+            Kind::TreeViewItem => self.draw_tree_item(id, size, state),
+            Kind::MenuItem => self.draw_menu_item(id, size, state),
+            Kind::NumericUpDown => {
+                let (bg, bb, bt, cr) = box_props();
+                self.draw_box(size, bg, bb, bt, cr, state);
+                let style = text_style(ui, id);
+                let l = text::layout(
+                    &layout::numeric_text(ui, id),
+                    &style,
+                    f64::INFINITY,
+                    false,
+                    text::Trimming::None,
+                    0,
+                );
+                let pad = ui.get_thickness(id, p::PADDING).add(bt);
+                let fg = self.foreground(id);
+                self.draw_text(
+                    &l,
+                    Point::new(pad.left, (size.height - l.size.height) / 2.0),
+                    fg,
+                    state,
+                );
+                let cx = size.width - 16.0;
+                self.stroke_polyline(
+                    &[
+                        (cx - 4.0, size.height / 2.0 - 3.0),
+                        (cx, size.height / 2.0 - 7.0),
+                        (cx + 4.0, size.height / 2.0 - 3.0),
+                    ],
+                    1.2,
+                    fg,
+                    state,
+                );
+                self.stroke_polyline(
+                    &[
+                        (cx - 4.0, size.height / 2.0 + 3.0),
+                        (cx, size.height / 2.0 + 7.0),
+                        (cx + 4.0, size.height / 2.0 + 3.0),
+                    ],
+                    1.2,
+                    fg,
+                    state,
+                );
+            }
+            _ => {}
+        }
+    }
+
+    /// Decorations drawn above children (scroll bars, focus).
+    fn draw_over(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
+        if kind == Kind::ScrollViewer {
+            self.draw_scrollbars(id, size, state);
+        }
+        let ui = self.ui;
+        if ui.has_pseudo(id, pseudo::FOCUS_VISIBLE) && kind != Kind::TextBox {
+            let c = theme_color(
+                ui,
+                id,
+                "SystemControlFocusVisualPrimaryBrush",
+                Color::rgba(0, 0, 0, 0xCC),
+            );
+            let cr = ui.get_corner_radius(id, p::CORNER_RADIUS);
+            if let Some(path) = rounded_rect(
+                Rect::new(-1.0, -1.0, size.width + 2.0, size.height + 2.0),
+                cr,
+            ) {
+                let stroke = Stroke {
+                    width: 2.0,
+                    ..Stroke::default()
+                };
+                self.stroke_path(&path, &solid_paint(c, state.alpha), &stroke, state);
+            }
+        }
+    }
+
+    fn draw_text_block(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let pad = ui.get_thickness(id, p::PADDING);
+        let inner = Rect::from_size(size).deflate(pad);
+        let layout = text_layout(ui, id, inner.width);
+        let fg = self.foreground(id);
+        let align = ui.get_i64(id, p::TEXT_ALIGNMENT);
+        // SelectableTextBlock selection.
+        let s = &ui.node(id).state;
+        if let Some(anchor) = s.selection_anchor.filter(|a| *a != s.caret) {
+            let (a, b) = (anchor.min(s.caret), anchor.max(s.caret));
+            let (ba, bb) = (
+                text::byte_of_char(&layout.text, a),
+                text::byte_of_char(&layout.text, b),
+            );
+            let x0 = match align {
+                1 if layout.lines.len() <= 1 => inner.x + (inner.width - layout.size.width) / 2.0,
+                2 | 4 if layout.lines.len() <= 1 => inner.x + inner.width - layout.size.width,
+                _ => inner.x,
+            };
+            let sel = ui
+                .get_brush(id, p::SELECTION_BRUSH)
+                .map(|b| b.approx_color())
+                .unwrap_or_else(|| {
+                    theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4))
+                        .with_alpha_factor(0.4)
+                });
+            for r in layout.range_rects(ba, bb) {
+                self.fill_rect(r.translate(x0, inner.y), sel, state);
+            }
+        }
+        if layout.lines.len() <= 1 {
+            let x = match align {
+                1 => inner.x + (inner.width - layout.size.width) / 2.0,
+                2 | 4 => inner.x + inner.width - layout.size.width,
+                _ => inner.x,
+            };
+            self.draw_text(&layout, Point::new(x, inner.y), fg, state);
+        } else {
+            // Per-line alignment.
+            for line in &layout.lines {
+                let x = match align {
+                    1 => inner.x + (inner.width - line.width) / 2.0,
+                    2 | 4 => inner.x + inner.width - line.width,
+                    _ => inner.x,
+                };
+                let single = text::TextLayout {
+                    text: layout.text.clone(),
+                    shown: layout.shown.clone(),
+                    size: Size::new(line.width, line.height),
+                    lines: vec![text::Line {
+                        top: line.top,
+                        baseline: line.baseline,
+                        height: line.height,
+                        width: line.width,
+                        glyphs: line.glyphs.clone(),
+                        start: line.start,
+                        end: line.end,
+                    }],
+                    line_height: layout.line_height,
+                };
+                self.draw_text(&single, Point::new(x, inner.y), fg, state);
+            }
+        }
+        let deco = ui.get(id, p::TEXT_DECORATIONS);
+        if deco.as_i64() == Some(1) || deco.as_str().is_some_and(|s| s.contains("Underline")) {
+            for line in &layout.lines {
+                let y = inner.y + line.baseline + 2.0;
+                self.fill_rect(Rect::new(inner.x, y, line.width, 1.0), fg, state);
+            }
+        }
+    }
+
+    fn draw_text_box(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let (bg, bb, bt, cr) = (
+            ui.get_brush(id, p::BACKGROUND),
+            ui.get_brush(id, p::BORDER_BRUSH),
+            ui.get_thickness(id, p::BORDER_THICKNESS),
+            ui.get_corner_radius(id, p::CORNER_RADIUS),
+        );
+        self.draw_box(size, bg, bb, bt, cr, state);
+        let focused = ui.has_pseudo(id, pseudo::FOCUS);
+        if focused && !bt.is_zero() {
+            // Fluent focus underline.
+            let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+            self.fill_rect(
+                Rect::new(
+                    cr.bottom_left.min(4.0),
+                    size.height - 2.0,
+                    size.width - 2.0 * cr.bottom_left.min(4.0),
+                    2.0,
+                ),
+                accent,
+                state,
+            );
+        }
+        let inset = ui.get_thickness(id, p::PADDING).add(bt);
+        let inner = Rect::from_size(size).deflate(inset);
+        let mut st = state.clone();
+        self.push_clip(&mut st, inner, CornerRadius::default());
+        let text = display_text(ui, id);
+        let layout = text_layout(ui, id, inner.width);
+        let scroll_x = ui.node(id).state.scroll_x;
+        let multiline = layout.lines.len() > 1 || ui.get_bool(id, p::ACCEPTS_RETURN);
+        let y0 = if multiline {
+            inner.y
+        } else {
+            match ui
+                .get(id, p::VERTICAL_CONTENT_ALIGNMENT)
+                .as_i64()
+                .unwrap_or(1)
+            {
+                1 => inner.y,
+                3 => inner.bottom() - layout.size.height,
+                _ => inner.y + (inner.height - layout.line_height) / 2.0,
+            }
+        };
+        let origin = Point::new(inner.x - scroll_x, y0);
+        if text.is_empty() {
+            if let Value::Str(w) = ui.get(id, p::WATERMARK) {
+                let l = text::layout(
+                    &w,
+                    &text_style(ui, id),
+                    inner.width,
+                    false,
+                    text::Trimming::Character,
+                    0,
+                );
+                let c = theme_color(
+                    ui,
+                    id,
+                    "SystemControlPageTextBaseMediumBrush",
+                    Color::rgba(0, 0, 0, 0x99),
+                );
+                let fg = self.foreground(id);
+                let c = Color::rgba(fg.r, fg.g, fg.b, (c.a as f64 * 0.6).max(90.0) as u8);
+                self.draw_text(&l, origin, c, &st);
+            }
+        }
+        // Selection.
+        let s = &ui.node(id).state;
+        if let Some(anchor) = s.selection_anchor {
+            let (a, b) = (anchor.min(s.caret), anchor.max(s.caret));
+            if a != b && focused {
+                let (ba, bb2) = (text::byte_of_char(&text, a), text::byte_of_char(&text, b));
+                let sel = ui
+                    .get_brush(id, p::SELECTION_BRUSH)
+                    .map(|b| b.approx_color())
+                    .unwrap_or_else(|| {
+                        theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4))
+                            .with_alpha_factor(0.4)
+                    });
+                for r in layout.range_rects(ba, bb2) {
+                    self.fill_rect(r.translate(origin.x, origin.y), sel, &st);
+                }
+            }
+        }
+        let fg = self.foreground(id);
+        self.draw_text(&layout, origin, fg, &st);
+        // IME composition: underlined at the caret.
+        let mut caret_extra = 0;
+        if let Some((pre, cursor)) = &ui.node(id).state.preedit {
+            let start = text::byte_of_char(&text, ui.node(id).state.caret).min(text.len());
+            for r in layout.range_rects(start, start + pre.len()) {
+                let r = r.translate(origin.x, origin.y);
+                self.fill_rect(Rect::new(r.x, r.bottom() - 1.0, r.width, 1.0), fg, &st);
+            }
+            if let Some((a, b)) = cursor.filter(|(a, b)| a != b) {
+                for r in layout.range_rects(start + a, start + b) {
+                    let r = r.translate(origin.x, origin.y);
+                    self.fill_rect(Rect::new(r.x, r.bottom() - 2.0, r.width, 2.0), fg, &st);
+                }
+            }
+            caret_extra = cursor.map_or(pre.len(), |c| c.1.min(pre.len()));
+        }
+        if focused && self.caret_visible && !ui.get_bool(id, p::IS_READ_ONLY) {
+            let caret = ui.node(id).state.caret;
+            let (li, x) = layout.caret_position(text::byte_of_char(&text, caret) + caret_extra);
+            let top = layout.lines.get(li).map(|l| l.top).unwrap_or(0.0);
+            let c = ui
+                .get_brush(id, p::CARET_BRUSH)
+                .map(|b| b.approx_color())
+                .unwrap_or(fg);
+            self.fill_rect(
+                Rect::new(
+                    origin.x + x,
+                    origin.y + top + 1.0,
+                    1.0,
+                    layout.line_height - 2.0,
+                ),
+                c,
+                &st,
+            );
+        }
+    }
+
+    fn draw_image(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let Value::Image(img) = ui.get(id, p::SOURCE) else {
+            return;
+        };
+        let natural = Size::new(img.width as f64, img.height as f64);
+        let (sx, sy) = layout::stretch_scale(ui.get_i64(id, p::STRETCH), natural, size);
+        let w = natural.width * sx;
+        let h = natural.height * sy;
+        let x = (size.width - w) / 2.0;
+        let y = (size.height - h) / 2.0;
+        let t = state
+            .transform
+            .pre_translate(x as f32, y as f32)
+            .pre_scale(sx as f32, sy as f32);
+        let paint = PixmapPaint {
+            opacity: state.alpha,
+            quality: tiny_skia::FilterQuality::Bilinear,
+            ..PixmapPaint::default()
+        };
+        let mut st = state.clone();
+        self.push_clip(&mut st, Rect::from_size(size), CornerRadius::default());
+        let drawn = Rect::new(x, y, w, h);
+        if let Clip::Draw(mask) = self.clip_for(&st, drawn) {
+            self.pixmap
+                .draw_pixmap(0, 0, img.pixmap.as_ref(), &paint, t, mask.as_deref());
+        }
+    }
+
+    fn draw_pixel_surface(&mut self, id: NodeId, size: Size, state: &State) {
+        let mut st = state.clone();
+        let bounds = Rect::from_size(size);
+        self.push_clip(&mut st, bounds, CornerRadius::default());
+        crate::pixel::read_surface(id, |s| {
+            if let Some(c) = s.backdrop {
+                self.fill_rect(bounds, c, &st);
+            }
+            for layer in &s.layers {
+                let Some(pixmap) = &layer.pixmap else {
+                    continue;
+                };
+                if layer.opacity <= 0.0 {
+                    continue;
+                }
+                let dest = if layer.fill {
+                    bounds
+                } else {
+                    layer.destination
+                };
+                if dest.width <= 0.0 || dest.height <= 0.0 {
+                    continue;
+                }
+                let sx = dest.width / pixmap.width() as f64;
+                let sy = dest.height / pixmap.height() as f64;
+                let t = st
+                    .transform
+                    .pre_translate(dest.x as f32, dest.y as f32)
+                    .pre_scale(sx as f32, sy as f32);
+                let quality = match layer.interpolation {
+                    1 => tiny_skia::FilterQuality::Nearest,
+                    4 => tiny_skia::FilterQuality::Bicubic,
+                    _ => tiny_skia::FilterQuality::Bilinear,
+                };
+                let paint = PixmapPaint {
+                    opacity: st.alpha * layer.opacity as f32,
+                    quality,
+                    ..PixmapPaint::default()
+                };
+                if let Clip::Draw(mask) = self.clip_for(&st, dest) {
+                    self.pixmap
+                        .draw_pixmap(0, 0, pixmap.as_ref(), &paint, t, mask.as_deref());
+                }
+            }
+        });
+    }
+
+    fn draw_shape(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
+        let ui = self.ui;
+        let fill = if kind == Kind::PathIcon {
+            Some(Brush::solid(self.foreground(id)))
+        } else {
+            ui.get_brush(id, p::FILL)
+        };
+        let stroke_brush = ui.get_brush(id, p::STROKE);
+        let st = ui.get_f64(id, p::STROKE_THICKNESS);
+        let st = if st.is_finite() { st } else { 1.0 };
+        let half = st / 2.0;
+        let path = match kind {
+            Kind::Rectangle => {
+                let rx = ui.get_f64(id, p::RADIUS_X);
+                let r = if rx.is_finite() { rx } else { 0.0 };
+                let rect = if stroke_brush.is_some() {
+                    Rect::new(half, half, size.width - st, size.height - st)
+                } else {
+                    Rect::from_size(size)
+                };
+                rounded_rect(rect, CornerRadius::uniform(r))
+            }
+            Kind::Ellipse => {
+                let inset = if stroke_brush.is_some() { half } else { 0.0 };
+                let g = crate::geometry::Geometry::ellipse(
+                    Point::new(size.width / 2.0, size.height / 2.0),
+                    (size.width / 2.0 - inset).max(0.0),
+                    (size.height / 2.0 - inset).max(0.0),
+                );
+                g.to_skia(|p| p)
+            }
+            Kind::Path | Kind::PathIcon => match ui.get(id, p::DATA) {
+                Value::Geometry(g) => {
+                    let b = g.bounds();
+                    let stretch = if kind == Kind::PathIcon {
+                        2
+                    } else {
+                        ui.get_i64(id, p::STRETCH)
+                    };
+                    let stretch = if kind == Kind::Path
+                        && !ui.has_local(id, p::STRETCH)
+                        && ui.get_set_value(id, p::STRETCH).is_none()
+                    {
+                        0
+                    } else {
+                        stretch
+                    };
+                    if stretch == 0 || b.width <= 0.0 && b.height <= 0.0 {
+                        g.to_skia(|p| p)
+                    } else {
+                        let avail =
+                            Size::new((size.width - st).max(0.0), (size.height - st).max(0.0));
+                        let (sx, sy) = layout::stretch_scale(
+                            stretch,
+                            Size::new(b.width.max(1e-6), b.height.max(1e-6)),
+                            avail,
+                        );
+                        let ox = (size.width - b.width * sx) / 2.0;
+                        let oy = (size.height - b.height * sy) / 2.0;
+                        g.to_skia(|p| Point::new((p.x - b.x) * sx + ox, (p.y - b.y) * sy + oy))
+                    }
+                }
+                _ => None,
+            },
+            Kind::Arc | Kind::Sector => {
+                let inset = if stroke_brush.is_some() { half } else { 0.0 };
+                let g = crate::geometry::Geometry::arc(
+                    Point::new(size.width / 2.0, size.height / 2.0),
+                    (size.width / 2.0 - inset).max(0.0),
+                    (size.height / 2.0 - inset).max(0.0),
+                    ui.get_f64(id, p::START_ANGLE),
+                    ui.get_f64(id, p::SWEEP_ANGLE),
+                    kind == Kind::Sector,
+                );
+                g.to_skia(|p| p)
+            }
+            Kind::Line => {
+                let a = match ui.get(id, p::START_POINT) {
+                    Value::Point(p) => p,
+                    _ => Point::default(),
+                };
+                let b = match ui.get(id, p::END_POINT) {
+                    Value::Point(p) => p,
+                    _ => Point::default(),
+                };
+                let mut pb = PathBuilder::new();
+                pb.move_to(a.x as f32, a.y as f32);
+                pb.line_to(b.x as f32, b.y as f32);
+                pb.finish()
+            }
+            Kind::Polygon | Kind::Polyline => match ui.get(id, p::POINTS) {
+                Value::Any(a) => a.downcast_ref::<Vec<Point>>().and_then(|pts| {
+                    let mut pb = PathBuilder::new();
+                    for (i, pt) in pts.iter().enumerate() {
+                        if i == 0 {
+                            pb.move_to(pt.x as f32, pt.y as f32);
+                        } else {
+                            pb.line_to(pt.x as f32, pt.y as f32);
+                        }
+                    }
+                    if kind == Kind::Polygon {
+                        pb.close();
+                    }
+                    pb.finish()
+                }),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(path) = path else {
+            return;
+        };
+        let bounds = Rect::from_size(size);
+        if let Some(fill) = fill {
+            if let Some(paint) = paint_for(&fill, bounds, state.alpha) {
+                let rule = match ui.get(id, p::DATA) {
+                    Value::Geometry(g) if g.even_odd => FillRule::EvenOdd,
+                    _ => FillRule::Winding,
+                };
+                self.fill_path(&path, &paint, state, rule);
+            }
+        }
+        if let Some(sb) = stroke_brush {
+            if st > 0.0 {
+                if let Some(paint) = paint_for(&sb, bounds, state.alpha) {
+                    let mut stroke = Stroke {
+                        width: st as f32,
+                        ..Stroke::default()
+                    };
+                    stroke.line_cap = match ui.get_i64(id, p::STROKE_LINE_CAP) {
+                        1 => tiny_skia::LineCap::Round,
+                        2 => tiny_skia::LineCap::Square,
+                        _ => tiny_skia::LineCap::Butt,
+                    };
+                    stroke.line_join = match ui.get_i64(id, p::STROKE_JOIN) {
+                        0 => tiny_skia::LineJoin::Bevel,
+                        2 => tiny_skia::LineJoin::Round,
+                        _ => tiny_skia::LineJoin::Miter,
+                    };
+                    if let Value::Any(a) = ui.get(id, p::STROKE_DASH_ARRAY) {
+                        if let Some(d) = a.downcast_ref::<Vec<f64>>() {
+                            let dashes: Vec<f32> = d.iter().map(|v| (*v * st) as f32).collect();
+                            if dashes.len() >= 2 && dashes.len() % 2 == 0 {
+                                stroke.dash = tiny_skia::StrokeDash::new(dashes, 0.0);
+                            }
+                        }
+                    }
+                    self.stroke_path(&path, &paint, &stroke, state);
+                }
+            }
+        }
+    }
+
+    fn range_fraction(&self, id: NodeId) -> f64 {
+        let ui = self.ui;
+        let min = ui.get_f64(id, p::MINIMUM);
+        let max = ui.get_f64(id, p::MAXIMUM);
+        let v = ui.get_f64(id, p::VALUE);
+        let (min, max, v) = (
+            if min.is_finite() { min } else { 0.0 },
+            if max.is_finite() { max } else { 100.0 },
+            if v.is_finite() { v } else { 0.0 },
+        );
+        if max <= min {
+            0.0
+        } else {
+            ((v - min) / (max - min)).clamp(0.0, 1.0)
+        }
+    }
+
+    fn draw_progress(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+        let cr = ui.get_corner_radius(id, p::CORNER_RADIUS);
+        let radius = if cr.is_zero() { 2.0 } else { cr.top_left };
+        let track = ui
+            .get_brush(id, p::BACKGROUND)
+            .map(|b| b.approx_color())
+            .unwrap_or_else(|| {
+                theme_color(
+                    ui,
+                    id,
+                    "SystemControlBackgroundBaseLowBrush",
+                    Color::rgba(0, 0, 0, 0x33),
+                )
+            });
+        let fill = ui
+            .get_brush(id, p::FOREGROUND)
+            .filter(|_| ui.get_set_value(id, p::FOREGROUND).is_some())
+            .map(|b| b.approx_color())
+            .unwrap_or_else(|| theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4)));
+        let text_h = if ui.get_bool(id, p::SHOW_PROGRESS_TEXT) {
+            0.0
+        } else {
+            0.0
+        };
+        let bar = Rect::new(0.0, 0.0, size.width, size.height - text_h);
+        self.fill_round(bar, radius, track, state);
+        if ui.get_bool(id, p::IS_INDETERMINATE) {
+            let t = crate::platform::animation_time();
+            let w = bar.width * 0.3;
+            let x = ((t * 0.6).fract() * (bar.width + w)) - w;
+            let r = Rect::new(
+                x.max(0.0),
+                0.0,
+                (x + w).min(bar.width) - x.max(0.0),
+                bar.height,
+            );
+            if r.width > 0.0 {
+                self.fill_round(r, radius, fill, state);
+            }
+            crate::platform::request_animation_frame();
+            return;
+        }
+        let frac = self.range_fraction(id);
+        let r = if horizontal {
+            Rect::new(0.0, 0.0, bar.width * frac, bar.height)
+        } else {
+            Rect::new(0.0, bar.height * (1.0 - frac), bar.width, bar.height * frac)
+        };
+        if r.width > 0.0 && r.height > 0.0 {
+            self.fill_round(r, radius, fill, state);
+        }
+        if ui.get_bool(id, p::SHOW_PROGRESS_TEXT) {
+            let fmt = ui.get(id, p::PROGRESS_TEXT_FORMAT);
+            let pct = format!("{:.0}%", frac * 100.0);
+            let s = match fmt.as_str() {
+                Some(f) if !f.is_empty() => {
+                    crate::binding::format_string(f, &[ui.get(id, p::VALUE), ui.get(id, p::VALUE)])
+                }
+                _ => pct,
+            };
+            let l = text::layout(
+                &s,
+                &text_style(ui, id),
+                f64::INFINITY,
+                false,
+                text::Trimming::None,
+                0,
+            );
+            let fg = self.foreground(id);
+            self.draw_text(
+                &l,
+                Point::new(
+                    (size.width - l.size.width) / 2.0,
+                    (size.height - l.size.height) / 2.0,
+                ),
+                fg,
+                state,
+            );
+        }
+    }
+
+    fn draw_slider(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+        let frac = self.range_fraction(id);
+        let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+        let track = theme_color(
+            ui,
+            id,
+            "SystemControlForegroundBaseMediumLowBrush",
+            Color::rgba(0, 0, 0, 0x66),
+        );
+        let enabled = !ui.has_pseudo(id, pseudo::DISABLED);
+        let accent = if enabled { accent } else { track };
+        if horizontal {
+            let y = size.height / 2.0;
+            let x0 = 10.0;
+            let w = (size.width - 20.0).max(0.0);
+            self.fill_round(Rect::new(x0, y - 2.0, w, 4.0), 2.0, track, state);
+            self.fill_round(Rect::new(x0, y - 2.0, w * frac, 4.0), 2.0, accent, state);
+            let cx = x0 + w * frac;
+            self.fill_round(
+                Rect::new(cx - 10.0, y - 10.0, 20.0, 20.0),
+                10.0,
+                Color::WHITE,
+                state,
+            );
+            self.fill_round(Rect::new(cx - 6.0, y - 6.0, 12.0, 12.0), 6.0, accent, state);
+        } else {
+            let x = size.width / 2.0;
+            let y0 = 10.0;
+            let h = (size.height - 20.0).max(0.0);
+            self.fill_round(Rect::new(x - 2.0, y0, 4.0, h), 2.0, track, state);
+            self.fill_round(
+                Rect::new(x - 2.0, y0 + h * (1.0 - frac), 4.0, h * frac),
+                2.0,
+                accent,
+                state,
+            );
+            let cy = y0 + h * (1.0 - frac);
+            self.fill_round(
+                Rect::new(x - 10.0, cy - 10.0, 20.0, 20.0),
+                10.0,
+                Color::WHITE,
+                state,
+            );
+            self.fill_round(Rect::new(x - 6.0, cy - 6.0, 12.0, 12.0), 6.0, accent, state);
+        }
+    }
+
+    fn draw_toggle_switch(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let on = ui.get(id, p::IS_CHECKED).as_bool() == Some(true);
+        let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+        let fg = self.foreground(id);
+        let y = (size.height - 20.0) / 2.0;
+        let track = Rect::new(0.0, y, 40.0, 20.0);
+        if on {
+            self.fill_round(track, 10.0, accent, state);
+            self.fill_round(
+                Rect::new(24.0, y + 4.0, 12.0, 12.0),
+                6.0,
+                Color::WHITE,
+                state,
+            );
+        } else {
+            if let Some(path) = rounded_rect(
+                Rect::new(0.5, y + 0.5, 39.0, 19.0),
+                CornerRadius::uniform(9.5),
+            ) {
+                let stroke = Stroke {
+                    width: 1.0,
+                    ..Stroke::default()
+                };
+                self.stroke_path(
+                    &path,
+                    &solid_paint(fg.with_alpha_factor(0.6), state.alpha),
+                    &stroke,
+                    state,
+                );
+            }
+            self.fill_round(
+                Rect::new(5.0, y + 5.0, 10.0, 10.0),
+                5.0,
+                fg.with_alpha_factor(0.8),
+                state,
+            );
+        }
+    }
+
+    fn draw_scrollbars(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let st = &ui.node(id).state;
+        let (extent, viewport, offset) = (st.extent, st.viewport, st.offset);
+        let hover = ui.has_pseudo(id, pseudo::POINTEROVER) || ui.captured == Some(id);
+        let color = theme_color(
+            ui,
+            id,
+            "SystemControlForegroundBaseMediumBrush",
+            Color::rgba(0, 0, 0, 0x99),
+        );
+        let color = color.with_alpha_factor(if hover { 0.8 } else { 0.45 });
+        let thickness = if hover { 6.0 } else { 3.0 };
+        let v_vis = ui.get_i64(id, p::VERTICAL_SCROLL_BAR_VISIBILITY);
+        let h_vis = ui.get_i64(id, p::HORIZONTAL_SCROLL_BAR_VISIBILITY);
+        if extent.height > viewport.height + 0.5 && v_vis != 0 && v_vis != 2 {
+            let (y, h) =
+                thumb_geometry(viewport.height, extent.height, offset.y, size.height - 4.0);
+            self.fill_round(
+                Rect::new(size.width - thickness - 2.0, y + 2.0, thickness, h),
+                thickness / 2.0,
+                color,
+                state,
+            );
+        }
+        if extent.width > viewport.width + 0.5 && h_vis != 0 && h_vis != 2 {
+            let (x, w) = thumb_geometry(viewport.width, extent.width, offset.x, size.width - 4.0);
+            self.fill_round(
+                Rect::new(x + 2.0, size.height - thickness - 2.0, w, thickness),
+                thickness / 2.0,
+                color,
+                state,
+            );
+        }
+    }
+
+    fn draw_tree_item(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let hh = layout::tree_header_height(ui, id);
+        let row = Rect::new(0.0, 0.0, size.width, hh);
+        let bg = ui.get_brush(id, p::BACKGROUND);
+        let cr = ui.get_corner_radius(id, p::CORNER_RADIUS);
+        if let Some(bg) = bg {
+            if let (Some(path), Some(paint)) =
+                (rounded_rect(row, cr), paint_for(&bg, row, state.alpha))
+            {
+                self.fill_path(&path, &paint, state, FillRule::Winding);
+            }
+        } else if ui.has_pseudo(id, pseudo::SELECTED) {
+            let c = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4))
+                .with_alpha_factor(0.25);
+            self.fill_round(row, 4.0, c, state);
+        } else if ui.has_pseudo(id, pseudo::POINTEROVER)
+            && ui.hover_path.last().is_some_and(|h| {
+                ui.node(id)
+                    .state
+                    .header_child
+                    .is_some_and(|hc| ui.is_ancestor_or_self(hc, *h))
+                    || *h == id
+            })
+        {
+            let c = self.foreground(id).with_alpha_factor(0.08);
+            self.fill_round(row, 4.0, c, state);
+        }
+        if items::item_count(ui, id) > 0 {
+            let indent = 16.0 * layout::tree_depth(ui, id) as f64;
+            let cx = indent + 12.0;
+            let cy = hh / 2.0;
+            let fg = self.foreground(id);
+            if ui.get_bool(id, p::IS_EXPANDED) {
+                self.stroke_polyline(
+                    &[(cx - 4.0, cy - 2.0), (cx, cy + 2.0), (cx + 4.0, cy - 2.0)],
+                    1.3,
+                    fg,
+                    state,
+                );
+            } else {
+                self.stroke_polyline(
+                    &[(cx - 2.0, cy - 4.0), (cx + 2.0, cy), (cx - 2.0, cy + 4.0)],
+                    1.3,
+                    fg,
+                    state,
+                );
+            }
+        }
+    }
+
+    fn draw_menu_item(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let top = menu::is_top_level(ui, id);
+        let highlighted = ui.has_pseudo(id, pseudo::POINTEROVER)
+            || ui.get_bool(id, p::IS_SUB_MENU_OPEN)
+            || ui.has_pseudo(id, pseudo::SELECTED);
+        let fg = self.foreground(id);
+        let enabled = !ui.has_pseudo(id, pseudo::DISABLED);
+        if let Some(bg) = ui.get_brush(id, p::BACKGROUND) {
+            self.draw_box(
+                size,
+                Some(bg),
+                None,
+                Thickness::default(),
+                CornerRadius::uniform(4.0),
+                state,
+            );
+        }
+        if highlighted && enabled {
+            let c = fg.with_alpha_factor(0.09);
+            let r = if top {
+                Rect::from_size(size)
+            } else {
+                Rect::new(4.0, 1.0, size.width - 8.0, size.height - 2.0)
+            };
+            self.fill_round(r, 4.0, c, state);
+        }
+        if top {
+            return;
+        }
+        let fg = if enabled {
+            fg
+        } else {
+            fg.with_alpha_factor(0.45)
+        };
+        let cy = size.height / 2.0;
+        let checked = ui.get(id, p::IS_CHECKED).as_bool() == Some(true);
+        let toggle = ui.get_i64(id, p::TOGGLE_TYPE);
+        if checked {
+            if toggle == 2 {
+                self.fill_round(Rect::new(12.0, cy - 3.0, 6.0, 6.0), 3.0, fg, state);
+            } else {
+                self.stroke_polyline(
+                    &[(10.0, cy), (14.0, cy + 4.0), (21.0, cy - 4.0)],
+                    1.5,
+                    fg,
+                    state,
+                );
+            }
+        } else if let Value::Node(icon) = ui.get(id, p::ICON) {
+            let _ = icon;
+        }
+        let gesture = layout::menu_gesture_text(ui, id);
+        let has_sub = items::item_count(ui, id) > 0;
+        let right = if has_sub { 28.0 } else { 12.0 };
+        if !gesture.is_empty() {
+            let l = text::layout(
+                &gesture,
+                &text_style(ui, id),
+                f64::INFINITY,
+                false,
+                text::Trimming::None,
+                0,
+            );
+            self.draw_text(
+                &l,
+                Point::new(size.width - right - l.size.width, cy - l.size.height / 2.0),
+                fg.with_alpha_factor(0.65),
+                state,
+            );
+        }
+        if has_sub {
+            let cx = size.width - 16.0;
+            self.stroke_polyline(
+                &[(cx - 2.0, cy - 4.0), (cx + 2.0, cy), (cx - 2.0, cy + 4.0)],
+                1.3,
+                fg,
+                state,
+            );
+        }
+    }
+}
+
+/// Position and length of a scroll thumb along a track.
+pub fn thumb_geometry(viewport: f64, extent: f64, offset: f64, track: f64) -> (f64, f64) {
+    if extent <= 0.0 || track <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let len = (track * viewport / extent).clamp(24.0_f64.min(track), track);
+    let max_off = (extent - viewport).max(1e-9);
+    let pos = (track - len) * (offset / max_off).clamp(0.0, 1.0);
+    (pos, len)
+}
+
+fn device_rect(t: &SkTransform, r: Rect) -> (i32, i32, i32, i32) {
+    let pts = [
+        (r.x, r.y),
+        (r.right(), r.y),
+        (r.x, r.bottom()),
+        (r.right(), r.bottom()),
+    ];
+    let mut x0 = f32::INFINITY;
+    let mut y0 = f32::INFINITY;
+    let mut x1 = f32::NEG_INFINITY;
+    let mut y1 = f32::NEG_INFINITY;
+    for (x, y) in pts {
+        let (x, y) = (x as f32, y as f32);
+        let dx = t.sx * x + t.kx * y + t.tx;
+        let dy = t.ky * x + t.sy * y + t.ty;
+        x0 = x0.min(dx);
+        y0 = y0.min(dy);
+        x1 = x1.max(dx);
+        y1 = y1.max(dy);
+    }
+    (
+        x0.floor() as i32,
+        y0.floor() as i32,
+        x1.ceil() as i32,
+        y1.ceil() as i32,
+    )
+}
+
+/// A theme color (resource brush or color) with a fallback.
+pub fn theme_color(ui: &Ui, id: NodeId, key: &str, fallback: Color) -> Color {
+    match crate::resources::find_resource(ui, id, key) {
+        Some(Value::Color(c)) => c,
+        Some(v) => v.as_brush().map(|b| b.approx_color()).unwrap_or(fallback),
+        None => fallback,
+    }
+}
+
+/// Table helpers used by input for column resizing.
+pub fn table_column_edges(ui: &Ui, table_id: NodeId) -> Vec<f64> {
+    let mut x = 0.0;
+    table::column_widths(ui, table_id)
+        .into_iter()
+        .map(|w| {
+            x += w;
+            x
+        })
+        .collect()
+}

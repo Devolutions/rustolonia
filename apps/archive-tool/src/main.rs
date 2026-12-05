@@ -33,6 +33,9 @@ use std::sync::{
 
 const APP_TITLE: &str = "Archive";
 static NEXT_LOAD_GENERATION: AtomicI64 = AtomicI64::new(0);
+/// Every published batch gets a newer generation than the last; the host
+/// rejects a batch whose generation is not above the last applied one.
+static NEXT_PUBLISH_GENERATION: AtomicI64 = AtomicI64::new(0);
 static NEXT_EXTRACT_GENERATION: AtomicI64 = AtomicI64::new(0);
 
 struct Shared {
@@ -887,7 +890,8 @@ fn publish_state(shared: &Arc<Mutex<Shared>>) -> Result<()> {
             selected_index: shared.selected_index,
             selected_key: shared.selected_key.clone(),
             recent: shared.recent.clone(),
-            generation: shared.load_generation,
+            // Taken under the state lock so generations follow state order.
+            generation: NEXT_PUBLISH_GENERATION.fetch_add(1, Ordering::Relaxed) + 1,
             current_path: active.path_label(),
             totals: active
                 .archive_entries()

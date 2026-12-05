@@ -1,0 +1,739 @@
+//! Text shaping, layout and glyph rendering (cosmic-text).
+
+use crate::geom::{Point, Rect, Size};
+use crate::value::Color;
+use cosmic_text::{
+    Attrs, Buffer, Family, FontSystem, LayoutGlyph, Metrics, Shaping, Style, SwashCache,
+    SwashContent, Weight, Wrap,
+};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+thread_local! {
+    static FONTS: RefCell<Option<FontSystem>> = const { RefCell::new(None) };
+    static SWASH: RefCell<Option<SwashCache>> = const { RefCell::new(None) };
+    static CACHE: RefCell<HashMap<TextKey, Rc<TextLayout>>> = RefCell::new(HashMap::new());
+}
+
+pub fn with_fonts<R>(f: impl FnOnce(&mut FontSystem) -> R) -> R {
+    FONTS.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        let fs = guard.get_or_insert_with(|| {
+            let mut fs = FontSystem::new();
+            let db = fs.db_mut();
+            for family in default_family_names() {
+                if db
+                    .faces()
+                    .any(|f| f.families.iter().any(|(n, _)| n == family))
+                {
+                    db.set_sans_serif_family(*family);
+                    break;
+                }
+            }
+            for mono in [
+                "Cascadia Mono",
+                "Consolas",
+                "Menlo",
+                "DejaVu Sans Mono",
+                "Liberation Mono",
+            ] {
+                if db
+                    .faces()
+                    .any(|f| f.families.iter().any(|(n, _)| n == mono))
+                {
+                    db.set_monospace_family(mono);
+                    break;
+                }
+            }
+            fs
+        });
+        f(fs)
+    })
+}
+
+fn default_family_names() -> &'static [&'static str] {
+    &[
+        "Segoe UI",
+        "Inter",
+        "SF Pro Text",
+        "Helvetica Neue",
+        "Cantarell",
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+        "Arial",
+    ]
+}
+
+/// Registers font data (e.g. an embedded application font).
+pub fn load_font_data(data: Vec<u8>) {
+    with_fonts(|fs| fs.db_mut().load_font_data(data));
+    CACHE.with(|c| c.borrow_mut().clear());
+    FAMILIES.with(|f| f.borrow_mut().clear());
+    WEIGHTS.with(|f| f.borrow_mut().clear());
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct TextStyle {
+    pub family: Rc<str>,
+    pub size: f64,
+    pub weight: u16,
+    pub italic: bool,
+    pub line_height: f64,
+    pub letter_spacing: f64,
+}
+
+impl Default for TextStyle {
+    fn default() -> Self {
+        TextStyle {
+            family: Rc::from(""),
+            size: 14.0,
+            weight: 400,
+            italic: false,
+            line_height: f64::NAN,
+            letter_spacing: 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Trimming {
+    None,
+    Character,
+    Word,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct TextKey {
+    text: Rc<str>,
+    family: Rc<str>,
+    size: u64,
+    weight: u16,
+    italic: bool,
+    line_height: u64,
+    wrap: bool,
+    trimming: Trimming,
+    max_width: u64,
+    max_lines: u32,
+}
+
+pub struct Line {
+    pub top: f64,
+    pub baseline: f64,
+    pub height: f64,
+    pub width: f64,
+    pub glyphs: Vec<LayoutGlyph>,
+    /// Byte range of the source text covered by the line.
+    pub start: usize,
+    pub end: usize,
+}
+
+pub struct TextLayout {
+    pub text: Rc<str>,
+    /// Text actually laid out (trimmed text ends with an ellipsis).
+    pub shown: Rc<str>,
+    pub size: Size,
+    pub lines: Vec<Line>,
+    pub line_height: f64,
+}
+
+impl TextLayout {
+    /// X position (and line) of the caret before byte `index` of `shown`.
+    pub fn caret_position(&self, index: usize) -> (usize, f64) {
+        for (li, line) in self.lines.iter().enumerate() {
+            let last_line = li + 1 == self.lines.len();
+            if index < line.start || (index > line.end && !last_line) {
+                continue;
+            }
+            if index == line.end && !last_line && index < self.lines[li + 1].start.max(line.end + 1)
+            {
+                // End of a wrapped line: prefer the next line start unless at hard break.
+            }
+            let mut x = 0.0;
+            for g in &line.glyphs {
+                if g.start >= index {
+                    return (li, g.x as f64);
+                }
+                x = (g.x + g.w) as f64;
+            }
+            return (li, x);
+        }
+        let last = self.lines.len().saturating_sub(1);
+        (last, self.lines.last().map(|l| l.width).unwrap_or(0.0))
+    }
+
+    /// Byte index nearest to `p` (layout coordinates).
+    pub fn hit_test(&self, p: Point) -> usize {
+        if self.lines.is_empty() {
+            return 0;
+        }
+        let line = self
+            .lines
+            .iter()
+            .find(|l| p.y < l.top + l.height)
+            .unwrap_or_else(|| self.lines.last().unwrap());
+        for g in &line.glyphs {
+            let mid = (g.x + g.w / 2.0) as f64;
+            if p.x < mid {
+                return g.start;
+            }
+        }
+        line.glyphs
+            .last()
+            .map(|g| g.end)
+            .unwrap_or(line.start)
+            .max(line.start)
+    }
+
+    /// Rectangles covering bytes `start..end` (selection highlight).
+    pub fn range_rects(&self, start: usize, end: usize) -> Vec<Rect> {
+        let mut out = Vec::new();
+        for line in &self.lines {
+            let mut x0 = None;
+            let mut x1 = 0.0;
+            for g in &line.glyphs {
+                if g.end > start && g.start < end {
+                    if x0.is_none() {
+                        x0 = Some(g.x as f64);
+                    }
+                    x1 = (g.x + g.w) as f64;
+                }
+            }
+            if let Some(x0) = x0 {
+                out.push(Rect::new(x0, line.top, x1 - x0, line.height));
+            }
+        }
+        out
+    }
+}
+
+/// A resolved font family: a generic family or an installed family name.
+#[derive(Clone)]
+enum FamilyChoice {
+    SansSerif,
+    Monospace,
+    Serif,
+    Named(String),
+}
+
+impl FamilyChoice {
+    fn family(&self) -> Family<'_> {
+        match self {
+            FamilyChoice::SansSerif => Family::SansSerif,
+            FamilyChoice::Monospace => Family::Monospace,
+            FamilyChoice::Serif => Family::Serif,
+            FamilyChoice::Named(n) => Family::Name(n),
+        }
+    }
+}
+
+thread_local! {
+    static FAMILIES: RefCell<HashMap<String, FamilyChoice>> = RefCell::new(HashMap::new());
+    static WEIGHTS: RefCell<HashMap<(String, u16, bool), u16>> = RefCell::new(HashMap::new());
+}
+
+/// The available weight CSS font matching picks for `desired`: for 400-500
+/// first up to 500, then down, then up; below 400 down first; above 500 up
+/// first. `desired` itself when nothing is available.
+fn nearest_weight(available: &[u16], desired: u16) -> u16 {
+    let d = desired as i32;
+    let rank = |w: u16| {
+        let w = w as i32;
+        let group = if (400..=500).contains(&d) {
+            if (d..=500).contains(&w) {
+                0
+            } else if w < d {
+                1
+            } else {
+                2
+            }
+        } else if d < 400 {
+            (w > d) as i32
+        } else {
+            (w < d) as i32
+        };
+        (group, (w - d).abs())
+    };
+    available
+        .iter()
+        .copied()
+        .min_by_key(|w| rank(*w))
+        .unwrap_or(desired)
+}
+
+/// The weight to ask for so `family` matches: the font system only matches
+/// exact weights (falling back to any font of that weight), so the request
+/// is snapped to the family's nearest weight by the CSS font-matching rules.
+fn matched_weight(fs: &FontSystem, family: &FamilyChoice, weight: u16, italic: bool) -> u16 {
+    let name = fs.db().family_name(&family.family()).to_string();
+    let key = (name, weight, italic);
+    if let Some(w) = WEIGHTS.with(|c| c.borrow().get(&key).copied()) {
+        return w;
+    }
+    let style_ok =
+        |s: cosmic_text::fontdb::Style| (s != cosmic_text::fontdb::Style::Normal) == italic;
+    let mut weights: Vec<u16> = fs
+        .db()
+        .faces()
+        .filter(|f| f.families.iter().any(|(n, _)| *n == key.0))
+        .filter(|f| style_ok(f.style))
+        .map(|f| f.weight.0)
+        .collect();
+    if weights.is_empty() {
+        weights = fs
+            .db()
+            .faces()
+            .filter(|f| f.families.iter().any(|(n, _)| *n == key.0))
+            .map(|f| f.weight.0)
+            .collect();
+    }
+    let w = nearest_weight(&weights, weight);
+    WEIGHTS.with(|c| c.borrow_mut().insert(key, w));
+    w
+}
+
+/// Resolves a `FontFamily` list ("Segoe UI Variable, Segoe UI") to the first
+/// entry that is a generic family or installed, as Avalonia does; sans-serif
+/// when none is.
+fn family_of(fs: &FontSystem, list: &str) -> FamilyChoice {
+    if let Some(c) = FAMILIES.with(|f| f.borrow().get(list).cloned()) {
+        return c;
+    }
+    let mut choice = FamilyChoice::SansSerif;
+    for entry in list.split(',') {
+        let name = entry
+            .rsplit('#')
+            .next()
+            .unwrap_or(entry)
+            .trim()
+            .trim_matches(|c| c == '\'' || c == '"');
+        let generic = match name {
+            "" => continue,
+            "$Default" | "Default" | "Inter" | "sans-serif" | "SansSerif" => {
+                Some(FamilyChoice::SansSerif)
+            }
+            "Monospace" | "monospace" => Some(FamilyChoice::Monospace),
+            "Serif" | "serif" => Some(FamilyChoice::Serif),
+            _ => None,
+        };
+        if let Some(g) = generic {
+            choice = g;
+            break;
+        }
+        let installed = fs
+            .db()
+            .faces()
+            .flat_map(|f| f.families.iter())
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(n, _)| n.clone());
+        if let Some(n) = installed {
+            choice = FamilyChoice::Named(n);
+            break;
+        }
+        if name == "Courier New" {
+            choice = FamilyChoice::Monospace;
+            break;
+        }
+    }
+    FAMILIES.with(|f| f.borrow_mut().insert(list.to_string(), choice.clone()));
+    choice
+}
+
+/// Lays out `text` (cached).
+pub fn layout(
+    text: &str,
+    style: &TextStyle,
+    max_width: f64,
+    wrap: bool,
+    trimming: Trimming,
+    max_lines: u32,
+) -> Rc<TextLayout> {
+    let max_width = if max_width.is_finite() && max_width > 0.0 {
+        max_width
+    } else {
+        f64::INFINITY
+    };
+    let key = TextKey {
+        text: Rc::from(text),
+        family: style.family.clone(),
+        size: style.size.to_bits(),
+        weight: style.weight,
+        italic: style.italic,
+        line_height: style.line_height.to_bits(),
+        wrap,
+        trimming,
+        max_width: if wrap || trimming != Trimming::None {
+            max_width.to_bits()
+        } else {
+            0
+        },
+        max_lines,
+    };
+    if let Some(l) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return l;
+    }
+    let layout = Rc::new(build(
+        &key.text, style, max_width, wrap, trimming, max_lines,
+    ));
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 8000 {
+            c.clear();
+        }
+        c.insert(key, layout.clone());
+    });
+    layout
+}
+
+pub fn clear_cache() {
+    CACHE.with(|c| c.borrow_mut().clear());
+}
+
+fn line_height_for(style: &TextStyle) -> f64 {
+    if style.line_height.is_finite() && style.line_height > 0.0 {
+        style.line_height
+    } else {
+        (style.size * 1.33).ceil()
+    }
+}
+
+fn shape(
+    fs: &mut FontSystem,
+    text: &str,
+    style: &TextStyle,
+    width: Option<f32>,
+    wrap: bool,
+) -> Buffer {
+    let lh = line_height_for(style) as f32;
+    let mut buffer = Buffer::new(fs, Metrics::new(style.size as f32, lh));
+    buffer.set_wrap(fs, if wrap { Wrap::WordOrGlyph } else { Wrap::None });
+    buffer.set_size(fs, width, None);
+    let family = family_of(fs, &style.family);
+    let weight = matched_weight(fs, &family, style.weight, style.italic);
+    let mut attrs = Attrs::new().family(family.family()).weight(Weight(weight));
+    if style.italic {
+        attrs = attrs.style(Style::Italic);
+    }
+    buffer.set_text(fs, text, attrs, Shaping::Advanced);
+    buffer.shape_until_scroll(fs, false);
+    buffer
+}
+
+fn collect(
+    buffer: &Buffer,
+    text: &str,
+    line_height: f64,
+    letter_spacing: f64,
+) -> (Vec<Line>, Size) {
+    let mut lines = Vec::new();
+    let mut width: f64 = 0.0;
+    // Byte offsets of each source paragraph line.
+    let mut para_offsets = Vec::new();
+    let mut off = 0;
+    for l in text.split('\n') {
+        para_offsets.push(off);
+        off += l.len() + 1;
+    }
+    for run in buffer.layout_runs() {
+        let base = para_offsets.get(run.line_i).copied().unwrap_or(0);
+        let mut glyphs: Vec<LayoutGlyph> = run.glyphs.to_vec();
+        for (i, g) in glyphs.iter_mut().enumerate() {
+            g.start += base;
+            g.end += base;
+            if letter_spacing != 0.0 {
+                g.x += (letter_spacing * i as f64) as f32;
+            }
+        }
+        let start = glyphs.first().map(|g| g.start).unwrap_or(base);
+        let end = glyphs
+            .last()
+            .map(|g| g.end)
+            .unwrap_or(base + run.text.len().min(0));
+        let w = run.line_w as f64 + letter_spacing * glyphs.len().saturating_sub(1) as f64;
+        width = width.max(w);
+        lines.push(Line {
+            top: run.line_top as f64,
+            baseline: run.line_y as f64,
+            height: line_height,
+            width: w,
+            glyphs,
+            start,
+            end: end.max(start),
+        });
+    }
+    let height = lines
+        .last()
+        .map(|l| l.top + l.height)
+        .unwrap_or(line_height);
+    (lines, Size::new(width.ceil(), height.ceil()))
+}
+
+fn build(
+    text: &str,
+    style: &TextStyle,
+    max_width: f64,
+    wrap: bool,
+    trimming: Trimming,
+    max_lines: u32,
+) -> TextLayout {
+    with_fonts(|fs| {
+        let lh = line_height_for(style);
+        let width = if wrap && max_width.is_finite() {
+            Some(max_width as f32 + 0.5)
+        } else {
+            None
+        };
+        let buffer = shape(fs, text, style, width, wrap);
+        let (mut lines, mut size) = collect(&buffer, text, lh, style.letter_spacing);
+        let mut shown: Rc<str> = Rc::from(text);
+        if max_lines > 0 && lines.len() > max_lines as usize {
+            lines.truncate(max_lines as usize);
+            size.height = lines.last().map(|l| l.top + l.height).unwrap_or(lh).ceil();
+        }
+        let overflow = size.width > max_width + 0.5;
+        if trimming != Trimming::None
+            && max_width.is_finite()
+            && (overflow || (wrap && max_lines > 0))
+            && !lines.is_empty()
+        {
+            // Trim the last visible line with an ellipsis.
+            let li = if wrap { lines.len() - 1 } else { 0 };
+            let ellipsis = "\u{2026}";
+            let ebuf = shape(fs, ellipsis, style, None, false);
+            let ew = ebuf
+                .layout_runs()
+                .next()
+                .map(|r| r.line_w as f64)
+                .unwrap_or(style.size * 0.6);
+            let line_start = lines[li].start;
+            if lines[li].width > max_width - 0.5 || overflow {
+                let mut cut = line_start;
+                for g in &lines[li].glyphs {
+                    if (g.x + g.w) as f64 + ew <= max_width {
+                        cut = g.end;
+                    } else {
+                        break;
+                    }
+                }
+                if trimming == Trimming::Word {
+                    if let Some(sp) = text[line_start..cut].rfind(' ') {
+                        cut = line_start + sp;
+                    }
+                }
+                let mut s = String::with_capacity(cut + 3);
+                s.push_str(&text[line_start..cut]);
+                s.push_str(ellipsis);
+                let tbuf = shape(fs, &s, style, None, false);
+                let (mut tl, _) = collect(&tbuf, &s, lh, style.letter_spacing);
+                if let Some(mut t) = tl.pop() {
+                    let old = &lines[li];
+                    let dy = old.top - t.top;
+                    t.top = old.top;
+                    t.baseline += dy;
+                    for g in t.glyphs.iter_mut() {
+                        g.start += line_start;
+                        g.end += line_start;
+                    }
+                    t.start = line_start;
+                    t.end = line_start + s.len();
+                    lines[li] = t;
+                }
+                shown = Rc::from(format!("{}{}", &text[..line_start], s).as_str());
+                size.width = lines
+                    .iter()
+                    .map(|l| l.width)
+                    .fold(0.0, f64::max)
+                    .min(max_width)
+                    .ceil();
+            }
+        }
+        TextLayout {
+            text: Rc::from(text),
+            shown,
+            size,
+            lines,
+            line_height: lh,
+        }
+    })
+}
+
+/// A raster target: premultiplied RGBA8 pixels.
+pub struct Target<'a> {
+    pub data: &'a mut [u8],
+    pub width: u32,
+    pub height: u32,
+    /// Device-pixel clip rectangle.
+    pub clip: (i32, i32, i32, i32),
+}
+
+/// Draws `layout` with its origin at device position `origin` (physical px).
+pub fn draw(
+    target: &mut Target,
+    layout: &TextLayout,
+    origin: (f32, f32),
+    scale: f32,
+    color: Color,
+    alpha: f32,
+) {
+    if color.a == 0 || alpha <= 0.0 {
+        return;
+    }
+    with_fonts(|fs| {
+        SWASH.with(|cell| {
+            let mut guard = cell.borrow_mut();
+            let cache = guard.get_or_insert_with(SwashCache::new);
+            for line in &layout.lines {
+                let line_y = origin.1 + line.baseline as f32 * scale;
+                for g in &line.glyphs {
+                    let phys = g.physical((origin.0, line_y), scale);
+                    let Some(image) = cache.get_image(fs, phys.cache_key) else {
+                        continue;
+                    };
+                    let x0 = phys.x + image.placement.left;
+                    let y0 = phys.y - image.placement.top;
+                    let w = image.placement.width as i32;
+                    let h = image.placement.height as i32;
+                    match image.content {
+                        SwashContent::Mask => {
+                            blit_mask(target, &image.data, x0, y0, w, h, color, alpha)
+                        }
+                        SwashContent::Color => blit_color(target, &image.data, x0, y0, w, h, alpha),
+                        SwashContent::SubpixelMask => {
+                            blit_mask_subpixel(target, &image.data, x0, y0, w, h, color, alpha)
+                        }
+                    }
+                }
+            }
+        })
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn blit_mask(
+    t: &mut Target,
+    mask: &[u8],
+    x0: i32,
+    y0: i32,
+    w: i32,
+    h: i32,
+    color: Color,
+    alpha: f32,
+) {
+    let (cx0, cy0, cx1, cy1) = t.clip;
+    let ca = color.a as f32 / 255.0 * alpha;
+    let (cr, cg, cb) = (color.r as f32, color.g as f32, color.b as f32);
+    for y in 0..h {
+        let py = y0 + y;
+        if py < cy0.max(0) || py >= cy1.min(t.height as i32) {
+            continue;
+        }
+        for x in 0..w {
+            let px = x0 + x;
+            if px < cx0.max(0) || px >= cx1.min(t.width as i32) {
+                continue;
+            }
+            let m = mask[(y * w + x) as usize] as f32 / 255.0;
+            let a = m * ca;
+            if a <= 0.0 {
+                continue;
+            }
+            let i = ((py as u32 * t.width + px as u32) * 4) as usize;
+            let d = &mut t.data[i..i + 4];
+            let inv = 1.0 - a;
+            d[0] = (cr * a + d[0] as f32 * inv + 0.5) as u8;
+            d[1] = (cg * a + d[1] as f32 * inv + 0.5) as u8;
+            d[2] = (cb * a + d[2] as f32 * inv + 0.5) as u8;
+            d[3] = (255.0 * a + d[3] as f32 * inv + 0.5) as u8;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn blit_mask_subpixel(
+    t: &mut Target,
+    mask: &[u8],
+    x0: i32,
+    y0: i32,
+    w: i32,
+    h: i32,
+    color: Color,
+    alpha: f32,
+) {
+    // Collapse RGB coverage to grayscale.
+    let gray: Vec<u8> = mask
+        .chunks_exact(4)
+        .map(|c| ((c[0] as u32 + c[1] as u32 + c[2] as u32) / 3) as u8)
+        .collect();
+    blit_mask(t, &gray, x0, y0, w, h, color, alpha);
+}
+
+fn blit_color(t: &mut Target, rgba: &[u8], x0: i32, y0: i32, w: i32, h: i32, alpha: f32) {
+    let (cx0, cy0, cx1, cy1) = t.clip;
+    for y in 0..h {
+        let py = y0 + y;
+        if py < cy0.max(0) || py >= cy1.min(t.height as i32) {
+            continue;
+        }
+        for x in 0..w {
+            let px = x0 + x;
+            if px < cx0.max(0) || px >= cx1.min(t.width as i32) {
+                continue;
+            }
+            let s = &rgba[((y * w + x) * 4) as usize..((y * w + x) * 4 + 4) as usize];
+            let a = s[3] as f32 / 255.0 * alpha;
+            if a <= 0.0 {
+                continue;
+            }
+            let i = ((py as u32 * t.width + px as u32) * 4) as usize;
+            let d = &mut t.data[i..i + 4];
+            let inv = 1.0 - a;
+            d[0] = (s[0] as f32 * a + d[0] as f32 * inv + 0.5) as u8;
+            d[1] = (s[1] as f32 * a + d[1] as f32 * inv + 0.5) as u8;
+            d[2] = (s[2] as f32 * a + d[2] as f32 * inv + 0.5) as u8;
+            d[3] = (255.0 * a + d[3] as f32 * inv + 0.5) as u8;
+        }
+    }
+}
+
+/// Byte offset of the char boundary at char index `ci`.
+pub fn byte_of_char(s: &str, ci: usize) -> usize {
+    s.char_indices().nth(ci).map(|(b, _)| b).unwrap_or(s.len())
+}
+
+pub fn char_of_byte(s: &str, bi: usize) -> usize {
+    s[..bi.min(s.len())].chars().count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nearest_weight;
+
+    #[test]
+    fn nearest_weight_follows_css_matching() {
+        let segoe = [300, 350, 400, 600, 700, 900];
+        assert_eq!(
+            nearest_weight(&segoe, 500),
+            400,
+            "medium falls back to regular"
+        );
+        assert_eq!(nearest_weight(&segoe, 400), 400);
+        assert_eq!(
+            nearest_weight(&segoe, 650),
+            700,
+            "above 500 prefers heavier"
+        );
+        assert_eq!(
+            nearest_weight(&segoe, 320),
+            300,
+            "below 400 prefers lighter"
+        );
+        assert_eq!(nearest_weight(&[400], 800), 400);
+        assert_eq!(nearest_weight(&[], 500), 500);
+        assert_eq!(
+            nearest_weight(&[400, 500], 450),
+            500,
+            "400-500 looks up to 500 first"
+        );
+    }
+}

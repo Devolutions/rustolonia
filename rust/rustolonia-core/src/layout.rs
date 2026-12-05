@@ -1,0 +1,2404 @@
+//! Measure/arrange (Avalonia `Layoutable` semantics) for every control kind.
+//! Bounds are stored relative to the visual parent.
+
+use crate::controls::{items, table};
+use crate::geom::*;
+use crate::props::{p, Prop};
+use crate::text::{self, TextLayout, TextStyle, Trimming};
+use crate::tree::{EventArgs, NodeId, Ui};
+use crate::types::Kind;
+use crate::value::*;
+use std::cell::Cell;
+use std::rc::Rc;
+
+thread_local! {
+    static SCALE: Cell<f64> = const { Cell::new(1.0) };
+}
+
+/// Sets the device scale used for layout rounding.
+pub fn set_scale(scale: f64) {
+    SCALE.with(|s| s.set(scale.max(0.25)));
+}
+
+fn round(v: f64) -> f64 {
+    let s = SCALE.with(|s| s.get());
+    (v * s).round() / s
+}
+
+const INF: f64 = f64::INFINITY;
+
+/// Lays out `window` for a client area of `size`.
+pub fn update_layout(ui: &mut Ui, window: NodeId, size: Size) {
+    if !ui.exists(window) {
+        return;
+    }
+    measure(ui, window, size);
+    arrange_root(ui, window, Rect::from_size(size));
+    ui.layout_dirty = false;
+}
+
+fn arrange_root(ui: &mut Ui, id: NodeId, rect: Rect) {
+    let n = ui.node_mut(id);
+    if n.arrange_valid && n.last_final == rect {
+        return;
+    }
+    n.bounds = rect;
+    n.last_final = rect;
+    n.arrange_valid = true;
+    arrange_override(ui, id, rect.size());
+}
+
+// ----- property helpers ---------------------------------------------------------
+
+pub fn text_style(ui: &Ui, id: NodeId) -> TextStyle {
+    let family = match ui.get(id, p::FONT_FAMILY) {
+        Value::Str(s) => s,
+        _ => Rc::from(""),
+    };
+    let size = ui
+        .get(id, p::FONT_SIZE)
+        .as_f64()
+        .filter(|v| *v > 0.0)
+        .unwrap_or(14.0);
+    TextStyle {
+        family,
+        size,
+        weight: ui
+            .get(id, p::FONT_WEIGHT)
+            .as_i64()
+            .unwrap_or(400)
+            .clamp(1, 1000) as u16,
+        italic: ui.get(id, p::FONT_STYLE).as_i64().unwrap_or(0) != 0,
+        line_height: ui.get(id, p::LINE_HEIGHT).as_f64().unwrap_or(f64::NAN),
+        letter_spacing: ui.get(id, p::LETTER_SPACING).as_f64().unwrap_or(0.0),
+    }
+}
+
+fn trimming(ui: &Ui, id: NodeId) -> Trimming {
+    match ui.get(id, p::TEXT_TRIMMING).as_i64().unwrap_or(0) {
+        0 => Trimming::None,
+        2 => Trimming::Word,
+        _ => Trimming::Character,
+    }
+}
+
+/// The text shown by a `TextBlock` (or `TextBox`, with password masking).
+pub fn display_text(ui: &Ui, id: NodeId) -> String {
+    let text = ui.get(id, p::TEXT);
+    let mut s = match &text {
+        Value::Null => String::new(),
+        v => v.display_string(),
+    };
+    if ui.kind(id) == Kind::TextBox {
+        if let Some(c) = ui
+            .get(id, p::PASSWORD_CHAR)
+            .as_str()
+            .and_then(|s| s.chars().next())
+        {
+            s = std::iter::repeat_n(c, s.chars().count()).collect();
+        }
+        if let Some((pre, _)) = &ui.node(id).state.preedit {
+            let at = crate::text::byte_of_char(&s, ui.node(id).state.caret);
+            s.insert_str(at.min(s.len()), pre);
+        }
+    }
+    s
+}
+
+/// Layout of a text element's text for a content width.
+pub fn text_layout(ui: &Ui, id: NodeId, width: f64) -> Rc<TextLayout> {
+    let text = display_text(ui, id);
+    let style = text_style(ui, id);
+    let kind = ui.kind(id);
+    let wrap = ui.get_i64(id, p::TEXT_WRAPPING) != 0
+        || (kind == Kind::TextBox
+            && ui.get_bool(id, p::ACCEPTS_RETURN)
+            && ui.get_i64(id, p::TEXT_WRAPPING) != 0);
+    let trim = if kind == Kind::TextBox {
+        Trimming::None
+    } else {
+        trimming(ui, id)
+    };
+    let max_lines = ui.get_i64(id, p::MAX_LINES).max(0) as u32;
+    let text = if kind == Kind::TextBlock && ui.get(id, p::TEXT).is_null() {
+        crate::controls::items::text_of_inlines(ui, id)
+    } else {
+        text
+    };
+    text::layout(&text, &style, width, wrap, trim, max_lines)
+}
+
+fn margin(ui: &Ui, id: NodeId) -> Thickness {
+    ui.get_thickness(id, p::MARGIN)
+}
+
+fn padding(ui: &Ui, id: NodeId) -> Thickness {
+    ui.get_thickness(id, p::PADDING)
+}
+
+fn border(ui: &Ui, id: NodeId) -> Thickness {
+    ui.get_thickness(id, p::BORDER_THICKNESS)
+}
+
+fn f(ui: &Ui, id: NodeId, prop: Prop) -> f64 {
+    ui.get(id, prop).as_f64().unwrap_or(f64::NAN)
+}
+
+fn visible_children(ui: &Ui, id: NodeId) -> Vec<NodeId> {
+    ui.children(id)
+        .iter()
+        .copied()
+        .filter(|c| ui.get_bool(*c, p::IS_VISIBLE))
+        .collect()
+}
+
+fn desired(ui: &Ui, id: NodeId) -> Size {
+    ui.node(id).desired
+}
+
+// ----- measure -------------------------------------------------------------------
+
+pub fn measure(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    if !ui.exists(id) {
+        return Size::default();
+    }
+    {
+        let n = ui.node(id);
+        if n.measure_valid && n.last_available == avail {
+            return n.desired;
+        }
+    }
+    let result = if !ui.get_bool(id, p::IS_VISIBLE) {
+        Size::default()
+    } else {
+        let m = margin(ui, id);
+        let (w, h) = (f(ui, id, p::WIDTH), f(ui, id, p::HEIGHT));
+        let (min_w, max_w) = (f(ui, id, p::MIN_WIDTH).max(0.0), f(ui, id, p::MAX_WIDTH));
+        let (min_h, max_h) = (f(ui, id, p::MIN_HEIGHT).max(0.0), f(ui, id, p::MAX_HEIGHT));
+        let max_w = if max_w.is_nan() { INF } else { max_w };
+        let max_h = if max_h.is_nan() { INF } else { max_h };
+        let mut constrained = avail.deflate(m);
+        constrained.width =
+            if w.is_finite() { w } else { constrained.width }.clamp(min_w, max_w.max(min_w));
+        constrained.height =
+            if h.is_finite() { h } else { constrained.height }.clamp(min_h, max_h.max(min_h));
+        let content = measure_override(ui, id, constrained);
+        let mut width = if w.is_finite() { w } else { content.width };
+        let mut height = if h.is_finite() { h } else { content.height };
+        width = width.min(max_w).max(min_w);
+        height = height.min(max_h).max(min_h);
+        let inner_avail = avail.deflate(m);
+        width = width.min(inner_avail.width.max(0.0));
+        height = height.min(inner_avail.height.max(0.0));
+        Size::new(
+            round((width + m.horizontal()).max(0.0)),
+            round((height + m.vertical()).max(0.0)),
+        )
+    };
+    let n = ui.node_mut(id);
+    let changed = n.desired != result;
+    n.desired = result;
+    n.measure_valid = true;
+    n.last_available = avail;
+    if changed {
+        n.arrange_valid = false;
+    }
+    result
+}
+
+fn measure_children_max(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let mut s = Size::default();
+    for c in visible_children(ui, id) {
+        let d = measure(ui, c, avail);
+        s.width = s.width.max(d.width);
+        s.height = s.height.max(d.height);
+    }
+    s
+}
+
+fn measure_single_inset(ui: &mut Ui, id: NodeId, avail: Size, inset: Thickness) -> Size {
+    let inner = avail.deflate(inset);
+    let mut s = Size::default();
+    for c in visible_children(ui, id) {
+        let d = measure(ui, c, inner);
+        s.width = s.width.max(d.width);
+        s.height = s.height.max(d.height);
+    }
+    s.inflate(inset)
+}
+
+fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let kind = ui.kind(id);
+    let has_template = ui.node(id).state.template_root.is_some();
+    if has_template && !matches!(kind, Kind::Window) {
+        return measure_children_max(ui, id, avail);
+    }
+    match kind {
+        Kind::StackPanel => measure_stack(ui, id, avail),
+        Kind::DockPanel => measure_dock(ui, id, avail),
+        Kind::Grid => grid(ui, id, avail, false),
+        Kind::WrapPanel => wrap(ui, id, avail, false),
+        Kind::FlexPanel => flex(ui, id, avail, false),
+        Kind::UniformGrid => uniform(ui, id, avail, false),
+        Kind::Canvas => {
+            for c in visible_children(ui, id) {
+                measure(ui, c, Size::new(INF, INF));
+            }
+            Size::default()
+        }
+        Kind::OverlayLayer => {
+            for c in ui.children(id).to_vec() {
+                measure(ui, c, Size::new(avail.width, avail.height));
+            }
+            Size::default()
+        }
+        Kind::Panel | Kind::RelativePanel | Kind::Control | Kind::ItemsPresenter => {
+            measure_children_max(ui, id, avail)
+        }
+        Kind::LayoutTransform => measure_layout_transform(ui, id, avail),
+        Kind::Border | Kind::Decorator => {
+            let inset = padding(ui, id).add(border(ui, id));
+            measure_single_inset(ui, id, avail, inset)
+        }
+        Kind::ContentPresenter
+        | Kind::ContentControl
+        | Kind::UserControl
+        | Kind::Label
+        | Kind::ListBoxItem
+        | Kind::ComboBoxItem
+        | Kind::TableViewCell
+        | Kind::ToolTip
+        | Kind::Button
+        | Kind::ToggleButton
+        | Kind::RepeatButton
+        | Kind::CheckBox
+        | Kind::RadioButton
+        | Kind::HeaderedContentControl
+        | Kind::SplitView
+        | Kind::Spinner
+        | Kind::Flyout
+        | Kind::Popup
+        | Kind::ScrollContentPresenter => {
+            let inset = padding(ui, id).add(border(ui, id));
+            measure_single_inset(ui, id, avail, inset)
+        }
+        Kind::Window => {
+            let mut s = Size::default();
+            let overlay = ui.node(id).state.panel;
+            for c in visible_children(ui, id) {
+                let d = measure(ui, c, avail);
+                if Some(c) != overlay {
+                    s.width = s.width.max(d.width);
+                    s.height = s.height.max(d.height);
+                }
+            }
+            s
+        }
+        Kind::TextBlock => {
+            let pad = padding(ui, id);
+            let inner = avail.deflate(pad);
+            let layout = text_layout(ui, id, inner.width);
+            layout.size.inflate(pad)
+        }
+        Kind::TextBox => {
+            let inset = padding(ui, id).add(border(ui, id));
+            let inner = avail.deflate(inset);
+            let layout = text_layout(ui, id, inner.width);
+            let mut s = layout.size;
+            s.height = s.height.max(layout.line_height);
+            s.width = s.width.max(8.0);
+            if display_text(ui, id).is_empty() {
+                let wm = ui.get(id, p::WATERMARK);
+                if let Value::Str(w) = wm {
+                    let l = text::layout(
+                        &w,
+                        &text_style(ui, id),
+                        inner.width,
+                        false,
+                        Trimming::Character,
+                        0,
+                    );
+                    s.width = s.width.max(l.size.width);
+                }
+            }
+            s.width += 2.0;
+            s.inflate(inset)
+        }
+        Kind::Image => measure_image(ui, id, avail),
+        Kind::PixelSurface => crate::pixel::desired(id),
+        Kind::Rectangle | Kind::Ellipse | Kind::Arc | Kind::Sector => Size::default(),
+        Kind::Path | Kind::Polygon | Kind::Polyline | Kind::Line | Kind::PathIcon => {
+            let stroke = f(ui, id, p::STROKE_THICKNESS);
+            let stroke = if stroke.is_finite() { stroke } else { 0.0 };
+            let b = shape_bounds(ui, id);
+            if kind == Kind::PathIcon {
+                return Size::new(16.0, 16.0);
+            }
+            match ui.get_i64(id, p::STRETCH) {
+                0 => Size::new(b.right().max(0.0) + stroke, b.bottom().max(0.0) + stroke),
+                _ => Size::new(
+                    if avail.width.is_finite() {
+                        0.0
+                    } else {
+                        b.width + stroke
+                    },
+                    if avail.height.is_finite() {
+                        0.0
+                    } else {
+                        b.height + stroke
+                    },
+                ),
+            }
+        }
+        Kind::ScrollViewer => measure_scroll(ui, id, avail),
+        Kind::ScrollBar => Size::new(12.0, 12.0),
+        Kind::ProgressBar => {
+            let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+            let mut s = if horizontal {
+                Size::new(100.0, 4.0)
+            } else {
+                Size::new(4.0, 100.0)
+            };
+            if ui.get_bool(id, p::SHOW_PROGRESS_TEXT) {
+                s.height = s.height.max(text_style(ui, id).size * 1.4);
+            }
+            s
+        }
+        Kind::Slider => {
+            if ui.get_i64(id, p::ORIENTATION) == 0 {
+                Size::new(64.0, 32.0)
+            } else {
+                Size::new(32.0, 64.0)
+            }
+        }
+        Kind::ToggleSwitch => {
+            let content = measure_single_inset(
+                ui,
+                id,
+                Size::new((avail.width - 52.0).max(0.0), avail.height),
+                Thickness::default(),
+            );
+            Size::new(
+                40.0 + if content.width > 0.0 {
+                    12.0 + content.width
+                } else {
+                    0.0
+                },
+                content.height.max(32.0),
+            )
+        }
+        Kind::Separator => {
+            let in_menu = in_menu_popup(ui, id);
+            if in_menu {
+                Size::new(0.0, 1.0)
+            } else if is_vertical_context(ui, id) {
+                Size::new(1.0, 0.0)
+            } else {
+                Size::new(0.0, 1.0)
+            }
+        }
+        Kind::GridSplitter | Kind::Thumb => Size::default(),
+        Kind::ComboBox => {
+            let inset = padding(ui, id).add(border(ui, id));
+            let inner = Size::new(
+                (avail.width - inset.horizontal() - 32.0).max(0.0),
+                avail.height - inset.vertical(),
+            );
+            let mut s = Size::default();
+            // Size to the widest item text so the box does not jump.
+            for c in visible_children(ui, id) {
+                let d = measure(ui, c, inner);
+                s.width = s.width.max(d.width);
+                s.height = s.height.max(d.height);
+            }
+            Size::new(
+                s.width + inset.horizontal() + 32.0,
+                (s.height + inset.vertical()).max(32.0),
+            )
+        }
+        Kind::Menu | Kind::NativeMenuBar => measure_children_max(ui, id, avail),
+        Kind::MenuItem => measure_menu_item(ui, id, avail),
+        Kind::ContextMenu => Size::default(),
+        Kind::Expander => {
+            let (header, content) = header_and_content(ui, id);
+            let pad = padding(ui, id);
+            let inner = avail.deflate(pad);
+            let mut h = 0.0f64;
+            let mut w = 0.0f64;
+            if let Some(hc) = header {
+                let d = measure(ui, hc, Size::new((inner.width - 36.0).max(0.0), INF));
+                w = w.max(d.width + 36.0);
+                h += d.height.max(32.0);
+            } else {
+                h += 32.0;
+            }
+            if let Some(cc) = content {
+                if ui.get_bool(id, p::IS_EXPANDED) {
+                    let d = measure(ui, cc, Size::new(inner.width, (inner.height - h).max(0.0)));
+                    w = w.max(d.width);
+                    h += d.height;
+                } else {
+                    measure(ui, cc, Size::new(inner.width, INF));
+                }
+            }
+            Size::new(w, h).inflate(pad)
+        }
+        Kind::TabControl => {
+            let children = visible_children(ui, id);
+            let mut w = 0.0f64;
+            let mut h = 0.0f64;
+            for c in children {
+                let d = measure(ui, c, Size::new(avail.width, (avail.height - h).max(0.0)));
+                w = w.max(d.width);
+                h += d.height;
+            }
+            Size::new(w, h)
+        }
+        Kind::TabItem => {
+            let pad = padding(ui, id);
+            let pad = if pad.is_zero() {
+                Thickness::new(12.0, 8.0, 12.0, 8.0)
+            } else {
+                pad
+            };
+            let s = measure_single_inset(ui, id, avail, pad);
+            Size::new(s.width, s.height.max(32.0))
+        }
+        Kind::TreeView | Kind::ListBox | Kind::ItemsControl => {
+            let inset = padding(ui, id).add(border(ui, id));
+            measure_single_inset(ui, id, avail, inset)
+        }
+        Kind::TreeViewItem => measure_tree_item(ui, id, avail),
+        Kind::TableView => measure_table(ui, id, avail),
+        Kind::TableViewHeader => {
+            let table = table::table_of(ui, id);
+            let widths = table
+                .map(|t| table::column_widths(ui, t))
+                .unwrap_or_default();
+            let mut h = 0.0f64;
+            let children = ui.children(id).to_vec();
+            let mut ci = 0;
+            for c in children {
+                if ui.kind(c) == Kind::Thumb {
+                    measure(ui, c, Size::new(6.0, INF));
+                    continue;
+                }
+                let w = widths.get(ci).copied().unwrap_or(100.0);
+                let d = measure(ui, c, Size::new(w, INF));
+                h = h.max(d.height);
+                ci += 1;
+            }
+            Size::new(widths.iter().sum(), h)
+        }
+        Kind::TableViewRow => {
+            let table = table::table_of(ui, id);
+            let widths = table
+                .map(|t| table::column_widths(ui, t))
+                .unwrap_or_default();
+            let mut h = 0.0f64;
+            let pad = padding(ui, id);
+            for (i, c) in ui.children(id).to_vec().into_iter().enumerate() {
+                let w = widths.get(i).copied().unwrap_or(100.0);
+                let d = measure(ui, c, Size::new(w, INF));
+                h = h.max(d.height);
+            }
+            Size::new(widths.iter().sum::<f64>(), h).inflate(pad)
+        }
+        Kind::Viewbox => {
+            let mut child = Size::default();
+            for c in visible_children(ui, id) {
+                child = measure(ui, c, Size::new(INF, INF));
+            }
+            let scale = viewbox_scale(ui, id, child, avail);
+            Size::new(child.width * scale.0, child.height * scale.1)
+        }
+        Kind::NumericUpDown => {
+            let inset = padding(ui, id).add(border(ui, id));
+            let style = text_style(ui, id);
+            let l = text::layout(&numeric_text(ui, id), &style, INF, false, Trimming::None, 0);
+            Size::new(l.size.width.max(40.0) + 40.0, l.line_height).inflate(inset)
+        }
+        _ => measure_children_max(ui, id, avail),
+    }
+}
+
+pub fn numeric_text(ui: &Ui, id: NodeId) -> String {
+    let v = ui.get(id, p::VALUE);
+    let fmt = ui.get(id, props_format());
+    match (&v, fmt.as_str()) {
+        (Value::Null, _) => String::new(),
+        (v, Some(f)) if !f.is_empty() => crate::binding::format_value(v, f),
+        (v, _) => v.display_string(),
+    }
+}
+
+fn props_format() -> Prop {
+    crate::props::prop("FormatString")
+}
+
+fn in_menu_popup(ui: &Ui, id: NodeId) -> bool {
+    ui.logical_parent(id)
+        .is_some_and(|o| matches!(ui.kind(o), Kind::MenuItem | Kind::ContextMenu))
+        || ui.parent(id).is_some_and(|pnl| {
+            ui.node(pnl)
+                .templated_parent
+                .is_some_and(|o| matches!(ui.kind(o), Kind::MenuItem | Kind::ContextMenu))
+        })
+}
+
+fn is_vertical_context(ui: &Ui, id: NodeId) -> bool {
+    ui.parent(id).is_some_and(|pnl| {
+        (ui.kind(pnl) == Kind::StackPanel && ui.get_i64(pnl, p::ORIENTATION) == 0)
+            || ui.kind(pnl) == Kind::Menu
+    })
+}
+
+fn header_and_content(ui: &Ui, id: NodeId) -> (Option<NodeId>, Option<NodeId>) {
+    let st = &ui.node(id).state;
+    let header = st.header_child.filter(|c| ui.parent(*c) == Some(id));
+    let content = st.content_child.filter(|c| ui.parent(*c) == Some(id));
+    (header, content)
+}
+
+fn measure_stack(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    if let Some(v) = ui.node(id).state.virt {
+        return measure_virtual_stack(ui, id, avail, v);
+    }
+    let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+    let spacing = f(ui, id, p::SPACING);
+    let spacing = if spacing.is_finite() { spacing } else { 0.0 };
+    let children = visible_children(ui, id);
+    let child_avail = if horizontal {
+        Size::new(INF, avail.height)
+    } else {
+        Size::new(avail.width, INF)
+    };
+    let mut main = 0.0;
+    let mut cross = 0.0f64;
+    for (i, c) in children.iter().enumerate() {
+        let d = measure(ui, *c, child_avail);
+        if i > 0 {
+            main += spacing;
+        }
+        if horizontal {
+            main += d.width;
+            cross = cross.max(d.height);
+        } else {
+            main += d.height;
+            cross = cross.max(d.width);
+        }
+    }
+    if horizontal {
+        Size::new(main, cross)
+    } else {
+        Size::new(cross, main)
+    }
+}
+
+/// A vertical stack showing items `first..` of `total`: unrealized items
+/// take the average height of the realized ones.
+fn measure_virtual_stack(ui: &mut Ui, id: NodeId, avail: Size, v: crate::tree::VirtLayout) -> Size {
+    let spacing = f(ui, id, p::SPACING);
+    let spacing = if spacing.is_finite() { spacing } else { 0.0 };
+    let children = visible_children(ui, id);
+    let mut height = 0.0;
+    let mut width = 0.0f64;
+    for c in &children {
+        let d = measure(ui, *c, Size::new(avail.width, INF));
+        height += d.height + spacing;
+        width = width.max(d.width);
+    }
+    let extent = if children.is_empty() {
+        if v.item_extent > 0.0 {
+            v.item_extent
+        } else {
+            24.0
+        }
+    } else {
+        height / children.len() as f64
+    };
+    if (extent - v.item_extent).abs() > 0.5 {
+        ui.node_mut(id).state.virt = Some(crate::tree::VirtLayout {
+            item_extent: extent,
+            ..v
+        });
+        // The visible range depends on the extent: realize again.
+        ui.defer(|| {});
+    }
+    let unrealized = v.total.saturating_sub(children.len());
+    Size::new(
+        width,
+        (height + unrealized as f64 * extent - spacing).max(0.0),
+    )
+}
+
+fn dock_of(ui: &Ui, id: NodeId) -> i64 {
+    ui.get(id, p::DOCK).as_i64().unwrap_or(0)
+}
+
+fn measure_dock(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let children = visible_children(ui, id);
+    let last_fill = ui.get_bool(id, p::LAST_CHILD_FILL);
+    let hs = f(ui, id, p::HORIZONTAL_SPACING).max(0.0);
+    let vs = f(ui, id, p::VERTICAL_SPACING).max(0.0);
+    let (mut used_w, mut used_h, mut max_w, mut max_h) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let n = children.len();
+    for (i, c) in children.into_iter().enumerate() {
+        let remaining = Size::new(
+            (avail.width - used_w).max(0.0),
+            (avail.height - used_h).max(0.0),
+        );
+        let d = measure(ui, c, remaining);
+        let is_fill = last_fill && i + 1 == n;
+        if is_fill {
+            max_w = max_w.max(used_w + d.width);
+            max_h = max_h.max(used_h + d.height);
+            continue;
+        }
+        match dock_of(ui, c) {
+            0 | 2 => {
+                max_h = max_h.max(used_h + d.height);
+                used_w += d.width + hs;
+            }
+            _ => {
+                max_w = max_w.max(used_w + d.width);
+                used_h += d.height + vs;
+            }
+        }
+    }
+    Size::new(max_w.max(used_w), max_h.max(used_h))
+}
+
+fn arrange_dock(ui: &mut Ui, id: NodeId, size: Size) {
+    let children = visible_children(ui, id);
+    let last_fill = ui.get_bool(id, p::LAST_CHILD_FILL);
+    let hs = f(ui, id, p::HORIZONTAL_SPACING).max(0.0);
+    let vs = f(ui, id, p::VERTICAL_SPACING).max(0.0);
+    let mut rect = Rect::from_size(size);
+    let n = children.len();
+    for (i, c) in children.into_iter().enumerate() {
+        let d = desired(ui, c);
+        if last_fill && i + 1 == n {
+            arrange(ui, c, rect);
+            continue;
+        }
+        match dock_of(ui, c) {
+            0 => {
+                let w = d.width.min(rect.width);
+                arrange(ui, c, Rect::new(rect.x, rect.y, w, rect.height));
+                rect.x += w + hs;
+                rect.width = (rect.width - w - hs).max(0.0);
+            }
+            2 => {
+                let w = d.width.min(rect.width);
+                arrange(ui, c, Rect::new(rect.right() - w, rect.y, w, rect.height));
+                rect.width = (rect.width - w - hs).max(0.0);
+            }
+            3 => {
+                let h = d.height.min(rect.height);
+                arrange(ui, c, Rect::new(rect.x, rect.y, rect.width, h));
+                rect.y += h + vs;
+                rect.height = (rect.height - h - vs).max(0.0);
+            }
+            _ => {
+                let h = d.height.min(rect.height);
+                arrange(ui, c, Rect::new(rect.x, rect.bottom() - h, rect.width, h));
+                rect.height = (rect.height - h - vs).max(0.0);
+            }
+        }
+    }
+}
+
+// ----- grid ---------------------------------------------------------------------
+
+fn defs(ui: &Ui, id: NodeId, prop: Prop) -> Vec<GridLength> {
+    match ui.get(id, prop) {
+        Value::GridLengths(l) if !l.is_empty() => (*l).clone(),
+        _ => vec![GridLength::star(1.0)],
+    }
+}
+
+fn cell_of(ui: &Ui, c: NodeId, rows: usize, cols: usize) -> (usize, usize, usize, usize) {
+    let r = (ui.get(c, p::GRID_ROW).as_i64().unwrap_or(0).max(0) as usize).min(rows - 1);
+    let col = (ui.get(c, p::GRID_COLUMN).as_i64().unwrap_or(0).max(0) as usize).min(cols - 1);
+    let rs = (ui.get(c, p::GRID_ROW_SPAN).as_i64().unwrap_or(1).max(1) as usize).min(rows - r);
+    let cs = (ui.get(c, p::GRID_COLUMN_SPAN).as_i64().unwrap_or(1).max(1) as usize).min(cols - col);
+    (r, col, rs, cs)
+}
+
+/// Resolves track sizes for one axis.
+fn resolve_tracks(
+    defs: &[GridLength],
+    content: &[f64],
+    star_content: &[f64],
+    available: f64,
+    spacing: f64,
+) -> Vec<f64> {
+    let n = defs.len();
+    let mut sizes = vec![0.0; n];
+    let mut fixed = spacing * (n.saturating_sub(1)) as f64;
+    let mut star_total = 0.0;
+    for (i, d) in defs.iter().enumerate() {
+        match d.unit {
+            GridUnit::Pixel => sizes[i] = d.value.clamp(d.min, d.max),
+            GridUnit::Auto => sizes[i] = content[i].clamp(d.min, d.max),
+            GridUnit::Star => {
+                star_total += d.value;
+                continue;
+            }
+        }
+        fixed += sizes[i];
+    }
+    if star_total > 0.0 {
+        if available.is_finite() {
+            // Distribute, honoring min/max (iterate to settle clamped tracks).
+            let mut remaining = (available - fixed).max(0.0);
+            let mut active: Vec<usize> =
+                (0..n).filter(|i| defs[*i].unit == GridUnit::Star).collect();
+            let mut weight: f64 = active.iter().map(|i| defs[*i].value).sum();
+            loop {
+                let mut clamped = false;
+                for &i in &active.clone() {
+                    let share = if weight > 0.0 {
+                        remaining * defs[i].value / weight
+                    } else {
+                        0.0
+                    };
+                    if share < defs[i].min || share > defs[i].max {
+                        sizes[i] = share.clamp(defs[i].min, defs[i].max);
+                        remaining = (remaining - sizes[i]).max(0.0);
+                        weight -= defs[i].value;
+                        active.retain(|x| *x != i);
+                        clamped = true;
+                    }
+                }
+                if !clamped {
+                    break;
+                }
+            }
+            for i in active {
+                sizes[i] = if weight > 0.0 {
+                    remaining * defs[i].value / weight
+                } else {
+                    0.0
+                };
+            }
+        } else {
+            // Size to content, keeping proportions.
+            let mut unit: f64 = 0.0;
+            for (i, d) in defs.iter().enumerate() {
+                if d.unit == GridUnit::Star && d.value > 0.0 {
+                    unit = unit.max(star_content[i] / d.value);
+                }
+            }
+            for (i, d) in defs.iter().enumerate() {
+                if d.unit == GridUnit::Star {
+                    sizes[i] = (unit * d.value).clamp(d.min, d.max);
+                }
+            }
+        }
+    }
+    sizes
+}
+
+fn grid(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
+    let cols = defs(ui, id, p::COLUMN_DEFINITIONS);
+    let rows = defs(ui, id, p::ROW_DEFINITIONS);
+    let cs = f(ui, id, p::COLUMN_SPACING);
+    let rsp = f(ui, id, p::ROW_SPACING);
+    let cs = if cs.is_finite() { cs } else { 0.0 };
+    let rsp = if rsp.is_finite() { rsp } else { 0.0 };
+    let children = visible_children(ui, id);
+    let cells: Vec<(NodeId, (usize, usize, usize, usize))> = children
+        .iter()
+        .map(|c| (*c, cell_of(ui, *c, rows.len(), cols.len())))
+        .collect();
+    if arranging {
+        let col_sizes = ui.node(id).state.grid_cols.clone();
+        let row_sizes = ui.node(id).state.grid_rows.clone();
+        let col_sizes = if col_sizes.len() == cols.len() {
+            resolve_final(&cols, &col_sizes, size.width, cs)
+        } else {
+            vec![size.width / cols.len() as f64; cols.len()]
+        };
+        let row_sizes = if row_sizes.len() == rows.len() {
+            resolve_final(&rows, &row_sizes, size.height, rsp)
+        } else {
+            vec![size.height / rows.len() as f64; rows.len()]
+        };
+        let col_pos = positions(&col_sizes, cs);
+        let row_pos = positions(&row_sizes, rsp);
+        for (c, (r, col, rs, csn)) in cells {
+            let x = col_pos[col];
+            let y = row_pos[r];
+            let w: f64 = col_sizes[col..col + csn].iter().sum::<f64>() + cs * (csn - 1) as f64;
+            let h: f64 = row_sizes[r..r + rs].iter().sum::<f64>() + rsp * (rs - 1) as f64;
+            arrange(ui, c, Rect::new(x, y, w, h));
+        }
+        return size;
+    }
+    // Measure: auto/pixel tracks first, then star tracks with the remainder.
+    let inf_w = !size.width.is_finite();
+    let inf_h = !size.height.is_finite();
+    let mut col_content = vec![0.0f64; cols.len()];
+    let mut row_content = vec![0.0f64; rows.len()];
+    let px = |d: &GridLength| d.unit == GridUnit::Pixel;
+    // Pass 1: children not spanning star tracks in the measured dimension.
+    let mut deferred: Vec<(NodeId, (usize, usize, usize, usize))> = Vec::new();
+    for &(c, (r, col, rs, csn)) in &cells {
+        let col_star = cols[col..col + csn]
+            .iter()
+            .any(|d| d.unit == GridUnit::Star)
+            && !inf_w;
+        let row_star = rows[r..r + rs].iter().any(|d| d.unit == GridUnit::Star) && !inf_h;
+        if col_star || row_star {
+            deferred.push((c, (r, col, rs, csn)));
+            continue;
+        }
+        let w = if cols[col..col + csn].iter().all(px) {
+            cols[col..col + csn].iter().map(|d| d.value).sum::<f64>() + cs * (csn - 1) as f64
+        } else {
+            INF
+        };
+        let h = if rows[r..r + rs].iter().all(px) {
+            rows[r..r + rs].iter().map(|d| d.value).sum::<f64>() + rsp * (rs - 1) as f64
+        } else {
+            INF
+        };
+        let d = measure(ui, c, Size::new(w, h));
+        if csn == 1 {
+            col_content[col] = col_content[col].max(d.width);
+        } else {
+            spread(
+                &mut col_content[col..col + csn],
+                &cols[col..col + csn],
+                d.width - cs * (csn - 1) as f64,
+            );
+        }
+        if rs == 1 {
+            row_content[r] = row_content[r].max(d.height);
+        } else {
+            spread(
+                &mut row_content[r..r + rs],
+                &rows[r..r + rs],
+                d.height - rsp * (rs - 1) as f64,
+            );
+        }
+    }
+    // Children that only span star rows size their (auto/pixel) columns like
+    // pass 1 children, so measure them before resolving the star columns.
+    let col_is_star = |col: usize, csn: usize| {
+        cols[col..col + csn]
+            .iter()
+            .any(|d| d.unit == GridUnit::Star)
+            && !inf_w
+    };
+    deferred.sort_by_key(|&(_, (_, col, _, csn))| col_is_star(col, csn));
+    let mut col_sizes = resolve_tracks(&cols, &col_content, &col_content, size.width, cs);
+    let mut resolved_for_stars = false;
+    // Pass 2: star-spanning children measured with resolved column sizes.
+    for &(c, (r, col, rs, csn)) in &deferred {
+        let star_cols = col_is_star(col, csn);
+        if star_cols && !resolved_for_stars {
+            col_sizes = resolve_tracks(&cols, &col_content, &col_content, size.width, cs);
+            resolved_for_stars = true;
+        }
+        let w = if star_cols {
+            let w = col_sizes[col..col + csn].iter().sum::<f64>() + cs * (csn - 1) as f64;
+            if cols[col..col + csn]
+                .iter()
+                .any(|d| d.unit == GridUnit::Auto)
+            {
+                w.max(0.0)
+            } else {
+                w
+            }
+        } else if cols[col..col + csn].iter().all(px) {
+            cols[col..col + csn].iter().map(|d| d.value).sum::<f64>() + cs * (csn - 1) as f64
+        } else {
+            INF
+        };
+        let row_all_px = rows[r..r + rs].iter().all(px);
+        let h = if row_all_px {
+            rows[r..r + rs].iter().map(|d| d.value).sum::<f64>() + rsp * (rs - 1) as f64
+        } else if rows[r..r + rs].iter().any(|d| d.unit == GridUnit::Star) && !inf_h {
+            size.height
+        } else {
+            INF
+        };
+        let d = measure(ui, c, Size::new(w, h));
+        if csn == 1 {
+            col_content[col] = col_content[col].max(d.width);
+        } else if !star_cols {
+            spread(
+                &mut col_content[col..col + csn],
+                &cols[col..col + csn],
+                d.width - cs * (csn - 1) as f64,
+            );
+        }
+        if rs == 1 {
+            row_content[r] = row_content[r].max(d.height);
+        } else {
+            spread(
+                &mut row_content[r..r + rs],
+                &rows[r..r + rs],
+                d.height - rsp * (rs - 1) as f64,
+            );
+        }
+    }
+    let row_sizes = resolve_tracks(&rows, &row_content, &row_content, size.height, rsp);
+    let col_sizes = resolve_tracks(&cols, &col_content, &col_content, size.width, cs);
+    // Re-measure star-row children with their final row heights.
+    if !inf_h {
+        for &(c, (r, col, rs, csn)) in &deferred {
+            if rows[r..r + rs].iter().any(|d| d.unit == GridUnit::Star) {
+                let w = col_sizes[col..col + csn].iter().sum::<f64>() + cs * (csn - 1) as f64;
+                let h = row_sizes[r..r + rs].iter().sum::<f64>() + rsp * (rs - 1) as f64;
+                measure(ui, c, Size::new(w, h));
+            }
+        }
+    }
+    // Remember content sizes for arrange.
+    ui.node_mut(id).state.grid_cols = col_content.clone();
+    ui.node_mut(id).state.grid_rows = row_content.clone();
+    // Desired: content-based sizes (stars at their content requirement).
+    let desired_cols = resolve_tracks(&cols, &col_content, &col_content, INF, cs);
+    let desired_rows = resolve_tracks(&rows, &row_content, &row_content, INF, rsp);
+    let w = desired_cols.iter().sum::<f64>() + cs * (cols.len() - 1) as f64;
+    let h = desired_rows.iter().sum::<f64>() + rsp * (rows.len() - 1) as f64;
+    let _ = (col_sizes, row_sizes);
+    Size::new(w, h)
+}
+
+fn spread(content: &mut [f64], defs: &[GridLength], total: f64) {
+    let current: f64 = content.iter().sum();
+    if total <= current {
+        return;
+    }
+    let extra = total - current;
+    let autos: Vec<usize> = (0..defs.len())
+        .filter(|i| defs[*i].unit != GridUnit::Pixel)
+        .collect();
+    if autos.is_empty() {
+        return;
+    }
+    for i in &autos {
+        content[*i] += extra / autos.len() as f64;
+    }
+}
+
+fn resolve_final(defs: &[GridLength], content: &[f64], available: f64, spacing: f64) -> Vec<f64> {
+    resolve_tracks(defs, content, content, available, spacing)
+}
+
+fn positions(sizes: &[f64], spacing: f64) -> Vec<f64> {
+    let mut out = Vec::with_capacity(sizes.len());
+    let mut x = 0.0;
+    for s in sizes {
+        out.push(x);
+        x += s + spacing;
+    }
+    out
+}
+
+// ----- wrap / uniform ---------------------------------------------------------------
+
+/// `LayoutTransformControl.LayoutTransform` as a matrix (identity if unset).
+pub fn layout_transform(ui: &Ui, id: NodeId) -> crate::geom::Matrix {
+    match ui.get(id, p::LAYOUT_TRANSFORM) {
+        Value::Transform(t) => crate::geom::Matrix {
+            dx: 0.0,
+            dy: 0.0,
+            ..t.matrix()
+        },
+        _ => crate::geom::Matrix::IDENTITY,
+    }
+}
+
+/// The child's size before `m` for a final size `size`, when `m` keeps axes
+/// aligned (scales, quarter turns); `None` otherwise.
+fn child_space(m: &crate::geom::Matrix, size: Size) -> Option<Size> {
+    let aligned =
+        (m.m12.abs() < 1e-9 && m.m21.abs() < 1e-9) || (m.m11.abs() < 1e-9 && m.m22.abs() < 1e-9);
+    if !aligned || !size.width.is_finite() || !size.height.is_finite() {
+        return None;
+    }
+    let inv = m.invert()?;
+    Some(inv.transform_rect(&Rect::from_size(size)).size())
+}
+
+/// Measures a `LayoutTransformControl`: the child in its own space, the
+/// result as the bounds of the transformed child.
+fn measure_layout_transform(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let m = layout_transform(ui, id);
+    let inner = child_space(&m, avail).unwrap_or(Size::new(INF, INF));
+    let mut out = Size::default();
+    for c in visible_children(ui, id) {
+        let d = measure(ui, c, inner);
+        let r = m.transform_rect(&Rect::from_size(d));
+        out.width = out.width.max(r.width);
+        out.height = out.height.max(r.height);
+    }
+    out
+}
+
+/// A flex item's basis: `Flex.Basis` as pixels, a percentage of the main
+/// extent, or `None` for auto (the desired size).
+fn flex_basis(ui: &Ui, c: NodeId, limit: f64) -> Option<f64> {
+    match ui.get(c, p::FLEX_BASIS) {
+        Value::Double(v) if v.is_finite() => Some(v),
+        Value::Int(v) => Some(v as f64),
+        Value::Str(s) => {
+            let s = s.trim();
+            if let Some(pct) = s.strip_suffix('%') {
+                let v: f64 = pct.trim().parse().ok()?;
+                limit.is_finite().then(|| limit * v / 100.0)
+            } else {
+                s.parse().ok()
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `FlexPanel`: CSS flexbox layout (direction, wrap, justify-content,
+/// align-items/-content, per-item order, grow, shrink, basis, align-self).
+fn flex(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
+    let direction = ui.get_i64(id, p::DIRECTION);
+    let horizontal = direction < 2;
+    let reverse = direction == 1 || direction == 3;
+    let wrap_mode = ui.get_i64(id, p::WRAP);
+    let justify = ui.get_i64(id, p::JUSTIFY_CONTENT);
+    let align_items = ui.get_i64(id, p::ALIGN_ITEMS);
+    let align_content = ui.get_i64(id, p::ALIGN_CONTENT);
+    let finite = |v: f64| if v.is_finite() { v } else { 0.0 };
+    let col_gap = finite(f(ui, id, p::COLUMN_SPACING));
+    let row_gap = finite(f(ui, id, p::ROW_SPACING));
+    let (main_gap, cross_gap) = if horizontal {
+        (col_gap, row_gap)
+    } else {
+        (row_gap, col_gap)
+    };
+    let (main_limit, cross_limit) = if horizontal {
+        (size.width, size.height)
+    } else {
+        (size.height, size.width)
+    };
+    let mut children = visible_children(ui, id);
+    children.sort_by_key(|c| ui.get_i64(*c, p::FLEX_ORDER));
+    // (node, base main, cross, grow, shrink)
+    let mut items: Vec<(NodeId, f64, f64, f64, f64)> = Vec::new();
+    for c in children {
+        let avail = if horizontal {
+            Size::new(INF, size.height)
+        } else {
+            Size::new(size.width, INF)
+        };
+        let d = if arranging {
+            desired(ui, c)
+        } else {
+            measure(ui, c, avail)
+        };
+        let (m, x) = if horizontal {
+            (d.width, d.height)
+        } else {
+            (d.height, d.width)
+        };
+        let base = flex_basis(ui, c, main_limit).unwrap_or(m);
+        let grow = finite(f(ui, c, p::FLEX_GROW)).max(0.0);
+        let shrink = finite(f(ui, c, p::FLEX_SHRINK)).max(0.0);
+        items.push((c, base, x, grow, shrink));
+    }
+    // Break into lines.
+    let mut lines: Vec<Vec<usize>> = Vec::new();
+    let mut cur: Vec<usize> = Vec::new();
+    let mut used = 0.0;
+    for (i, it) in items.iter().enumerate() {
+        let add = if cur.is_empty() {
+            it.1
+        } else {
+            it.1 + main_gap
+        };
+        if wrap_mode != 0 && !cur.is_empty() && used + add > main_limit + 0.01 {
+            lines.push(std::mem::take(&mut cur));
+            used = it.1;
+        } else {
+            used += add;
+        }
+        cur.push(i);
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    let line_main = |line: &[usize]| -> f64 {
+        line.iter().map(|i| items[*i].1).sum::<f64>()
+            + main_gap * line.len().saturating_sub(1) as f64
+    };
+    let line_cross =
+        |line: &[usize]| -> f64 { line.iter().map(|i| items[*i].2).fold(0.0, f64::max) };
+    if !arranging {
+        let main = lines.iter().map(|l| line_main(l)).fold(0.0, f64::max);
+        let cross = lines.iter().map(|l| line_cross(l)).sum::<f64>()
+            + cross_gap * lines.len().saturating_sub(1) as f64;
+        return if horizontal {
+            Size::new(main, cross)
+        } else {
+            Size::new(cross, main)
+        };
+    }
+    // Cross placement of lines (align-content).
+    let mut crosses: Vec<f64> = lines.iter().map(|l| line_cross(l)).collect();
+    if lines.len() == 1 && wrap_mode == 0 {
+        crosses[0] = cross_limit;
+    }
+    let total_cross: f64 =
+        crosses.iter().sum::<f64>() + cross_gap * lines.len().saturating_sub(1) as f64;
+    let free_cross = (cross_limit - total_cross).max(0.0);
+    let n = lines.len() as f64;
+    let (mut cross_pos, cross_between) = match align_content {
+        1 => (free_cross, 0.0),
+        2 => (free_cross / 2.0, 0.0),
+        4 if n > 1.0 => (0.0, free_cross / (n - 1.0)),
+        5 => (free_cross / n / 2.0, free_cross / n),
+        6 => (free_cross / (n + 1.0), free_cross / (n + 1.0)),
+        _ => (0.0, 0.0),
+    };
+    if align_content == 3 && free_cross > 0.0 && !(lines.len() == 1 && wrap_mode == 0) {
+        let extra = free_cross / n;
+        for c in &mut crosses {
+            *c += extra;
+        }
+    }
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    if wrap_mode == 2 {
+        order.reverse();
+        cross_pos = cross_limit - cross_pos;
+    }
+    for li in order {
+        let line = &lines[li];
+        let lc = crosses[li];
+        let line_start = if wrap_mode == 2 {
+            cross_pos - lc
+        } else {
+            cross_pos
+        };
+        // Main sizes after grow/shrink.
+        let mut sizes: Vec<f64> = line.iter().map(|i| items[*i].1).collect();
+        let free = main_limit - line_main(line);
+        if free.is_finite() {
+            if free > 0.0 {
+                let grow: f64 = line.iter().map(|i| items[*i].3).sum();
+                if grow > 0.0 {
+                    for (k, i) in line.iter().enumerate() {
+                        sizes[k] += free * items[*i].3 / grow;
+                    }
+                }
+            } else if free < 0.0 {
+                let weight: f64 = line.iter().map(|i| items[*i].4 * items[*i].1).sum();
+                if weight > 0.0 {
+                    for (k, i) in line.iter().enumerate() {
+                        let w = items[*i].4 * items[*i].1 / weight;
+                        sizes[k] = (sizes[k] + free * w).max(0.0);
+                    }
+                }
+            }
+        }
+        let used: f64 = sizes.iter().sum::<f64>() + main_gap * line.len().saturating_sub(1) as f64;
+        let free_main = if main_limit.is_finite() {
+            (main_limit - used).max(0.0)
+        } else {
+            0.0
+        };
+        let count = line.len() as f64;
+        let (mut pos, between) = match justify {
+            1 => (free_main, 0.0),
+            2 => (free_main / 2.0, 0.0),
+            3 if count > 1.0 => (0.0, free_main / (count - 1.0)),
+            4 => (free_main / count / 2.0, free_main / count),
+            5 => (free_main / (count + 1.0), free_main / (count + 1.0)),
+            _ => (0.0, 0.0),
+        };
+        for (k, i) in line.iter().enumerate() {
+            let (c, _, x, _, _) = items[*i];
+            let align = match ui.get(c, p::FLEX_ALIGN_SELF).as_i64() {
+                Some(a) if a >= 0 => a,
+                _ => align_items,
+            };
+            let (cross_size, cross_off) = match align {
+                1 => (x, lc - x),
+                2 => (x, (lc - x) / 2.0),
+                3 => (lc, 0.0),
+                _ => (x, 0.0),
+            };
+            let main_size = sizes[k];
+            let main_off = if reverse {
+                main_limit - pos - main_size
+            } else {
+                pos
+            };
+            let rect = if horizontal {
+                Rect::new(main_off, line_start + cross_off, main_size, cross_size)
+            } else {
+                Rect::new(line_start + cross_off, main_off, cross_size, main_size)
+            };
+            arrange(ui, c, rect);
+            pos += main_size + main_gap + between;
+        }
+        if wrap_mode == 2 {
+            cross_pos -= lc + cross_gap + cross_between;
+        } else {
+            cross_pos += lc + cross_gap + cross_between;
+        }
+    }
+    size
+}
+
+fn wrap(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
+    let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+    let item_w = f(ui, id, p::ITEM_WIDTH);
+    let item_h = f(ui, id, p::ITEM_HEIGHT);
+    let isp = {
+        let a = f(ui, id, p::ITEM_SPACING);
+        if a.is_finite() {
+            a
+        } else {
+            0.0
+        }
+    };
+    let lsp = {
+        let a = f(ui, id, p::LINE_SPACING);
+        if a.is_finite() {
+            a
+        } else {
+            0.0
+        }
+    };
+    let children = visible_children(ui, id);
+    let limit = if horizontal { size.width } else { size.height };
+    let mut lines: Vec<(Vec<NodeId>, f64, f64)> = Vec::new(); // (items, main, cross)
+    let mut cur: (Vec<NodeId>, f64, f64) = (Vec::new(), 0.0, 0.0);
+    for c in children {
+        let avail = Size::new(
+            if item_w.is_finite() {
+                item_w
+            } else if horizontal {
+                INF
+            } else {
+                size.width
+            },
+            if item_h.is_finite() {
+                item_h
+            } else if horizontal {
+                size.height
+            } else {
+                INF
+            },
+        );
+        let d = if arranging {
+            desired(ui, c)
+        } else {
+            measure(ui, c, avail)
+        };
+        let d = Size::new(
+            if item_w.is_finite() { item_w } else { d.width },
+            if item_h.is_finite() { item_h } else { d.height },
+        );
+        let (m, x) = if horizontal {
+            (d.width, d.height)
+        } else {
+            (d.height, d.width)
+        };
+        let add = if cur.0.is_empty() { m } else { m + isp };
+        if !cur.0.is_empty() && cur.1 + add > limit + 0.01 {
+            lines.push(std::mem::take(&mut cur));
+            cur = (Vec::new(), 0.0, 0.0);
+            cur.0.push(c);
+            cur.1 = m;
+            cur.2 = x;
+        } else {
+            cur.0.push(c);
+            cur.1 += add;
+            cur.2 = cur.2.max(x);
+        }
+    }
+    if !cur.0.is_empty() {
+        lines.push(cur);
+    }
+    if arranging {
+        let mut cross = 0.0;
+        for (items, _, line_cross) in &lines {
+            let mut main = 0.0;
+            for c in items {
+                let d = desired(ui, *c);
+                let d = Size::new(
+                    if item_w.is_finite() { item_w } else { d.width },
+                    if item_h.is_finite() { item_h } else { d.height },
+                );
+                let r = if horizontal {
+                    Rect::new(main, cross, d.width, *line_cross)
+                } else {
+                    Rect::new(cross, main, *line_cross, d.height)
+                };
+                arrange(ui, *c, r);
+                main += if horizontal { d.width } else { d.height } + isp;
+            }
+            cross += line_cross + lsp;
+        }
+        return size;
+    }
+    let main = lines.iter().map(|l| l.1).fold(0.0, f64::max);
+    let cross = lines.iter().map(|l| l.2).sum::<f64>() + lsp * lines.len().saturating_sub(1) as f64;
+    if horizontal {
+        Size::new(main, cross)
+    } else {
+        Size::new(cross, main)
+    }
+}
+
+fn uniform(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
+    let children = visible_children(ui, id);
+    let n = children.len().max(1);
+    let mut rows = ui.get_i64(id, p::ROWS).max(0) as usize;
+    let mut cols = ui.get_i64(id, p::COLUMNS).max(0) as usize;
+    let first = ui.get_i64(id, p::FIRST_COLUMN).max(0) as usize;
+    if rows == 0 && cols == 0 {
+        cols = (n as f64).sqrt().ceil() as usize;
+        rows = n.div_ceil(cols);
+    } else if rows == 0 {
+        rows = (n + first).div_ceil(cols);
+    } else if cols == 0 {
+        cols = (n + first).div_ceil(rows);
+    }
+    let cols = cols.max(1);
+    let rows = rows.max(1);
+    let csp = f(ui, id, p::COLUMN_SPACING).max(0.0);
+    let rsp = f(ui, id, p::ROW_SPACING).max(0.0);
+    if arranging {
+        let cw = ((size.width - csp * (cols - 1) as f64) / cols as f64).max(0.0);
+        let rh = ((size.height - rsp * (rows - 1) as f64) / rows as f64).max(0.0);
+        for (i, c) in children.into_iter().enumerate() {
+            let k = i + first;
+            let (r, col) = (k / cols, k % cols);
+            arrange(
+                ui,
+                c,
+                Rect::new(col as f64 * (cw + csp), r as f64 * (rh + rsp), cw, rh),
+            );
+        }
+        return size;
+    }
+    let cell = Size::new(
+        (size.width - csp * (cols - 1) as f64) / cols as f64,
+        (size.height - rsp * (rows - 1) as f64) / rows as f64,
+    );
+    let mut m = Size::default();
+    for c in children {
+        let d = measure(ui, c, cell);
+        m.width = m.width.max(d.width);
+        m.height = m.height.max(d.height);
+    }
+    Size::new(
+        m.width * cols as f64 + csp * (cols - 1) as f64,
+        m.height * rows as f64 + rsp * (rows - 1) as f64,
+    )
+}
+
+// ----- scroll viewer ------------------------------------------------------------------
+
+fn scroll_visibility(ui: &Ui, id: NodeId, horizontal: bool) -> i64 {
+    let (own, attached) = if horizontal {
+        (
+            p::HORIZONTAL_SCROLL_BAR_VISIBILITY,
+            p::SV_HORIZONTAL_SCROLL_BAR_VISIBILITY,
+        )
+    } else {
+        (
+            p::VERTICAL_SCROLL_BAR_VISIBILITY,
+            p::SV_VERTICAL_SCROLL_BAR_VISIBILITY,
+        )
+    };
+    if !ui.has_local(id, own) {
+        // The attached property on the templated parent (ListBox etc.) wins.
+        if let Some(tp) = ui.node(id).templated_parent {
+            if let Some(v) = ui.get_set_value(tp, attached).and_then(|v| v.as_i64()) {
+                return v;
+            }
+        }
+        if let Some(v) = ui.get_set_value(id, attached).and_then(|v| v.as_i64()) {
+            return v;
+        }
+    }
+    ui.get_i64(id, own)
+}
+
+fn measure_scroll(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let h_vis = scroll_visibility(ui, id, true);
+    let v_vis = scroll_visibility(ui, id, false);
+    let pad = padding(ui, id).add(border(ui, id));
+    let inner = avail.deflate(pad);
+    let child_avail = Size::new(
+        if h_vis == 0 { inner.width } else { INF },
+        if v_vis == 0 { inner.height } else { INF },
+    );
+    let mut extent = Size::default();
+    for c in visible_children(ui, id) {
+        let d = measure(ui, c, child_avail);
+        extent.width = extent.width.max(d.width);
+        extent.height = extent.height.max(d.height);
+    }
+    ui.node_mut(id).state.extent = extent;
+    Size::new(
+        extent.width.min(inner.width),
+        extent.height.min(inner.height),
+    )
+    .inflate(pad)
+}
+
+fn arrange_scroll(ui: &mut Ui, id: NodeId, size: Size) {
+    let h_vis = scroll_visibility(ui, id, true);
+    let v_vis = scroll_visibility(ui, id, false);
+    let pad = padding(ui, id).add(border(ui, id));
+    let viewport = size.deflate(pad);
+    let extent = ui.node(id).state.extent;
+    let mut offset = ui.node(id).state.offset;
+    let max_x = (extent.width - viewport.width).max(0.0);
+    let max_y = (extent.height - viewport.height).max(0.0);
+    offset.x = if h_vis == 0 {
+        0.0
+    } else {
+        offset.x.clamp(0.0, max_x)
+    };
+    offset.y = if v_vis == 0 {
+        0.0
+    } else {
+        offset.y.clamp(0.0, max_y)
+    };
+    let child_size = Size::new(
+        if h_vis == 0 {
+            viewport.width
+        } else {
+            extent.width.max(viewport.width)
+        },
+        if v_vis == 0 {
+            viewport.height
+        } else {
+            extent.height.max(viewport.height)
+        },
+    );
+    for c in visible_children(ui, id) {
+        arrange(
+            ui,
+            c,
+            Rect::new(
+                pad.left - offset.x,
+                pad.top - offset.y,
+                child_size.width,
+                child_size.height,
+            ),
+        );
+    }
+    let st = &mut ui.node_mut(id).state;
+    let changed = st.offset != offset || st.viewport != viewport;
+    st.offset = offset;
+    st.viewport = viewport;
+    if changed {
+        ui.set(id, p::OFFSET, Value::Point(offset));
+        ui.set(id, p::VIEWPORT, Value::Size(viewport));
+        ui.raise(
+            id,
+            "ScrollChanged",
+            EventArgs::Scroll {
+                offset,
+                extent,
+                viewport,
+            },
+        );
+    }
+    if !ui.get(id, p::EXTENT).same(&Value::Size(extent)) {
+        ui.set(id, p::EXTENT, Value::Size(extent));
+    }
+}
+
+/// Scrolls `sv` by `delta` (logical px); returns true if the offset changed.
+pub fn scroll_by(ui: &mut Ui, sv: NodeId, delta: Point) -> bool {
+    let st = &ui.node(sv).state;
+    let max_x = (st.extent.width - st.viewport.width).max(0.0);
+    let max_y = (st.extent.height - st.viewport.height).max(0.0);
+    let old = st.offset;
+    let new = Point::new(
+        (old.x + delta.x).clamp(0.0, max_x),
+        (old.y + delta.y).clamp(0.0, max_y),
+    );
+    if new == old {
+        return false;
+    }
+    set_scroll_offset(ui, sv, new);
+    true
+}
+
+pub fn set_scroll_offset(ui: &mut Ui, sv: NodeId, offset: Point) {
+    ui.node_mut(sv).state.offset = offset;
+    ui.node_mut(sv).arrange_valid = false;
+    ui.invalidate_arrange(sv);
+}
+
+/// Scrolls the nearest scroll viewer so that `target` is visible.
+pub fn bring_into_view(ui: &mut Ui, target: NodeId) {
+    let mut cur = ui.parent(target);
+    while let Some(c) = cur {
+        if ui.kind(c) == Kind::ScrollViewer {
+            let r = relative_bounds(ui, target, c);
+            let st = &ui.node(c).state;
+            let mut off = st.offset;
+            let vp = st.viewport;
+            let top = r.y + off.y;
+            let bottom = top + r.height;
+            if top < off.y {
+                off.y = top;
+            } else if bottom > off.y + vp.height {
+                off.y = bottom - vp.height;
+            }
+            let left = r.x + off.x;
+            let right = left + r.width;
+            if left < off.x {
+                off.x = left;
+            } else if right > off.x + vp.width {
+                off.x = (right - vp.width).max(0.0);
+            }
+            if off != st.offset {
+                set_scroll_offset(ui, c, off);
+            }
+            return;
+        }
+        cur = ui.parent(c);
+    }
+}
+
+// ----- other kinds -----------------------------------------------------------------
+
+fn measure_image(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let Value::Image(img) = ui.get(id, p::SOURCE) else {
+        return Size::default();
+    };
+    let natural = Size::new(img.width as f64, img.height as f64);
+    let (sx, sy) = stretch_scale(ui.get_i64(id, p::STRETCH), natural, avail);
+    Size::new(natural.width * sx, natural.height * sy)
+}
+
+pub fn stretch_scale(stretch: i64, natural: Size, avail: Size) -> (f64, f64) {
+    if natural.width <= 0.0 || natural.height <= 0.0 {
+        return (1.0, 1.0);
+    }
+    let sx = avail.width / natural.width;
+    let sy = avail.height / natural.height;
+    let (wf, hf) = (avail.width.is_finite(), avail.height.is_finite());
+    match stretch {
+        0 => (1.0, 1.0),
+        1 => (if wf { sx } else { 1.0 }, if hf { sy } else { 1.0 }),
+        3 => {
+            let s = match (wf, hf) {
+                (true, true) => sx.max(sy),
+                (true, false) => sx,
+                (false, true) => sy,
+                _ => 1.0,
+            };
+            (s, s)
+        }
+        _ => {
+            let s = match (wf, hf) {
+                (true, true) => sx.min(sy),
+                (true, false) => sx,
+                (false, true) => sy,
+                _ => 1.0,
+            };
+            (s, s)
+        }
+    }
+}
+
+fn viewbox_scale(ui: &Ui, id: NodeId, child: Size, avail: Size) -> (f64, f64) {
+    let stretch = ui
+        .get_set_value(id, p::STRETCH)
+        .and_then(|v| v.as_i64())
+        .unwrap_or(2);
+    stretch_scale(stretch, child, avail)
+}
+
+pub fn shape_bounds(ui: &Ui, id: NodeId) -> Rect {
+    match ui.kind(id) {
+        Kind::Path | Kind::PathIcon => match ui.get(id, p::DATA) {
+            Value::Geometry(g) => g.bounds(),
+            _ => Rect::default(),
+        },
+        Kind::Line => {
+            let a = ui.get(id, p::START_POINT);
+            let b = ui.get(id, p::END_POINT);
+            let a = match a {
+                Value::Point(p) => p,
+                _ => Point::default(),
+            };
+            let b = match b {
+                Value::Point(p) => p,
+                _ => Point::default(),
+            };
+            Rect::new(
+                a.x.min(b.x),
+                a.y.min(b.y),
+                (a.x - b.x).abs(),
+                (a.y - b.y).abs(),
+            )
+        }
+        Kind::Polygon | Kind::Polyline => match ui.get(id, p::POINTS) {
+            Value::Any(a) => match a.downcast_ref::<Vec<Point>>() {
+                Some(pts) if !pts.is_empty() => {
+                    let mut r = Rect::new(pts[0].x, pts[0].y, 0.0, 0.0);
+                    for pt in pts {
+                        r = r.union(&Rect::new(pt.x, pt.y, 0.0, 0.0));
+                    }
+                    r
+                }
+                _ => Rect::default(),
+            },
+            _ => Rect::default(),
+        },
+        _ => Rect::default(),
+    }
+}
+
+fn measure_menu_item(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let top = crate::controls::menu::is_top_level(ui, id);
+    let pad = padding(ui, id);
+    let header = ui
+        .node(id)
+        .state
+        .header_child
+        .filter(|c| ui.parent(*c) == Some(id));
+    let d = match header {
+        Some(h) => measure(ui, h, Size::new(INF, avail.height)),
+        None => Size::default(),
+    };
+    if top {
+        let pad = if pad.is_zero() {
+            Thickness::new(10.0, 6.0, 10.0, 6.0)
+        } else {
+            pad
+        };
+        return d.inflate(pad);
+    }
+    let gesture = menu_gesture_text(ui, id);
+    let gw = if gesture.is_empty() {
+        0.0
+    } else {
+        text::layout(&gesture, &text_style(ui, id), INF, false, Trimming::None, 0)
+            .size
+            .width
+            + 24.0
+    };
+    let arrow = if items::item_count(ui, id) > 0 {
+        24.0
+    } else {
+        0.0
+    };
+    Size::new(
+        32.0 + d.width + gw + arrow + 12.0,
+        d.height.max(20.0) + 12.0,
+    )
+}
+
+pub fn menu_gesture_text(ui: &Ui, id: NodeId) -> String {
+    match ui.get(id, p::INPUT_GESTURE) {
+        Value::Null => String::new(),
+        v => crate::input::format_gesture(&v.display_string()),
+    }
+}
+
+/// Depth of a tree view item (0 for top-level items).
+pub fn tree_depth(ui: &Ui, id: NodeId) -> usize {
+    let mut depth = 0;
+    let mut cur = ui.logical_parent(id);
+    while let Some(c) = cur {
+        match ui.kind(c) {
+            Kind::TreeViewItem => depth += 1,
+            Kind::TreeView => break,
+            _ => {}
+        }
+        cur = ui.logical_parent(c);
+    }
+    depth
+}
+
+fn measure_tree_item(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let indent = 16.0 * tree_depth(ui, id) as f64 + 24.0;
+    let header = ui
+        .node(id)
+        .state
+        .header_child
+        .filter(|c| ui.parent(*c) == Some(id));
+    let panel = ui
+        .node(id)
+        .state
+        .panel
+        .filter(|c| ui.parent(*c) == Some(id));
+    let mut w = 0.0f64;
+    let mut h = 0.0f64;
+    let pad = padding(ui, id);
+    if let Some(hc) = header {
+        let d = measure(ui, hc, Size::new((avail.width - indent).max(0.0), INF));
+        w = d.width + indent + pad.horizontal();
+        h = (d.height + pad.vertical()).max(28.0);
+    }
+    if let Some(pnl) = panel {
+        if ui.get_bool(id, p::IS_EXPANDED) {
+            let d = measure(ui, pnl, Size::new(avail.width, INF));
+            w = w.max(d.width);
+            h += d.height;
+        }
+    }
+    Size::new(w, h)
+}
+
+pub fn tree_header_height(ui: &Ui, id: NodeId) -> f64 {
+    let pad = padding(ui, id);
+    ui.node(id)
+        .state
+        .header_child
+        .filter(|c| ui.parent(*c) == Some(id))
+        .map(|hc| (desired(ui, hc).height + pad.vertical()).max(28.0))
+        .unwrap_or(28.0)
+}
+
+fn measure_table(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
+    let inset = padding(ui, id).add(border(ui, id));
+    let inner = avail.deflate(inset);
+    let width = if inner.width.is_finite() {
+        inner.width
+    } else {
+        600.0
+    };
+    let widths = table::compute_widths(ui, id, width);
+    let header = ui.template_part(id, "PART_Header");
+    let sv = ui.template_part(id, "PART_ScrollViewer");
+    let mut h = 0.0;
+    if let Some(hd) = header {
+        h += measure(ui, hd, Size::new(inner.width, INF)).height;
+    }
+    let mut body = Size::default();
+    if let Some(sv) = sv {
+        body = measure(ui, sv, Size::new(inner.width, (inner.height - h).max(0.0)));
+    }
+    Size::new(widths.iter().sum::<f64>().max(body.width), h + body.height).inflate(inset)
+}
+
+// ----- arrange --------------------------------------------------------------------
+
+/// Arranges `id` in `slot` (parent coordinates, margin included).
+pub fn arrange(ui: &mut Ui, id: NodeId, slot: Rect) {
+    if !ui.exists(id) {
+        return;
+    }
+    if !ui.get_bool(id, p::IS_VISIBLE) {
+        let n = ui.node_mut(id);
+        n.bounds = Rect::new(slot.x, slot.y, 0.0, 0.0);
+        n.arrange_valid = true;
+        n.last_final = slot;
+        return;
+    }
+    {
+        let n = ui.node(id);
+        if n.arrange_valid && n.last_final == slot && n.measure_valid {
+            return;
+        }
+    }
+    if !ui.node(id).measure_valid {
+        let avail = ui.node(id).last_available;
+        let avail = if avail.width < 0.0 {
+            slot.size()
+        } else {
+            avail
+        };
+        measure(ui, id, avail);
+    }
+    let m = margin(ui, id);
+    let inner = slot.deflate(m);
+    let desired = ui.node(id).desired.deflate(m);
+    let (w, h) = (f(ui, id, p::WIDTH), f(ui, id, p::HEIGHT));
+    let (min_w, max_w) = (f(ui, id, p::MIN_WIDTH).max(0.0), f(ui, id, p::MAX_WIDTH));
+    let (min_h, max_h) = (f(ui, id, p::MIN_HEIGHT).max(0.0), f(ui, id, p::MAX_HEIGHT));
+    let max_w = if max_w.is_nan() { INF } else { max_w };
+    let max_h = if max_h.is_nan() { INF } else { max_h };
+    let ha = ui.get_i64(id, p::HORIZONTAL_ALIGNMENT);
+    let va = ui.get_i64(id, p::VERTICAL_ALIGNMENT);
+    let mut width = if ha == halign::STRETCH && !w.is_finite() {
+        inner.width
+    } else {
+        desired.width.min(inner.width)
+    };
+    let mut height = if va == valign::STRETCH && !h.is_finite() {
+        inner.height
+    } else {
+        desired.height.min(inner.height)
+    };
+    if w.is_finite() {
+        width = w.min(inner.width.max(0.0));
+    }
+    if h.is_finite() {
+        height = h.min(inner.height.max(0.0));
+    }
+    width = width.min(max_w).max(min_w.min(inner.width.max(min_w)));
+    height = height.min(max_h).max(min_h.min(inner.height.max(min_h)));
+    width = width.max(0.0);
+    height = height.max(0.0);
+    let x = match ha {
+        halign::CENTER => inner.x + (inner.width - width) / 2.0,
+        halign::RIGHT => inner.x + inner.width - width,
+        halign::STRETCH if width < inner.width => inner.x + (inner.width - width) / 2.0,
+        _ => inner.x,
+    };
+    let y = match va {
+        valign::CENTER => inner.y + (inner.height - height) / 2.0,
+        valign::BOTTOM => inner.y + inner.height - height,
+        valign::STRETCH if height < inner.height => inner.y + (inner.height - height) / 2.0,
+        _ => inner.y,
+    };
+    let bounds = Rect::new(round(x), round(y), round(width), round(height));
+    let old_size = ui.node(id).bounds.size();
+    {
+        let n = ui.node_mut(id);
+        n.bounds = bounds;
+        n.last_final = slot;
+        n.arrange_valid = true;
+    }
+    arrange_override(ui, id, bounds.size());
+    if old_size != bounds.size() {
+        ui.raise(id, "SizeChanged", EventArgs::None);
+        ui.render_dirty = true;
+    }
+}
+
+fn arrange_children_fill(ui: &mut Ui, id: NodeId, rect: Rect) {
+    for c in visible_children(ui, id) {
+        arrange(ui, c, rect);
+    }
+}
+
+/// Arranges a single content child honoring `Horizontal/VerticalContentAlignment`.
+fn arrange_content(ui: &mut Ui, id: NodeId, size: Size, inset: Thickness) {
+    let rect = Rect::from_size(size).deflate(inset);
+    let hca = ui
+        .get(id, p::HORIZONTAL_CONTENT_ALIGNMENT)
+        .as_i64()
+        .unwrap_or(0);
+    let vca = ui
+        .get(id, p::VERTICAL_CONTENT_ALIGNMENT)
+        .as_i64()
+        .unwrap_or(0);
+    for c in visible_children(ui, id) {
+        let d = desired(ui, c);
+        let w = if hca == halign::STRETCH {
+            rect.width
+        } else {
+            d.width.min(rect.width)
+        };
+        let h = if vca == valign::STRETCH {
+            rect.height
+        } else {
+            d.height.min(rect.height)
+        };
+        let x = match hca {
+            halign::CENTER => rect.x + (rect.width - w) / 2.0,
+            halign::RIGHT => rect.x + rect.width - w,
+            _ => rect.x,
+        };
+        let y = match vca {
+            valign::CENTER => rect.y + (rect.height - h) / 2.0,
+            valign::BOTTOM => rect.y + rect.height - h,
+            _ => rect.y,
+        };
+        arrange(ui, c, Rect::new(x, y, w, h));
+    }
+}
+
+fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
+    let kind = ui.kind(id);
+    let has_template = ui.node(id).state.template_root.is_some();
+    if has_template && kind != Kind::Window {
+        arrange_children_fill(ui, id, Rect::from_size(size));
+        return size;
+    }
+    match kind {
+        Kind::StackPanel => {
+            let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+            let spacing = f(ui, id, p::SPACING);
+            let spacing = if spacing.is_finite() { spacing } else { 0.0 };
+            // A virtualizing stack starts at its first realized item.
+            let mut pos = ui
+                .node(id)
+                .state
+                .virt
+                .map_or(0.0, |v| v.first as f64 * v.item_extent);
+            for c in visible_children(ui, id) {
+                let d = desired(ui, c);
+                if horizontal {
+                    arrange(ui, c, Rect::new(pos, 0.0, d.width, size.height));
+                    pos += d.width + spacing;
+                } else {
+                    arrange(ui, c, Rect::new(0.0, pos, size.width, d.height));
+                    pos += d.height + spacing;
+                }
+            }
+        }
+        Kind::DockPanel => arrange_dock(ui, id, size),
+        Kind::Grid => {
+            grid(ui, id, size, true);
+        }
+        Kind::WrapPanel => {
+            wrap(ui, id, size, true);
+        }
+        Kind::FlexPanel => {
+            flex(ui, id, size, true);
+        }
+        Kind::UniformGrid => {
+            uniform(ui, id, size, true);
+        }
+        Kind::Canvas => {
+            for c in visible_children(ui, id) {
+                let d = desired(ui, c);
+                let l = f(ui, c, p::CANVAS_LEFT);
+                let t = f(ui, c, p::CANVAS_TOP);
+                let r = f(ui, c, p::CANVAS_RIGHT);
+                let b = f(ui, c, p::CANVAS_BOTTOM);
+                let x = if l.is_finite() {
+                    l
+                } else if r.is_finite() {
+                    size.width - r - d.width
+                } else {
+                    0.0
+                };
+                let y = if t.is_finite() {
+                    t
+                } else if b.is_finite() {
+                    size.height - b - d.height
+                } else {
+                    0.0
+                };
+                arrange(ui, c, Rect::new(x, y, d.width, d.height));
+            }
+        }
+        Kind::OverlayLayer => arrange_overlay(ui, id, size),
+        Kind::LayoutTransform => {
+            let m = layout_transform(ui, id);
+            let child = child_space(&m, size).unwrap_or_else(|| {
+                visible_children(ui, id)
+                    .first()
+                    .map(|c| desired(ui, *c))
+                    .unwrap_or_default()
+            });
+            arrange_children_fill(ui, id, Rect::from_size(child));
+        }
+        Kind::Border | Kind::Decorator => {
+            let inset = padding(ui, id).add(border(ui, id));
+            arrange_children_fill(ui, id, Rect::from_size(size).deflate(inset));
+        }
+        Kind::ContentPresenter
+        | Kind::ContentControl
+        | Kind::UserControl
+        | Kind::Label
+        | Kind::ListBoxItem
+        | Kind::ComboBoxItem
+        | Kind::TableViewCell
+        | Kind::ToolTip
+        | Kind::Button
+        | Kind::ToggleButton
+        | Kind::RepeatButton
+        | Kind::CheckBox
+        | Kind::RadioButton
+        | Kind::HeaderedContentControl
+        | Kind::SplitView
+        | Kind::Spinner
+        | Kind::Flyout
+        | Kind::Popup
+        | Kind::ScrollContentPresenter => {
+            let inset = padding(ui, id).add(border(ui, id));
+            arrange_content(ui, id, size, inset);
+        }
+        Kind::Window => {
+            let overlay = ui.node(id).state.panel;
+            for c in visible_children(ui, id) {
+                if Some(c) == overlay {
+                    arrange(ui, c, Rect::from_size(size));
+                } else {
+                    arrange(ui, c, Rect::from_size(size));
+                }
+            }
+        }
+        Kind::ScrollViewer => arrange_scroll(ui, id, size),
+        Kind::ToggleSwitch => {
+            for c in visible_children(ui, id) {
+                let d = desired(ui, c);
+                arrange(
+                    ui,
+                    c,
+                    Rect::new(
+                        52.0,
+                        (size.height - d.height) / 2.0,
+                        (size.width - 52.0).max(0.0),
+                        d.height,
+                    ),
+                );
+            }
+        }
+        Kind::ComboBox => {
+            let inset = padding(ui, id).add(border(ui, id));
+            let rect = Rect::from_size(size).deflate(inset);
+            for c in visible_children(ui, id) {
+                let d = desired(ui, c);
+                let h = d.height.min(rect.height);
+                arrange(
+                    ui,
+                    c,
+                    Rect::new(
+                        rect.x,
+                        rect.y + (rect.height - h) / 2.0,
+                        (rect.width - 32.0).max(0.0),
+                        h,
+                    ),
+                );
+            }
+        }
+        Kind::MenuItem => {
+            let top = crate::controls::menu::is_top_level(ui, id);
+            if let Some(h) = ui
+                .node(id)
+                .state
+                .header_child
+                .filter(|c| ui.parent(*c) == Some(id))
+            {
+                let d = desired(ui, h);
+                if top {
+                    let pad = padding(ui, id);
+                    let pad = if pad.is_zero() {
+                        Thickness::new(10.0, 6.0, 10.0, 6.0)
+                    } else {
+                        pad
+                    };
+                    let r = Rect::from_size(size).deflate(pad);
+                    arrange(
+                        ui,
+                        h,
+                        Rect::new(r.x, r.y + (r.height - d.height) / 2.0, d.width, d.height),
+                    );
+                } else {
+                    arrange(
+                        ui,
+                        h,
+                        Rect::new(32.0, (size.height - d.height) / 2.0, d.width, d.height),
+                    );
+                }
+            }
+        }
+        Kind::Expander => {
+            let (header, content) = header_and_content(ui, id);
+            let pad = padding(ui, id);
+            let r = Rect::from_size(size).deflate(pad);
+            let mut y = r.y;
+            if let Some(hc) = header {
+                let d = desired(ui, hc);
+                let hh = d.height.max(32.0);
+                arrange(
+                    ui,
+                    hc,
+                    Rect::new(
+                        r.x + 36.0,
+                        y + (hh - d.height) / 2.0,
+                        (r.width - 36.0).max(0.0),
+                        d.height,
+                    ),
+                );
+                y += hh;
+            } else {
+                y += 32.0;
+            }
+            if let Some(cc) = content {
+                if ui.get_bool(id, p::IS_EXPANDED) {
+                    arrange(
+                        ui,
+                        cc,
+                        Rect::new(r.x, y, r.width, (r.bottom() - y).max(0.0)),
+                    );
+                } else {
+                    let n = ui.node_mut(cc);
+                    n.bounds = Rect::new(r.x, y, 0.0, 0.0);
+                }
+            }
+        }
+        Kind::TabControl => {
+            let children = visible_children(ui, id);
+            let mut y = 0.0;
+            for c in children {
+                let d = desired(ui, c);
+                let is_content = ui.node(id).state.content_child == Some(c);
+                let h = if is_content {
+                    (size.height - y).max(0.0)
+                } else {
+                    d.height
+                };
+                arrange(ui, c, Rect::new(0.0, y, size.width, h));
+                y += h;
+            }
+        }
+        Kind::TabItem => {
+            let pad = padding(ui, id);
+            let pad = if pad.is_zero() {
+                Thickness::new(12.0, 8.0, 12.0, 8.0)
+            } else {
+                pad
+            };
+            arrange_content(ui, id, size, pad);
+        }
+        Kind::TreeView | Kind::ListBox | Kind::ItemsControl => {
+            let inset = padding(ui, id).add(border(ui, id));
+            arrange_children_fill(ui, id, Rect::from_size(size).deflate(inset));
+        }
+        Kind::TreeViewItem => {
+            let indent = 16.0 * tree_depth(ui, id) as f64 + 24.0;
+            let pad = padding(ui, id);
+            let hh = tree_header_height(ui, id);
+            if let Some(hc) = ui
+                .node(id)
+                .state
+                .header_child
+                .filter(|c| ui.parent(*c) == Some(id))
+            {
+                let d = desired(ui, hc);
+                arrange(
+                    ui,
+                    hc,
+                    Rect::new(
+                        indent + pad.left,
+                        (hh - d.height) / 2.0,
+                        (size.width - indent - pad.horizontal()).max(0.0),
+                        d.height,
+                    ),
+                );
+            }
+            if let Some(pnl) = ui
+                .node(id)
+                .state
+                .panel
+                .filter(|c| ui.parent(*c) == Some(id))
+            {
+                if ui.get_bool(id, p::IS_EXPANDED) {
+                    arrange(
+                        ui,
+                        pnl,
+                        Rect::new(0.0, hh, size.width, (size.height - hh).max(0.0)),
+                    );
+                }
+            }
+        }
+        Kind::TableView => {
+            let inset = padding(ui, id).add(border(ui, id));
+            let r = Rect::from_size(size).deflate(inset);
+            let old = table::column_widths(ui, id);
+            let widths = table::compute_widths(ui, id, r.width);
+            if old != widths {
+                // Rows depend on column widths.
+                let rows = items::containers(ui, id);
+                for row in rows {
+                    ui.node_mut(row).measure_valid = false;
+                    ui.node_mut(row).arrange_valid = false;
+                }
+                if let Some(h) = ui.template_part(id, "PART_Header") {
+                    ui.node_mut(h).measure_valid = false;
+                    ui.node_mut(h).arrange_valid = false;
+                }
+            }
+            let mut y = r.y;
+            if let Some(hd) = ui.template_part(id, "PART_Header") {
+                let d = measure(ui, hd, Size::new(r.width, INF));
+                arrange(ui, hd, Rect::new(r.x, y, r.width, d.height));
+                y += d.height;
+            }
+            if let Some(sv) = ui.template_part(id, "PART_ScrollViewer") {
+                measure(ui, sv, Size::new(r.width, (r.bottom() - y).max(0.0)));
+                arrange(
+                    ui,
+                    sv,
+                    Rect::new(r.x, y, r.width, (r.bottom() - y).max(0.0)),
+                );
+            }
+        }
+        Kind::TableViewHeader => {
+            let widths = table::table_of(ui, id)
+                .map(|t| table::column_widths(ui, t))
+                .unwrap_or_default();
+            let mut x = 0.0;
+            let mut ci = 0;
+            for c in ui.children(id).to_vec() {
+                if ui.kind(c) == Kind::Thumb {
+                    arrange(ui, c, Rect::new(x - 3.0, 0.0, 6.0, size.height));
+                    continue;
+                }
+                let w = widths.get(ci).copied().unwrap_or(100.0);
+                arrange(ui, c, Rect::new(x, 0.0, w, size.height));
+                x += w;
+                ci += 1;
+            }
+        }
+        Kind::TableViewRow => {
+            let widths = table::table_of(ui, id)
+                .map(|t| table::column_widths(ui, t))
+                .unwrap_or_default();
+            let pad = padding(ui, id);
+            let mut x = pad.left;
+            for (i, c) in ui.children(id).to_vec().into_iter().enumerate() {
+                let w = widths.get(i).copied().unwrap_or(100.0);
+                arrange(
+                    ui,
+                    c,
+                    Rect::new(x, pad.top, w, (size.height - pad.vertical()).max(0.0)),
+                );
+                x += w;
+            }
+        }
+        Kind::Viewbox => {
+            for c in visible_children(ui, id) {
+                let d = desired(ui, c);
+                let (sx, sy) = viewbox_scale(ui, id, d, size);
+                let w = d.width * sx;
+                let h = d.height * sy;
+                // Child laid out at natural size; render applies the scale.
+                arrange(ui, c, Rect::new(0.0, 0.0, d.width, d.height));
+                ui.node_mut(id).state.offset = Point::new(sx, sy);
+                ui.node_mut(id).state.viewport = Size::new(w, h);
+            }
+        }
+        _ => arrange_children_fill(ui, id, Rect::from_size(size)),
+    }
+    size
+}
+
+thread_local! {
+    static SCREEN_AREA: std::cell::Cell<Option<Rect>> = const { std::cell::Cell::new(None) };
+}
+
+/// The monitor work area in the coordinates of the window being laid out,
+/// when popups may leave the window (desktop windows). `None` keeps popups
+/// inside the window.
+pub fn set_screen_area(area: Option<Rect>) {
+    SCREEN_AREA.with(|a| a.set(area));
+}
+
+/// Positions popup roots relative to their owners.
+fn arrange_overlay(ui: &mut Ui, overlay: NodeId, size: Size) {
+    let window_rect = Rect::from_size(size);
+    let screen = SCREEN_AREA.with(|a| a.get());
+    // Popups are kept inside this area: the screen when they can have
+    // windows of their own, else the window.
+    let area = screen.unwrap_or(window_rect);
+    for root in ui.children(overlay).to_vec() {
+        let Some(owner) = crate::controls::popup_owner(ui, root) else {
+            arrange(ui, root, Rect::from_size(size));
+            continue;
+        };
+        let d = measure(ui, root, Size::new(area.width, area.height));
+        let anchor = if ui.window_of(owner).is_some() {
+            absolute_bounds(ui, owner)
+        } else {
+            Rect::default()
+        };
+        let kind = ui.kind(owner);
+        let (mut x, mut y, w) = match kind {
+            Kind::ComboBox => (anchor.x, anchor.bottom() + 2.0, d.width.max(anchor.width)),
+            Kind::MenuItem if crate::controls::menu::is_top_level(ui, owner) => {
+                (anchor.x, anchor.bottom(), d.width.max(160.0))
+            }
+            Kind::MenuItem => (anchor.right() - 2.0, anchor.y - 4.0, d.width.max(160.0)),
+            Kind::ContextMenu => {
+                let o = ui.node(owner).state.offset;
+                (o.x, o.y, d.width.max(160.0))
+            }
+            Kind::ToolTip => {
+                let o = ui.node(owner).state.offset;
+                (o.x, o.y + 20.0, d.width)
+            }
+            _ => {
+                let target = ui
+                    .get(owner, p::PLACEMENT_TARGET)
+                    .as_node()
+                    .filter(|t| ui.exists(*t));
+                let anchor = target.map(|t| absolute_bounds(ui, t)).unwrap_or(anchor);
+                match ui.get_i64(owner, p::PLACEMENT) {
+                    2 => (anchor.right(), anchor.y, d.width),
+                    3 => (anchor.x - d.width, anchor.y, d.width),
+                    4 => (anchor.x, anchor.y - d.height, d.width),
+                    5 => (
+                        anchor.x + (anchor.width - d.width) / 2.0,
+                        anchor.y + (anchor.height - d.height) / 2.0,
+                        d.width,
+                    ),
+                    _ => (anchor.x, anchor.bottom(), d.width),
+                }
+            }
+        };
+        let h = d.height.min(area.height);
+        if x + w > area.right() {
+            x = if kind == Kind::MenuItem && !crate::controls::menu::is_top_level(ui, owner) {
+                (anchor.x - w + 2.0).max(area.x)
+            } else {
+                (area.right() - w).max(area.x)
+            };
+        }
+        if y + h > area.bottom() {
+            y = if matches!(kind, Kind::ComboBox)
+                || (kind == Kind::MenuItem && crate::controls::menu::is_top_level(ui, owner))
+            {
+                (anchor.y - h - 2.0).max(area.y)
+            } else {
+                (area.bottom() - h).max(area.y)
+            };
+        }
+        let r = Rect::new(x.max(area.x), y.max(area.y), w.min(area.width), h);
+        let inside = r.x >= window_rect.x - 0.5
+            && r.y >= window_rect.y - 0.5
+            && r.right() <= window_rect.right() + 0.5
+            && r.bottom() <= window_rect.bottom() + 0.5;
+        ui.node_mut(root).state.os_popup = screen.is_some() && !inside;
+        // Popups use their measured size as is.
+        ui.node_mut(root).measure_valid = false;
+        measure(ui, root, r.size());
+        arrange(ui, root, r);
+    }
+}
+
+/// Bounds of `id` in window coordinates.
+pub fn absolute_bounds(ui: &Ui, id: NodeId) -> Rect {
+    let mut r = ui.node(id).bounds;
+    let mut cur = ui.parent(id);
+    while let Some(c) = cur {
+        let n = ui.node(c);
+        if n.is_root {
+            break;
+        }
+        r.x += n.bounds.x;
+        r.y += n.bounds.y;
+        cur = n.parent;
+    }
+    r
+}
+
+/// Bounds of `id` relative to ancestor `ancestor`.
+pub fn relative_bounds(ui: &Ui, id: NodeId, ancestor: NodeId) -> Rect {
+    let mut r = ui.node(id).bounds;
+    let mut cur = ui.parent(id);
+    while let Some(c) = cur {
+        if c == ancestor {
+            break;
+        }
+        let n = ui.node(c);
+        r.x += n.bounds.x;
+        r.y += n.bounds.y;
+        cur = n.parent;
+    }
+    r
+}

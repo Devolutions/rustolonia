@@ -1,0 +1,2363 @@
+//! Pointer, keyboard and focus handling: hit testing, pseudo-class state,
+//! routed input events and the built-in behavior of controls.
+
+use crate::controls::{self, items, menu, table};
+use crate::geom::*;
+use crate::layout::{self, absolute_bounds};
+use crate::props::p;
+use crate::text;
+use crate::tree::{modifiers, pseudo, EventArgs, KeyArgs, NodeId, PointerArgs, Ui};
+use crate::types::Kind;
+use crate::value::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+/// Avalonia `Key` values used by the built-in behaviors.
+pub mod key {
+    pub const BACK: i32 = 2;
+    pub const TAB: i32 = 3;
+    pub const ENTER: i32 = 6;
+    pub const ESCAPE: i32 = 13;
+    pub const SPACE: i32 = 18;
+    pub const PAGE_UP: i32 = 19;
+    pub const PAGE_DOWN: i32 = 20;
+    pub const END: i32 = 21;
+    pub const HOME: i32 = 22;
+    pub const LEFT: i32 = 23;
+    pub const UP: i32 = 24;
+    pub const RIGHT: i32 = 25;
+    pub const DOWN: i32 = 26;
+    pub const INSERT: i32 = 31;
+    pub const DELETE: i32 = 32;
+    pub const D0: i32 = 34;
+    pub const A: i32 = 44;
+    pub const C: i32 = 46;
+    pub const V: i32 = 65;
+    pub const X: i32 = 67;
+    pub const Y: i32 = 68;
+    pub const Z: i32 = 69;
+    pub const F1: i32 = 90;
+    pub const F4: i32 = 93;
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Drag {
+    None,
+    Button,
+    Thumb {
+        start: Point,
+        value: f64,
+    },
+    Slider,
+    ScrollThumb {
+        vertical: bool,
+        start: Point,
+        offset: f64,
+    },
+    TextSelect,
+    Splitter {
+        start: Point,
+    },
+    TableResize {
+        index: usize,
+        start: Point,
+        width: f64,
+    },
+}
+
+struct InputState {
+    drag: Drag,
+    press_point: Point,
+    press_target: Option<NodeId>,
+    click_count: u32,
+    cursor: &'static str,
+    key_bindings: Vec<KeyBinding>,
+    pointer: Point,
+    tooltip_owner: Option<NodeId>,
+    tooltip: Option<NodeId>,
+}
+
+pub struct KeyBinding {
+    pub token: u64,
+    pub window: NodeId,
+    pub key: i32,
+    pub modifiers: u32,
+    pub action: Rc<dyn Fn()>,
+}
+
+thread_local! {
+    static STATE: RefCell<InputState> = RefCell::new(InputState {
+        drag: Drag::None,
+        press_point: Point::default(),
+        press_target: None,
+        click_count: 0,
+        cursor: "Arrow",
+        key_bindings: Vec::new(),
+        pointer: Point::default(),
+        tooltip_owner: None,
+        tooltip: None,
+    });
+}
+
+fn with_state<R>(f: impl FnOnce(&mut InputState) -> R) -> R {
+    STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// The cursor the pointer should show (Avalonia `StandardCursorType` name).
+/// The keyboard modifiers held now.
+pub fn modifiers_down() -> u32 {
+    crate::platform::modifiers()
+}
+
+pub fn current_cursor() -> &'static str {
+    with_state(|s| s.cursor)
+}
+
+pub fn add_key_binding(window: NodeId, gesture: &str, action: Rc<dyn Fn()>, token: u64) -> bool {
+    let Some((key, mods)) = parse_gesture(gesture) else {
+        return false;
+    };
+    with_state(|s| {
+        s.key_bindings.push(KeyBinding {
+            token,
+            window,
+            key,
+            modifiers: mods,
+            action,
+        })
+    });
+    true
+}
+
+pub fn remove_key_binding(token: u64) {
+    with_state(|s| s.key_bindings.retain(|b| b.token != token));
+}
+
+// ----- gestures ------------------------------------------------------------------
+
+/// Parses `"Ctrl+Shift+O"` into an Avalonia key and modifiers.
+pub fn parse_gesture(s: &str) -> Option<(i32, u32)> {
+    let mut mods = 0;
+    let mut key = None;
+    for part in s.split('+').map(str::trim) {
+        match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => mods |= modifiers::CONTROL,
+            "shift" => mods |= modifiers::SHIFT,
+            "alt" | "option" => mods |= modifiers::ALT,
+            "meta" | "cmd" | "win" | "command" => mods |= modifiers::META,
+            "" => {}
+            _ => key = key_from_name(part),
+        }
+    }
+    key.map(|k| (k, mods))
+}
+
+pub fn key_from_name(name: &str) -> Option<i32> {
+    let n = name.trim();
+    if n.len() == 1 {
+        let c = n.chars().next()?.to_ascii_uppercase();
+        if c.is_ascii_uppercase() {
+            return Some(key::A + (c as i32 - 'A' as i32));
+        }
+        if c.is_ascii_digit() {
+            return Some(key::D0 + (c as i32 - '0' as i32));
+        }
+        return match c {
+            '+' | '=' => Some(141),
+            '-' => Some(143),
+            ',' => Some(142),
+            '.' => Some(144),
+            '/' => Some(145),
+            _ => None,
+        };
+    }
+    let lower = n.to_ascii_lowercase();
+    if let Some(num) = lower.strip_prefix('f') {
+        if let Ok(v) = num.parse::<i32>() {
+            if (1..=24).contains(&v) {
+                return Some(key::F1 + v - 1);
+            }
+        }
+    }
+    if let Some(d) = lower.strip_prefix('d') {
+        if let Ok(v) = d.parse::<i32>() {
+            if (0..=9).contains(&v) {
+                return Some(key::D0 + v);
+            }
+        }
+    }
+    Some(match lower.as_str() {
+        "enter" | "return" => key::ENTER,
+        "escape" | "esc" => key::ESCAPE,
+        "space" => key::SPACE,
+        "tab" => key::TAB,
+        "back" | "backspace" => key::BACK,
+        "delete" | "del" => key::DELETE,
+        "insert" => key::INSERT,
+        "home" => key::HOME,
+        "end" => key::END,
+        "pageup" | "prior" => key::PAGE_UP,
+        "pagedown" | "next" => key::PAGE_DOWN,
+        "left" => key::LEFT,
+        "right" => key::RIGHT,
+        "up" => key::UP,
+        "down" => key::DOWN,
+        "oemplus" | "add" | "plus" => 141,
+        "oemminus" | "subtract" | "minus" => 143,
+        "oemcomma" => 142,
+        "oemperiod" => 144,
+        _ => return None,
+    })
+}
+
+/// Display form of a gesture (`Ctrl+O`, `⌘O` on macOS).
+pub fn format_gesture(s: &str) -> String {
+    let Some((k, mods)) = parse_gesture(s) else {
+        return s.to_string();
+    };
+    let mut parts = Vec::new();
+    let mac = cfg!(target_os = "macos");
+    if mods & modifiers::CONTROL != 0 {
+        parts.push(if mac { "⌃" } else { "Ctrl" }.to_string());
+    }
+    if mods & modifiers::ALT != 0 {
+        parts.push(if mac { "⌥" } else { "Alt" }.to_string());
+    }
+    if mods & modifiers::SHIFT != 0 {
+        parts.push(if mac { "⇧" } else { "Shift" }.to_string());
+    }
+    if mods & modifiers::META != 0 {
+        parts.push(if mac { "⌘" } else { "Win" }.to_string());
+    }
+    parts.push(key_display(k));
+    if mac {
+        parts.concat()
+    } else {
+        parts.join("+")
+    }
+}
+
+fn key_display(k: i32) -> String {
+    match k {
+        k if (key::A..=key::Z).contains(&k) => ((b'A' + (k - key::A) as u8) as char).to_string(),
+        k if (key::D0..key::D0 + 10).contains(&k) => {
+            ((b'0' + (k - key::D0) as u8) as char).to_string()
+        }
+        k if (key::F1..key::F1 + 24).contains(&k) => format!("F{}", k - key::F1 + 1),
+        key::ENTER => "Enter".into(),
+        key::ESCAPE => "Esc".into(),
+        key::DELETE => "Del".into(),
+        key::SPACE => "Space".into(),
+        key::TAB => "Tab".into(),
+        key::BACK => "Backspace".into(),
+        141 => "+".into(),
+        143 => "-".into(),
+        142 => ",".into(),
+        144 => ".".into(),
+        key::LEFT => "Left".into(),
+        key::RIGHT => "Right".into(),
+        key::UP => "Up".into(),
+        key::DOWN => "Down".into(),
+        key::HOME => "Home".into(),
+        key::END => "End".into(),
+        key::PAGE_UP => "PgUp".into(),
+        key::PAGE_DOWN => "PgDn".into(),
+        _ => format!("Key{k}"),
+    }
+}
+
+// ----- hit testing -----------------------------------------------------------------
+
+fn is_hittable_self(ui: &Ui, id: NodeId) -> bool {
+    let kind = ui.kind(id);
+    if ui.node(id).state.template_root.is_some() {
+        return false;
+    }
+    let has_bg = |prop| ui.get(id, prop).as_brush().is_some();
+    match kind {
+        Kind::TextBlock
+        | Kind::TextBox
+        | Kind::Image
+        | Kind::PixelSurface
+        | Kind::ProgressBar
+        | Kind::Slider
+        | Kind::ToggleSwitch
+        | Kind::ComboBox
+        | Kind::ScrollBar
+        | Kind::Thumb
+        | Kind::GridSplitter
+        | Kind::MenuItem
+        | Kind::TreeViewItem
+        | Kind::Expander
+        | Kind::TabItem
+        | Kind::NumericUpDown
+        | Kind::Window
+        | Kind::ListBoxItem
+        | Kind::TableViewRow
+        | Kind::ComboBoxItem => true,
+        Kind::Rectangle
+        | Kind::Ellipse
+        | Kind::Path
+        | Kind::Polygon
+        | Kind::Sector
+        | Kind::PathIcon => has_bg(p::FILL) || kind == Kind::PathIcon,
+        Kind::Line | Kind::Polyline | Kind::Arc => has_bg(p::STROKE),
+        _ => has_bg(p::BACKGROUND),
+    }
+}
+
+/// The topmost hit-testable node at window position `pos`.
+pub fn hit_test(ui: &Ui, window: NodeId, pos: Point) -> Option<NodeId> {
+    let children: Vec<NodeId> = ui.children(window).to_vec();
+    for c in children.into_iter().rev() {
+        if let Some(h) = hit_node(ui, c, pos) {
+            return Some(h);
+        }
+    }
+    Some(window)
+}
+
+fn hit_node(ui: &Ui, id: NodeId, pos: Point) -> Option<NodeId> {
+    let node = ui.try_node(id)?;
+    if !ui.get_bool(id, p::IS_VISIBLE) || !ui.get_bool(id, p::IS_HIT_TEST_VISIBLE) {
+        return None;
+    }
+    let b = node.bounds;
+    let local = Point::new(pos.x - b.x, pos.y - b.y);
+    let inside = local.x >= 0.0 && local.y >= 0.0 && local.x < b.width && local.y < b.height;
+    let clips = ui.get_bool(id, p::CLIP_TO_BOUNDS) || node.kind == Kind::OverlayLayer && false;
+    if clips && !inside {
+        return None;
+    }
+    let local = if node.kind == Kind::Viewbox {
+        let s = node.state.offset;
+        let vp = node.state.viewport;
+        let ox = (b.width - vp.width) / 2.0;
+        let oy = (b.height - vp.height) / 2.0;
+        Point::new(
+            (local.x - ox) / s.x.max(1e-9),
+            (local.y - oy) / s.y.max(1e-9),
+        )
+    } else {
+        local
+    };
+    let mut children: Vec<NodeId> = node.children.clone();
+    if children
+        .iter()
+        .any(|c| ui.get(*c, p::ZINDEX).as_i64().unwrap_or(0) != 0)
+    {
+        children.sort_by_key(|c| ui.get(*c, p::ZINDEX).as_i64().unwrap_or(0));
+    }
+    for c in children.into_iter().rev() {
+        if let Some(h) = hit_node(ui, c, local) {
+            return Some(h);
+        }
+    }
+    if inside && node.kind != Kind::OverlayLayer && is_hittable_self(ui, id) {
+        return Some(id);
+    }
+    None
+}
+
+/// Position of window point `pos` relative to `id`.
+pub fn to_local(ui: &Ui, id: NodeId, pos: Point) -> Point {
+    let b = absolute_bounds(ui, id);
+    Point::new(pos.x - b.x, pos.y - b.y)
+}
+
+/// `id` and its ancestors up to the window (through popup owners).
+fn route(ui: &Ui, id: NodeId) -> Vec<NodeId> {
+    let mut out = vec![id];
+    out.extend(ui.ancestors(id));
+    out
+}
+
+fn enabled(ui: &Ui, id: NodeId) -> bool {
+    !ui.has_pseudo(id, pseudo::DISABLED)
+}
+
+// ----- focus ---------------------------------------------------------------------------
+
+pub fn set_focus(ui: &mut Ui, target: Option<NodeId>) {
+    set_focus_ex(ui, target, false);
+}
+
+pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
+    let old = ui.focus;
+    if old == target {
+        if let Some(t) = target {
+            ui.set_pseudo(t, pseudo::FOCUS_VISIBLE, keyboard);
+        }
+        return;
+    }
+    if let Some(o) = old.filter(|o| ui.exists(*o)) {
+        ui.set_pseudo(o, pseudo::FOCUS, false);
+        ui.set_pseudo(o, pseudo::FOCUS_VISIBLE, false);
+        for a in route(ui, o) {
+            ui.set_pseudo(a, pseudo::FOCUS_WITHIN, false);
+        }
+        ui.set(o, p::IS_FOCUSED, Value::Bool(false));
+        ui.raise_bubbling(o, "LostFocus", EventArgs::None);
+        if matches!(ui.kind(o), Kind::TextBox | Kind::TextBlock) {
+            ui.node_mut(o).state.selection_anchor = None;
+            if ui.kind(o) == Kind::TextBlock {
+                sync_block_selection(ui, o);
+            }
+        }
+    }
+    ui.focus = target;
+    if let Some(t) = target {
+        ui.set_pseudo(t, pseudo::FOCUS, true);
+        ui.set_pseudo(t, pseudo::FOCUS_VISIBLE, keyboard);
+        for a in route(ui, t) {
+            ui.set_pseudo(a, pseudo::FOCUS_WITHIN, true);
+        }
+        ui.set(t, p::IS_FOCUSED, Value::Bool(true));
+        ui.raise_bubbling(t, "GotFocus", EventArgs::None);
+        crate::platform::reset_caret_blink();
+    }
+    ui.render_dirty = true;
+}
+
+fn focusable(ui: &Ui, id: NodeId) -> bool {
+    ui.get_bool(id, p::FOCUSABLE) && enabled(ui, id) && ui.get_bool(id, p::IS_VISIBLE)
+}
+
+fn focus_target_from(ui: &Ui, id: NodeId) -> Option<NodeId> {
+    route(ui, id).into_iter().find(|n| focusable(ui, *n))
+}
+
+fn tab_order(ui: &Ui, window: NodeId) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut stack = vec![window];
+    while let Some(n) = stack.pop() {
+        if !ui.get_bool(n, p::IS_VISIBLE) {
+            continue;
+        }
+        if n != window
+            && focusable(ui, n)
+            && ui.get_bool(n, p::IS_TAB_STOP)
+            && ui.kind(n) != Kind::OverlayLayer
+        {
+            out.push(n);
+        }
+        // Items inside a list are reached with arrow keys.
+        if matches!(
+            ui.kind(n),
+            Kind::ListBox | Kind::TableView | Kind::TreeView | Kind::ComboBox
+        ) && n != window
+            && focusable(ui, n)
+        {
+            continue;
+        }
+        stack.extend(ui.children(n).iter().rev().copied());
+    }
+    out
+}
+
+fn move_focus(ui: &mut Ui, window: NodeId, backwards: bool) {
+    let order = tab_order(ui, window);
+    if order.is_empty() {
+        return;
+    }
+    let current = ui.focus.and_then(|f| {
+        order
+            .iter()
+            .position(|n| *n == f || ui.is_ancestor_or_self(*n, f))
+    });
+    let next = match (current, backwards) {
+        (None, false) => 0,
+        (None, true) => order.len() - 1,
+        (Some(i), false) => (i + 1) % order.len(),
+        (Some(i), true) => (i + order.len() - 1) % order.len(),
+    };
+    let target = order[next];
+    set_focus_ex(ui, Some(target), true);
+    layout::bring_into_view(ui, target);
+    if ui.kind(target) == Kind::TextBox {
+        let len = layout::display_text(ui, target).chars().count();
+        let st = &mut ui.node_mut(target).state;
+        st.selection_anchor = Some(0);
+        st.caret = len;
+    }
+}
+
+// ----- pointer -----------------------------------------------------------------------
+
+pub fn pointer_moved(ui: &mut Ui, window: NodeId, pos: Point, mods: u32) {
+    with_state(|s| s.pointer = pos);
+    if crate::dnd::pointer_moved(ui, window, pos, mods) {
+        return;
+    }
+    let drag = with_state(|s| s.drag);
+    if drag != Drag::None {
+        continue_drag(ui, window, pos, drag);
+    }
+    let hit = if let Some(c) = ui.captured.filter(|c| ui.exists(*c)) {
+        // While captured, pointer-over stays on the captured element.
+        // A captured pixel surface sees every move, as Avalonia capture does.
+        let b = absolute_bounds(ui, c);
+        if b.contains(pos) || ui.kind(c) == Kind::PixelSurface {
+            Some(c)
+        } else {
+            hit_test(ui, window, pos)
+        }
+    } else {
+        hit_test(ui, window, pos)
+    };
+    update_hover(ui, hit);
+    update_cursor(ui, hit, drag);
+    if let Some(h) = hit {
+        ui.raise_bubbling(
+            h,
+            "PointerMoved",
+            EventArgs::Pointer(PointerArgs {
+                position: pos,
+                modifiers: mods,
+                ..Default::default()
+            }),
+        );
+        menu_hover(ui, h);
+        tooltip_hover(ui, h, pos);
+    }
+}
+
+fn update_hover(ui: &mut Ui, hit: Option<NodeId>) {
+    let new_path: Vec<NodeId> = match hit {
+        Some(h) => {
+            let mut v = Vec::new();
+            let mut cur = Some(h);
+            while let Some(c) = cur {
+                v.push(c);
+                cur = ui.parent(c).or_else(|| ui.node(c).inheritance_parent);
+            }
+            v.reverse();
+            v
+        }
+        None => Vec::new(),
+    };
+    let old_path = std::mem::take(&mut ui.hover_path);
+    for o in &old_path {
+        if !new_path.contains(o) && ui.exists(*o) {
+            ui.set_pseudo(*o, pseudo::POINTEROVER, false);
+            ui.set(*o, p::IS_POINTER_OVER, Value::Bool(false));
+            ui.raise(*o, "PointerExited", EventArgs::None);
+            ui.raise(*o, "PointerLeave", EventArgs::None);
+        }
+    }
+    for n in &new_path {
+        if !old_path.contains(n) {
+            ui.set_pseudo(*n, pseudo::POINTEROVER, true);
+            ui.set(*n, p::IS_POINTER_OVER, Value::Bool(true));
+            ui.raise(*n, "PointerEntered", EventArgs::None);
+            ui.raise(*n, "PointerEnter", EventArgs::None);
+        }
+    }
+    ui.hover_path = new_path;
+}
+
+fn update_cursor(ui: &Ui, hit: Option<NodeId>, drag: Drag) {
+    let cursor = match drag {
+        Drag::TableResize { .. } => "SizeWestEast",
+        Drag::Splitter { .. } => "SizeWestEast",
+        Drag::TextSelect => "Ibeam",
+        _ => {
+            let mut c = "Arrow";
+            if let Some(h) = hit {
+                for n in route(ui, h) {
+                    match ui.get(n, p::CURSOR) {
+                        Value::Str(s) => {
+                            c = cursor_name(&s);
+                            break;
+                        }
+                        _ => {}
+                    }
+                    if ui.kind(n) == Kind::TextBox {
+                        c = "Ibeam";
+                        break;
+                    }
+                    if ui.kind(n) == Kind::GridSplitter {
+                        c = if splitter_is_rows(ui, n) {
+                            "SizeNorthSouth"
+                        } else {
+                            "SizeWestEast"
+                        };
+                        break;
+                    }
+                }
+            }
+            c
+        }
+    };
+    with_state(|s| s.cursor = cursor);
+}
+
+fn cursor_name(s: &str) -> &'static str {
+    match s {
+        "Hand" => "Hand",
+        "Ibeam" | "IBeam" => "Ibeam",
+        "SizeWestEast" => "SizeWestEast",
+        "SizeNorthSouth" => "SizeNorthSouth",
+        "SizeAll" => "SizeAll",
+        "Wait" => "Wait",
+        "Cross" => "Cross",
+        "No" => "No",
+        "Help" => "Help",
+        "AppStarting" => "AppStarting",
+        "TopLeftCorner" | "BottomRightCorner" => "TopLeftCorner",
+        "TopRightCorner" | "BottomLeftCorner" => "TopRightCorner",
+        _ => "Arrow",
+    }
+}
+
+/// The last pointer position seen, relative to its window.
+pub fn pointer_position() -> Point {
+    with_state(|s| s.pointer)
+}
+
+pub fn pointer_left(ui: &mut Ui) {
+    if ui.captured.is_none() {
+        update_hover(ui, None);
+    }
+    hide_tooltip(ui);
+}
+
+pub fn pointer_pressed(
+    ui: &mut Ui,
+    window: NodeId,
+    pos: Point,
+    button: i32,
+    mods: u32,
+    click_count: u32,
+) {
+    hide_tooltip(ui);
+    let Some(target) = hit_test(ui, window, pos) else {
+        return;
+    };
+    // Clicking outside popups closes them.
+    controls::close_popups(ui, window, Some(target));
+    with_state(|s| {
+        s.press_point = pos;
+        s.press_target = Some(target);
+        s.click_count = click_count;
+    });
+    let args = PointerArgs {
+        position: pos,
+        button,
+        modifiers: mods,
+        click_count,
+        left: button == 0,
+        right: button == 1,
+        middle: button == 2,
+        ..Default::default()
+    };
+    // Controls that act on a left press mark it handled, as in Avalonia, so
+    // a container's PointerPressed handler does not also see a button press.
+    let handled_at = (button == 0)
+        .then(|| {
+            route(ui, target).into_iter().find(|n| {
+                enabled(ui, *n)
+                    && matches!(
+                        ui.kind(*n),
+                        Kind::Button
+                            | Kind::RepeatButton
+                            | Kind::ToggleButton
+                            | Kind::CheckBox
+                            | Kind::RadioButton
+                            | Kind::TextBox
+                            | Kind::ComboBox
+                    )
+            })
+        })
+        .flatten();
+    ui.raise_bubbling_to(
+        target,
+        "PointerPressed",
+        EventArgs::Pointer(args.clone()),
+        handled_at,
+    );
+    if let Some(f) = focus_target_from(ui, target) {
+        set_focus(ui, Some(f));
+    }
+    if button == 1 {
+        // Right button: select the row under the pointer, then the context menu.
+        select_from(ui, target);
+        menu::open_context_menu(ui, target, pos);
+        return;
+    }
+    if button != 0 {
+        return;
+    }
+    press_behavior(ui, window, target, pos, mods, click_count);
+}
+
+fn press_behavior(
+    ui: &mut Ui,
+    window: NodeId,
+    target: NodeId,
+    pos: Point,
+    mods: u32,
+    click_count: u32,
+) {
+    for n in route(ui, target) {
+        if !enabled(ui, n) {
+            if matches!(
+                ui.kind(n),
+                Kind::Button
+                    | Kind::ToggleButton
+                    | Kind::CheckBox
+                    | Kind::RadioButton
+                    | Kind::MenuItem
+            ) {
+                return;
+            }
+            continue;
+        }
+        let kind = ui.kind(n);
+        match kind {
+            Kind::Thumb => {
+                if ui.get(n, p::NAME).as_str() == Some("PART_Resizer") {
+                    if let Some(t) = table::table_of(ui, n) {
+                        let index = ui.get_i64(n, p::INDEX).max(0) as usize;
+                        let width = table::column_widths(ui, t)
+                            .get(index)
+                            .copied()
+                            .unwrap_or(100.0);
+                        start_drag(
+                            ui,
+                            n,
+                            Drag::TableResize {
+                                index,
+                                start: pos,
+                                width,
+                            },
+                        );
+                        return;
+                    }
+                }
+                start_drag(
+                    ui,
+                    n,
+                    Drag::Thumb {
+                        start: pos,
+                        value: 0.0,
+                    },
+                );
+                ui.raise(n, "DragStarted", EventArgs::None);
+                return;
+            }
+            Kind::GridSplitter => {
+                start_drag(ui, n, Drag::Splitter { start: pos });
+                return;
+            }
+            Kind::ScrollViewer => {
+                if let Some(d) = scrollbar_hit(ui, n, pos) {
+                    start_drag(ui, n, d);
+                    if let Drag::ScrollThumb { vertical, .. } = d {
+                        jump_scroll_if_track(ui, n, pos, vertical);
+                    }
+                    return;
+                }
+            }
+            Kind::Slider => {
+                set_slider_from_point(ui, n, pos);
+                start_drag(ui, n, Drag::Slider);
+                return;
+            }
+            Kind::TextBlock if controls::composite::is(ui, n, "SelectableTextBlock") => {
+                let idx = block_index_at(ui, n, pos);
+                set_focus(ui, Some(n));
+                if click_count >= 2 {
+                    select_word(ui, n, idx);
+                } else {
+                    let st = &mut ui.node_mut(n).state;
+                    if mods & modifiers::SHIFT == 0 || st.selection_anchor.is_none() {
+                        st.selection_anchor = Some(if mods & modifiers::SHIFT != 0 {
+                            st.caret
+                        } else {
+                            idx
+                        });
+                    }
+                    st.caret = idx;
+                    start_drag(ui, n, Drag::TextSelect);
+                }
+                sync_block_selection(ui, n);
+                ui.render_dirty = true;
+                return;
+            }
+            Kind::TextBox => {
+                let idx = text_index_at(ui, n, pos);
+                if click_count >= 2 {
+                    select_word(ui, n, idx);
+                } else {
+                    let st = &mut ui.node_mut(n).state;
+                    if mods & modifiers::SHIFT != 0 {
+                        if st.selection_anchor.is_none() {
+                            st.selection_anchor = Some(st.caret);
+                        }
+                    } else {
+                        st.selection_anchor = Some(idx);
+                    }
+                    st.caret = idx;
+                    start_drag(ui, n, Drag::TextSelect);
+                }
+                crate::platform::reset_caret_blink();
+                ui.render_dirty = true;
+                return;
+            }
+            Kind::Button
+            | Kind::ToggleButton
+            | Kind::CheckBox
+            | Kind::RadioButton
+            | Kind::RepeatButton
+            | Kind::ToggleSwitch => {
+                ui.set(n, p::IS_PRESSED, Value::Bool(true));
+                start_drag(ui, n, Drag::Button);
+                if ui.get_i64(n, p::CLICK_MODE) == 1 || kind == Kind::RepeatButton {
+                    click(ui, n);
+                }
+                if kind == Kind::RepeatButton {
+                    crate::platform::start_repeat(n);
+                }
+                return;
+            }
+            Kind::ComboBox => {
+                let open = ui.get_bool(n, p::IS_DROP_DOWN_OPEN);
+                ui.set_from_ui(n, p::IS_DROP_DOWN_OPEN, Value::Bool(!open));
+                return;
+            }
+            Kind::ComboBoxItem | Kind::ListBoxItem | Kind::TableViewRow | Kind::TabItem => {
+                if let Some(owner) = items::owner_of_container(ui, n) {
+                    if ui.kind(owner) == Kind::ComboBox {
+                        // Selected on release.
+                        start_drag(ui, n, Drag::Button);
+                        return;
+                    }
+                    items::select_container(ui, owner, n, true);
+                    if let Some(f) = focus_target_from(ui, owner) {
+                        set_focus(ui, Some(f));
+                    }
+                }
+                return;
+            }
+            Kind::TreeViewItem => {
+                let local = to_local(ui, n, pos);
+                let hh = layout::tree_header_height(ui, n);
+                if local.y > hh {
+                    continue;
+                }
+                let indent = 16.0 * layout::tree_depth(ui, n) as f64;
+                let on_chevron = local.x >= indent && local.x < indent + 24.0;
+                if on_chevron || click_count >= 2 {
+                    if items::item_count(ui, n) > 0 {
+                        let e = ui.get_bool(n, p::IS_EXPANDED);
+                        ui.set_from_ui(n, p::IS_EXPANDED, Value::Bool(!e));
+                    }
+                }
+                if let Some(tree) = tree_of(ui, n) {
+                    items::select_container(ui, tree, n, true);
+                    if let Some(f) = focus_target_from(ui, tree) {
+                        set_focus(ui, Some(f));
+                    }
+                }
+                return;
+            }
+            Kind::Expander => {
+                let local = to_local(ui, n, pos);
+                let pad = ui.get_thickness(n, p::PADDING);
+                if local.y <= pad.top + 32.0 {
+                    let e = ui.get_bool(n, p::IS_EXPANDED);
+                    ui.set_from_ui(n, p::IS_EXPANDED, Value::Bool(!e));
+                    return;
+                }
+            }
+            Kind::MenuItem => {
+                if menu::is_top_level(ui, n) || items::item_count(ui, n) > 0 {
+                    let open = ui.get_bool(n, p::IS_SUB_MENU_OPEN);
+                    close_sibling_submenus(ui, n);
+                    ui.set(
+                        n,
+                        p::IS_SUB_MENU_OPEN,
+                        Value::Bool(!open && items::item_count(ui, n) > 0),
+                    );
+                    controls::update_popup(ui, n);
+                    if items::item_count(ui, n) == 0 {
+                        start_drag(ui, n, Drag::Button);
+                    }
+                } else {
+                    start_drag(ui, n, Drag::Button);
+                }
+                return;
+            }
+            Kind::NumericUpDown => {
+                let local = to_local(ui, n, pos);
+                let b = ui.node(n).bounds;
+                if local.x > b.width - 32.0 {
+                    let up = local.y < b.height / 2.0;
+                    step_numeric(ui, n, if up { 1.0 } else { -1.0 });
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
+    let _ = window;
+}
+
+fn tree_of(ui: &Ui, item: NodeId) -> Option<NodeId> {
+    let mut cur = ui.logical_parent(item);
+    while let Some(c) = cur {
+        if ui.kind(c) == Kind::TreeView {
+            return Some(c);
+        }
+        cur = ui.logical_parent(c);
+    }
+    None
+}
+
+/// Selects the list container under `target` (right-click).
+fn select_from(ui: &mut Ui, target: NodeId) {
+    for n in route(ui, target) {
+        match ui.kind(n) {
+            Kind::ListBoxItem | Kind::TableViewRow => {
+                if let Some(owner) = items::owner_of_container(ui, n) {
+                    items::select_container(ui, owner, n, true);
+                }
+                return;
+            }
+            Kind::TreeViewItem => {
+                if let Some(tree) = tree_of(ui, n) {
+                    items::select_container(ui, tree, n, true);
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
+}
+
+fn start_drag(ui: &mut Ui, n: NodeId, d: Drag) {
+    ui.captured = Some(n);
+    with_state(|s| s.drag = d);
+    if let Drag::Thumb { .. } = d {
+        ui.node_mut(n).state.drag_origin = Some(with_state(|s| s.press_point));
+    }
+}
+
+fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
+    let Some(c) = ui.captured.filter(|c| ui.exists(*c)) else {
+        with_state(|s| s.drag = Drag::None);
+        return;
+    };
+    let _ = window;
+    match drag {
+        Drag::Slider => set_slider_from_point(ui, c, pos),
+        Drag::TextSelect if ui.kind(c) == Kind::TextBlock => {
+            let idx = block_index_at(ui, c, pos);
+            ui.node_mut(c).state.caret = idx;
+            sync_block_selection(ui, c);
+            ui.render_dirty = true;
+        }
+        Drag::TextSelect => {
+            let idx = text_index_at(ui, c, pos);
+            ui.node_mut(c).state.caret = idx;
+            ensure_caret_visible(ui, c);
+            ui.render_dirty = true;
+        }
+        Drag::ScrollThumb {
+            vertical,
+            start,
+            offset,
+        } => {
+            let st = &ui.node(c).state;
+            let (extent, viewport) = (st.extent, st.viewport);
+            let b = ui.node(c).bounds;
+            if vertical {
+                let track = b.height - 4.0;
+                let (_, len) =
+                    crate::render::thumb_geometry(viewport.height, extent.height, 0.0, track);
+                let range = (track - len).max(1.0);
+                let delta = (pos.y - start.y) / range * (extent.height - viewport.height);
+                let target = Point::new(
+                    st.offset.x,
+                    (offset + delta).clamp(0.0, (extent.height - viewport.height).max(0.0)),
+                );
+                layout::set_scroll_offset(ui, c, target);
+            } else {
+                let track = b.width - 4.0;
+                let (_, len) =
+                    crate::render::thumb_geometry(viewport.width, extent.width, 0.0, track);
+                let range = (track - len).max(1.0);
+                let delta = (pos.x - start.x) / range * (extent.width - viewport.width);
+                let target = Point::new(
+                    (offset + delta).clamp(0.0, (extent.width - viewport.width).max(0.0)),
+                    st.offset.y,
+                );
+                layout::set_scroll_offset(ui, c, target);
+            }
+        }
+        Drag::Thumb { start, .. } => {
+            ui.raise(
+                c,
+                "DragDelta",
+                EventArgs::Pointer(PointerArgs {
+                    position: pos,
+                    delta: Point::new(pos.x - start.x, pos.y - start.y),
+                    ..Default::default()
+                }),
+            );
+        }
+        Drag::TableResize {
+            index,
+            start,
+            width,
+        } => {
+            if let Some(t) = table::table_of(ui, c) {
+                table::resize_column(ui, t, index, width + pos.x - start.x);
+            }
+        }
+        Drag::Splitter { start } => {
+            drag_splitter(ui, c, pos.x - start.x, pos.y - start.y);
+            with_state(|s| s.drag = Drag::Splitter { start: pos });
+        }
+        Drag::Button | Drag::None => {}
+    }
+}
+
+pub fn pointer_released(ui: &mut Ui, window: NodeId, pos: Point, button: i32, mods: u32) {
+    if crate::dnd::is_dragging() {
+        // The drag owns the release: no click on the source.
+        with_state(|s| s.drag = Drag::None);
+        if let Some(c) = ui.captured.take().filter(|c| ui.exists(*c)) {
+            ui.set(c, p::IS_PRESSED, Value::Bool(false));
+        }
+        crate::dnd::pointer_released(ui, window, pos, mods);
+        return;
+    }
+    let drag = with_state(|s| std::mem::replace(&mut s.drag, Drag::None));
+    let captured = ui.captured.take().filter(|c| ui.exists(*c));
+    crate::platform::stop_repeat();
+    let target = hit_test(ui, window, pos);
+    let args = PointerArgs {
+        position: pos,
+        button,
+        modifiers: mods,
+        ..Default::default()
+    };
+    // A captured pixel surface gets the release wherever it happens.
+    let release_at = captured
+        .filter(|c| ui.kind(*c) == Kind::PixelSurface)
+        .or(target);
+    if let Some(t) = release_at {
+        ui.raise_bubbling(t, "PointerReleased", EventArgs::Pointer(args.clone()));
+    }
+    if let Some(c) = captured {
+        match drag {
+            Drag::Button => {
+                ui.set(c, p::IS_PRESSED, Value::Bool(false));
+                let over = target.is_some_and(|t| ui.is_ancestor_or_self(c, t));
+                if over
+                    && ui.get_i64(c, p::CLICK_MODE) != 1
+                    && ui.kind(c) != Kind::RepeatButton
+                    && button == 0
+                {
+                    match ui.kind(c) {
+                        Kind::ComboBoxItem | Kind::ListBoxItem => {
+                            if let Some(owner) = items::owner_of_container(ui, c) {
+                                items::select_container(ui, owner, c, true);
+                                if ui.kind(owner) == Kind::ComboBox {
+                                    ui.set_from_ui(owner, p::IS_DROP_DOWN_OPEN, Value::Bool(false));
+                                }
+                            }
+                        }
+                        _ => click(ui, c),
+                    }
+                }
+            }
+            Drag::Thumb { .. } => ui.raise(c, "DragCompleted", EventArgs::None),
+            _ => {}
+        }
+    }
+    // Tapped / DoubleTapped.
+    let press = with_state(|s| (s.press_target, s.press_point, s.click_count));
+    if let (Some(t), Some(pt)) = (target, press.0) {
+        let moved = (pos.x - press.1.x).abs() > 4.0 || (pos.y - press.1.y).abs() > 4.0;
+        if !moved
+            && (t == pt || ui.is_ancestor_or_self(t, pt) || ui.is_ancestor_or_self(pt, t))
+            && button == 0
+        {
+            ui.raise_bubbling(pt, "Tapped", EventArgs::Pointer(args.clone()));
+            if press.2 == 2 {
+                ui.raise_bubbling(pt, "DoubleTapped", EventArgs::Pointer(args));
+            }
+        }
+    }
+    update_hover(ui, target);
+    ui.render_dirty = true;
+}
+
+pub fn wheel(ui: &mut Ui, window: NodeId, pos: Point, delta: Point, mods: u32) {
+    hide_tooltip(ui);
+    let Some(target) = hit_test(ui, window, pos) else {
+        return;
+    };
+    ui.raise_bubbling(
+        target,
+        "PointerWheelChanged",
+        EventArgs::Pointer(PointerArgs {
+            position: pos,
+            delta,
+            modifiers: mods,
+            ..Default::default()
+        }),
+    );
+    let (dx, dy) = if mods & modifiers::SHIFT != 0 && delta.x == 0.0 {
+        (delta.y, 0.0)
+    } else {
+        (delta.x, delta.y)
+    };
+    for n in route(ui, target) {
+        if ui.kind(n) == Kind::ScrollViewer {
+            let step = 50.0;
+            if layout::scroll_by(ui, n, Point::new(-dx * step, -dy * step)) {
+                // Re-evaluate hover under the moved content.
+                let hit = hit_test(ui, window, pos);
+                update_hover(ui, hit);
+                return;
+            }
+        }
+        if ui.kind(n) == Kind::NumericUpDown && ui.has_pseudo(n, pseudo::FOCUS) {
+            step_numeric(ui, n, dy.signum());
+            return;
+        }
+    }
+}
+
+fn scrollbar_hit(ui: &Ui, sv: NodeId, pos: Point) -> Option<Drag> {
+    let local = to_local(ui, sv, pos);
+    let b = ui.node(sv).bounds;
+    let st = &ui.node(sv).state;
+    if st.extent.height > st.viewport.height + 0.5 && local.x >= b.width - 12.0 {
+        return Some(Drag::ScrollThumb {
+            vertical: true,
+            start: pos,
+            offset: st.offset.y,
+        });
+    }
+    if st.extent.width > st.viewport.width + 0.5 && local.y >= b.height - 12.0 {
+        return Some(Drag::ScrollThumb {
+            vertical: false,
+            start: pos,
+            offset: st.offset.x,
+        });
+    }
+    None
+}
+
+/// Clicking the scroll track outside the thumb pages toward the pointer.
+fn jump_scroll_if_track(ui: &mut Ui, sv: NodeId, pos: Point, vertical: bool) {
+    let local = to_local(ui, sv, pos);
+    let st = &ui.node(sv).state;
+    let b = ui.node(sv).bounds;
+    if vertical {
+        let (y, len) = crate::render::thumb_geometry(
+            st.viewport.height,
+            st.extent.height,
+            st.offset.y,
+            b.height - 4.0,
+        );
+        if local.y < y || local.y > y + len {
+            let page = if local.y < y {
+                -st.viewport.height
+            } else {
+                st.viewport.height
+            };
+            layout::scroll_by(ui, sv, Point::new(0.0, page));
+            let off = ui.node(sv).state.offset.y;
+            with_state(|s| {
+                s.drag = Drag::ScrollThumb {
+                    vertical,
+                    start: pos,
+                    offset: off,
+                }
+            });
+        }
+    } else {
+        let (x, len) = crate::render::thumb_geometry(
+            st.viewport.width,
+            st.extent.width,
+            st.offset.x,
+            b.width - 4.0,
+        );
+        if local.x < x || local.x > x + len {
+            let page = if local.x < x {
+                -st.viewport.width
+            } else {
+                st.viewport.width
+            };
+            layout::scroll_by(ui, sv, Point::new(page, 0.0));
+            let off = ui.node(sv).state.offset.x;
+            with_state(|s| {
+                s.drag = Drag::ScrollThumb {
+                    vertical,
+                    start: pos,
+                    offset: off,
+                }
+            });
+        }
+    }
+}
+
+fn set_slider_from_point(ui: &mut Ui, slider: NodeId, pos: Point) {
+    let local = to_local(ui, slider, pos);
+    let b = ui.node(slider).bounds;
+    let horizontal = ui.get_i64(slider, p::ORIENTATION) == 0;
+    let frac = if horizontal {
+        ((local.x - 10.0) / (b.width - 20.0).max(1.0)).clamp(0.0, 1.0)
+    } else {
+        1.0 - ((local.y - 10.0) / (b.height - 20.0).max(1.0)).clamp(0.0, 1.0)
+    };
+    let min = ui.get_f64(slider, p::MINIMUM);
+    let max = ui.get_f64(slider, p::MAXIMUM);
+    let (min, max) = (
+        if min.is_finite() { min } else { 0.0 },
+        if max.is_finite() { max } else { 100.0 },
+    );
+    let mut v = min + frac * (max - min);
+    if ui.get_bool(slider, p::IS_SNAP_TO_TICK_ENABLED) {
+        let tick = ui.get_f64(slider, p::TICK_FREQUENCY);
+        if tick > 0.0 {
+            v = min + ((v - min) / tick).round() * tick;
+        }
+    }
+    ui.set_from_ui(slider, p::VALUE, Value::Double(v.clamp(min, max)));
+}
+
+fn step_numeric(ui: &mut Ui, n: NodeId, dir: f64) {
+    let inc = ui.get_f64(n, p::INCREMENT);
+    let inc = if inc.is_finite() && inc > 0.0 {
+        inc
+    } else {
+        1.0
+    };
+    let v = ui.get_f64(n, p::VALUE);
+    let v = if v.is_finite() { v } else { 0.0 };
+    let min = ui.get_f64(n, p::MINIMUM);
+    let max = ui.get_f64(n, p::MAXIMUM);
+    let nv = (v + dir * inc).clamp(
+        if min.is_finite() { min } else { f64::MIN },
+        if max.is_finite() { max } else { f64::MAX },
+    );
+    ui.set_from_ui(n, p::VALUE, Value::Double(nv));
+    ui.raise(n, "Spinned", EventArgs::None);
+}
+
+fn splitter_is_rows(ui: &Ui, s: NodeId) -> bool {
+    match ui.get_i64(s, p::RESIZE_DIRECTION) {
+        1 => false,
+        2 => true,
+        _ => {
+            let b = ui.node(s).bounds;
+            // Auto: horizontal splitters (wider than tall) resize rows.
+            ui.get_i64(s, p::HORIZONTAL_ALIGNMENT) == 0 && b.width > b.height
+        }
+    }
+}
+
+fn drag_splitter(ui: &mut Ui, s: NodeId, dx: f64, dy: f64) {
+    let Some(grid) = ui.parent(s).filter(|g| ui.kind(*g) == Kind::Grid) else {
+        return;
+    };
+    let rows = splitter_is_rows(ui, s);
+    let (defs_prop, index) = if rows {
+        (
+            p::ROW_DEFINITIONS,
+            ui.get(s, p::GRID_ROW).as_i64().unwrap_or(0) as usize,
+        )
+    } else {
+        (
+            p::COLUMN_DEFINITIONS,
+            ui.get(s, p::GRID_COLUMN).as_i64().unwrap_or(0) as usize,
+        )
+    };
+    let Value::GridLengths(defs) = ui.get(grid, defs_prop) else {
+        return;
+    };
+    let mut defs = (*defs).clone();
+    if index == 0 || index + 1 >= defs.len() + 1 {
+        return;
+    }
+    // Current actual sizes of the neighboring tracks.
+    let gb = ui.node(grid).bounds;
+    let actual: Vec<f64> = {
+        let children: Vec<NodeId> = ui.children(grid).to_vec();
+        let mut sizes = vec![0.0f64; defs.len()];
+        for c in children {
+            let (r, col) = (
+                ui.get(c, p::GRID_ROW).as_i64().unwrap_or(0) as usize,
+                ui.get(c, p::GRID_COLUMN).as_i64().unwrap_or(0) as usize,
+            );
+            let span = if rows {
+                ui.get(c, p::GRID_ROW_SPAN).as_i64().unwrap_or(1)
+            } else {
+                ui.get(c, p::GRID_COLUMN_SPAN).as_i64().unwrap_or(1)
+            };
+            if span != 1 {
+                continue;
+            }
+            let i = if rows { r } else { col };
+            if i < sizes.len() {
+                let b = ui.node(c).bounds;
+                let m = ui.get_thickness(c, p::MARGIN);
+                let v = if rows {
+                    b.height + m.vertical()
+                } else {
+                    b.width + m.horizontal()
+                };
+                sizes[i] = sizes[i].max(v);
+            }
+        }
+        sizes
+    };
+    let _ = gb;
+    let delta = if rows { dy } else { dx };
+    let (a, b) = (index - 1, index + 1);
+    if b >= defs.len() {
+        return;
+    }
+    let total = actual[a] + actual[b];
+    let na = (actual[a] + delta).clamp(defs[a].min, total - defs[b].min.max(0.0));
+    let nb = (total - na).max(defs[b].min);
+    // Keep star tracks proportional; pixel tracks absolute.
+    let star_a = defs[a].unit == GridUnit::Star;
+    let star_b = defs[b].unit == GridUnit::Star;
+    if star_a && star_b {
+        let w = defs[a].value + defs[b].value;
+        defs[a].value = w * na / total.max(1e-9);
+        defs[b].value = w * nb / total.max(1e-9);
+    } else {
+        if !star_a {
+            defs[a] = GridLength {
+                value: na,
+                unit: GridUnit::Pixel,
+                ..defs[a]
+            };
+        }
+        if !star_b {
+            defs[b] = GridLength {
+                value: nb,
+                unit: GridUnit::Pixel,
+                ..defs[b]
+            };
+        }
+    }
+    ui.set(grid, defs_prop, Value::GridLengths(Rc::new(defs)));
+}
+
+// ----- click -------------------------------------------------------------------------------
+
+/// Performs a control's click action.
+pub fn click(ui: &mut Ui, id: NodeId) {
+    if !enabled(ui, id) {
+        return;
+    }
+    let kind = ui.kind(id);
+    match kind {
+        Kind::ToggleButton | Kind::CheckBox | Kind::ToggleSwitch => {
+            let three = ui.get_bool(id, p::IS_THREE_STATE);
+            let next = match ui.get(id, p::IS_CHECKED).as_bool() {
+                Some(true) if three => Value::Null,
+                Some(true) => Value::Bool(false),
+                None => Value::Bool(false),
+                Some(false) => Value::Bool(true),
+            };
+            ui.set_from_ui(id, p::IS_CHECKED, next);
+        }
+        Kind::RadioButton => {
+            if ui.get(id, p::IS_CHECKED).as_bool() != Some(true) {
+                ui.set_from_ui(id, p::IS_CHECKED, Value::Bool(true));
+            }
+        }
+        Kind::MenuItem => {
+            let toggle = ui.get_i64(id, p::TOGGLE_TYPE);
+            if toggle == 1 {
+                let c = ui.get(id, p::IS_CHECKED).as_bool() == Some(true);
+                ui.set_from_ui(id, p::IS_CHECKED, Value::Bool(!c));
+            } else if toggle == 2 {
+                ui.set_from_ui(id, p::IS_CHECKED, Value::Bool(true));
+            }
+            if let Some(w) = ui
+                .window_of(id)
+                .or_else(|| ui.ancestors(id).into_iter().find(|a| ui.node(*a).is_root))
+            {
+                controls::close_popups(ui, w, None);
+                close_all_submenus(ui, w);
+            }
+        }
+        _ => {}
+    }
+    ui.raise_bubbling(id, "Click", EventArgs::None);
+    controls::composite::clicked(ui, id);
+    if let Value::Command(cmd) = ui.get(id, p::COMMAND) {
+        let param = ui.get(id, p::COMMAND_PARAMETER);
+        ui.defer(move || {
+            if cmd.can_execute(&param) {
+                cmd.execute(param);
+            }
+        });
+    }
+    if let Value::Node(flyout) = ui.get(id, p::FLYOUT) {
+        if ui.exists(flyout) {
+            ui.set(flyout, p::PLACEMENT_TARGET, Value::Node(id));
+            ui.node_mut(flyout).inheritance_parent = Some(id);
+            let open = ui.get_bool(flyout, p::IS_OPEN);
+            ui.set(flyout, p::IS_OPEN, Value::Bool(!open));
+            controls::update_popup(ui, flyout);
+        }
+    }
+}
+
+fn close_sibling_submenus(ui: &mut Ui, item: NodeId) {
+    if let Some(owner) = items::owner_of_container(ui, item).or_else(|| ui.logical_parent(item)) {
+        for c in items::containers(ui, owner) {
+            if c != item && ui.get_bool(c, p::IS_SUB_MENU_OPEN) {
+                close_submenu_tree(ui, c);
+            }
+        }
+    }
+}
+
+fn close_submenu_tree(ui: &mut Ui, item: NodeId) {
+    for c in items::containers(ui, item) {
+        if ui.get_bool(c, p::IS_SUB_MENU_OPEN) {
+            close_submenu_tree(ui, c);
+        }
+    }
+    ui.set(item, p::IS_SUB_MENU_OPEN, Value::Bool(false));
+    controls::update_popup(ui, item);
+}
+
+fn close_all_submenus(ui: &mut Ui, window: NodeId) {
+    let mut stack = vec![window];
+    let mut open = Vec::new();
+    while let Some(n) = stack.pop() {
+        if ui.kind(n) == Kind::MenuItem && ui.get_bool(n, p::IS_SUB_MENU_OPEN) {
+            open.push(n);
+        }
+        stack.extend(ui.children(n).iter().copied());
+    }
+    for n in open {
+        close_submenu_tree(ui, n);
+    }
+}
+
+/// Hovering menu items: switches open top-level menus and opens submenus.
+fn menu_hover(ui: &mut Ui, hit: NodeId) {
+    let Some(item) = route(ui, hit)
+        .into_iter()
+        .find(|n| ui.kind(*n) == Kind::MenuItem)
+    else {
+        return;
+    };
+    if menu::is_top_level(ui, item) {
+        let owner = items::owner_of_container(ui, item);
+        let any_open = owner.is_some_and(|o| {
+            items::containers(ui, o)
+                .iter()
+                .any(|c| *c != item && ui.get_bool(*c, p::IS_SUB_MENU_OPEN))
+        });
+        if any_open && !ui.get_bool(item, p::IS_SUB_MENU_OPEN) {
+            close_sibling_submenus(ui, item);
+            if items::item_count(ui, item) > 0 {
+                ui.set(item, p::IS_SUB_MENU_OPEN, Value::Bool(true));
+                controls::update_popup(ui, item);
+            }
+        }
+    } else {
+        close_sibling_submenus(ui, item);
+        if items::item_count(ui, item) > 0
+            && !ui.get_bool(item, p::IS_SUB_MENU_OPEN)
+            && enabled(ui, item)
+        {
+            ui.set(item, p::IS_SUB_MENU_OPEN, Value::Bool(true));
+            controls::update_popup(ui, item);
+        }
+    }
+}
+
+// ----- tooltips -------------------------------------------------------------------------
+
+fn tooltip_hover(ui: &mut Ui, hit: NodeId, pos: Point) {
+    let owner = route(ui, hit)
+        .into_iter()
+        .find(|n| !ui.get(*n, p::TOOLTIP_TIP).is_null());
+    let current = with_state(|s| s.tooltip_owner);
+    if owner == current {
+        return;
+    }
+    hide_tooltip(ui);
+    with_state(|s| s.tooltip_owner = owner);
+    if let Some(o) = owner {
+        crate::platform::set_timer(
+            std::time::Duration::from_millis(500),
+            Box::new(move || {
+                crate::tree::with_ui(|ui| show_tooltip(ui, o, pos));
+            }),
+        );
+    }
+}
+
+fn show_tooltip(ui: &mut Ui, owner: NodeId, pos: Point) {
+    if with_state(|s| s.tooltip_owner) != Some(owner) || !ui.exists(owner) {
+        return;
+    }
+    let tip = ui.get(owner, p::TOOLTIP_TIP);
+    let tt = match &tip {
+        Value::Node(n) if ui.kind(*n) == Kind::ToolTip => *n,
+        _ => {
+            let tt = ui.create("ToolTip");
+            ui.set(tt, p::CONTENT, tip.clone());
+            tt
+        }
+    };
+    ui.node_mut(tt).inheritance_parent = Some(owner);
+    ui.node_mut(tt).logical_parent = Some(owner);
+    ui.node_mut(tt).state.offset = pos;
+    ui.set(tt, p::IS_OPEN, Value::Bool(true));
+    controls::update_popup(ui, tt);
+    with_state(|s| s.tooltip = Some(tt));
+    ui.render_dirty = true;
+}
+
+fn hide_tooltip(ui: &mut Ui) {
+    let tt = with_state(|s| {
+        s.tooltip_owner = None;
+        s.tooltip.take()
+    });
+    if let Some(tt) = tt.filter(|t| ui.exists(*t)) {
+        ui.set(tt, p::IS_OPEN, Value::Bool(false));
+        controls::update_popup(ui, tt);
+    }
+}
+
+// ----- keyboard -----------------------------------------------------------------------------
+
+/// Handles a key press; returns true if handled.
+pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
+    let target = ui.focus.filter(|f| ui.exists(*f)).unwrap_or(window);
+    ui.raise_bubbling(target, "KeyDown", EventArgs::Key(args.clone()));
+    let k = args.key;
+    let m = args.modifiers & !(modifiers::SHIFT * 0);
+    if k == key::ESCAPE && crate::dnd::is_dragging() {
+        crate::dnd::cancel(ui);
+        return true;
+    }
+    // Composite controls (auto-complete, masks, pickers) first.
+    if controls::composite::key_down(ui, target, k, m) {
+        return true;
+    }
+    // Text editing first.
+    if ui.kind(target) == Kind::TextBox && text_box_key(ui, target, k, m) {
+        return true;
+    }
+    // Window key bindings.
+    let bindings: Vec<Rc<dyn Fn()>> = with_state(|s| {
+        s.key_bindings
+            .iter()
+            .filter(|b| b.window == window && b.key == k && b.modifiers == m)
+            .map(|b| b.action.clone())
+            .collect()
+    });
+    if !bindings.is_empty() {
+        ui.defer(move || {
+            for b in bindings {
+                b();
+            }
+        });
+        return true;
+    }
+    // Menu gestures (native menu bar items).
+    if let Some(item) = find_gesture_item(ui, window, k, m) {
+        click(ui, item);
+        return true;
+    }
+    // Button hot keys.
+    if let Some(b) = ui.find_descendant(window, |ui, n| {
+        ui.kind(n).is_button()
+            && ui
+                .get(n, p::HOT_KEY)
+                .as_str()
+                .and_then(parse_gesture)
+                .is_some_and(|(hk, hm)| hk == k && hm == m)
+    }) {
+        click(ui, b);
+        return true;
+    }
+    match k {
+        key::TAB if m & (modifiers::CONTROL | modifiers::ALT) == 0 => {
+            move_focus(ui, window, m & modifiers::SHIFT != 0);
+            return true;
+        }
+        key::ESCAPE => {
+            let open = ui
+                .node(window)
+                .state
+                .panel
+                .is_some_and(|o| ui.exists(o) && !ui.children(o).is_empty());
+            if open {
+                controls::close_popups(ui, window, None);
+                close_all_submenus(ui, window);
+                return true;
+            }
+            if let Some(c) = ui.find_descendant(window, |ui, n| {
+                ui.kind(n).is_button() && ui.get_bool(n, p::IS_CANCEL)
+            }) {
+                click(ui, c);
+                return true;
+            }
+        }
+        key::ENTER => {
+            if ui.kind(target).is_button() {
+                click(ui, target);
+                return true;
+            }
+            if let Some(d) = ui.find_descendant(window, |ui, n| {
+                ui.kind(n).is_button() && ui.get_bool(n, p::IS_DEFAULT)
+            }) {
+                click(ui, d);
+                return true;
+            }
+        }
+        key::SPACE if ui.kind(target).is_button() => {
+            click(ui, target);
+            return true;
+        }
+        _ => {}
+    }
+    // List navigation.
+    for n in route(ui, target) {
+        match ui.kind(n) {
+            Kind::ListBox | Kind::TableView | Kind::ComboBox => {
+                let count = items::item_count(ui, n) as i64;
+                let idx = ui.get_i64(n, p::SELECTED_INDEX);
+                let page = 10;
+                let new = match k {
+                    key::UP => Some(idx - 1),
+                    key::DOWN => Some(idx + 1),
+                    key::HOME => Some(0),
+                    key::END => Some(count - 1),
+                    key::PAGE_UP => Some(idx - page),
+                    key::PAGE_DOWN => Some(idx + page),
+                    _ => None,
+                };
+                if ui.kind(n) == Kind::ComboBox {
+                    if (k == key::DOWN && m & modifiers::ALT != 0) || k == key::F4 {
+                        let open = ui.get_bool(n, p::IS_DROP_DOWN_OPEN);
+                        ui.set_from_ui(n, p::IS_DROP_DOWN_OPEN, Value::Bool(!open));
+                        return true;
+                    }
+                    if k == key::ENTER && ui.get_bool(n, p::IS_DROP_DOWN_OPEN) {
+                        ui.set_from_ui(n, p::IS_DROP_DOWN_OPEN, Value::Bool(false));
+                        return true;
+                    }
+                }
+                if let Some(new) = new {
+                    if count > 0 {
+                        items::select_index(ui, n, new.clamp(0, count - 1));
+                        let sel = ui.get_i64(n, p::SELECTED_INDEX).max(0) as usize;
+                        items::scroll_index_into_view(ui, n, sel);
+                        if let Some(c) = items::container_at(ui, n, sel) {
+                            layout::bring_into_view(ui, c);
+                        }
+                    }
+                    return true;
+                }
+            }
+            Kind::TreeView => {
+                if tree_key(ui, n, k) {
+                    return true;
+                }
+            }
+            Kind::ScrollViewer => {
+                let vp = ui.node(n).state.viewport;
+                let d = match k {
+                    key::PAGE_UP => Some(Point::new(0.0, -vp.height)),
+                    key::PAGE_DOWN => Some(Point::new(0.0, vp.height)),
+                    key::HOME if m & modifiers::CONTROL != 0 => Some(Point::new(0.0, -1e9)),
+                    key::END if m & modifiers::CONTROL != 0 => Some(Point::new(0.0, 1e9)),
+                    _ => None,
+                };
+                if let Some(d) = d {
+                    layout::scroll_by(ui, n, d);
+                    return true;
+                }
+            }
+            Kind::Slider => {
+                let small = ui.get_f64(n, p::SMALL_CHANGE);
+                let v = ui.get_f64(n, p::VALUE);
+                let d = match k {
+                    key::LEFT | key::DOWN => -small,
+                    key::RIGHT | key::UP => small,
+                    _ => 0.0,
+                };
+                if d != 0.0 {
+                    let min = ui.get_f64(n, p::MINIMUM);
+                    let max = ui.get_f64(n, p::MAXIMUM);
+                    ui.set_from_ui(n, p::VALUE, Value::Double((v + d).clamp(min, max)));
+                    return true;
+                }
+            }
+            Kind::NumericUpDown => match k {
+                key::UP => {
+                    step_numeric(ui, n, 1.0);
+                    return true;
+                }
+                key::DOWN => {
+                    step_numeric(ui, n, -1.0);
+                    return true;
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+    }
+    false
+}
+
+fn tree_key(ui: &mut Ui, tree: NodeId, k: i32) -> bool {
+    let visible: Vec<NodeId> = {
+        let mut out = Vec::new();
+        fn walk(ui: &Ui, owner: NodeId, out: &mut Vec<NodeId>) {
+            for c in items::containers(ui, owner) {
+                out.push(c);
+                if ui.get_bool(c, p::IS_EXPANDED) {
+                    walk(ui, c, out);
+                }
+            }
+        }
+        walk(ui, tree, &mut out);
+        out
+    };
+    let current = visible.iter().position(|c| ui.get_bool(*c, p::IS_SELECTED));
+    let pick = |i: usize| visible.get(i).copied();
+    let target = match k {
+        key::UP => current
+            .and_then(|i| i.checked_sub(1))
+            .and_then(pick)
+            .or_else(|| pick(0)),
+        key::DOWN => current.map(|i| i + 1).and_then(pick).or_else(|| {
+            if current.is_none() {
+                pick(0)
+            } else {
+                None
+            }
+        }),
+        key::RIGHT | key::LEFT => {
+            if let Some(c) = current.and_then(pick) {
+                let expand = k == key::RIGHT;
+                if items::item_count(ui, c) > 0 && ui.get_bool(c, p::IS_EXPANDED) != expand {
+                    ui.set_from_ui(c, p::IS_EXPANDED, Value::Bool(expand));
+                    return true;
+                }
+            }
+            None
+        }
+        key::ENTER | key::SPACE => {
+            if let Some(c) = current.and_then(pick) {
+                let e = ui.get_bool(c, p::IS_EXPANDED);
+                ui.set_from_ui(c, p::IS_EXPANDED, Value::Bool(!e));
+                return true;
+            }
+            None
+        }
+        _ => return false,
+    };
+    if let Some(t) = target {
+        items::select_container(ui, tree, t, true);
+        layout::bring_into_view(ui, t);
+        return true;
+    }
+    false
+}
+
+fn find_gesture_item(ui: &Ui, window: NodeId, k: i32, m: u32) -> Option<NodeId> {
+    let menu = ui.get(window, menu::native_menu_prop());
+    let mut stack: Vec<Value> = match &menu {
+        Value::List(l) => (0..l.len()).map(|i| l.get(i)).collect(),
+        _ => Vec::new(),
+    };
+    while let Some(v) = stack.pop() {
+        let Value::Node(n) = v else {
+            continue;
+        };
+        if !ui.exists(n) {
+            continue;
+        }
+        if let Some(g) = ui.get(n, p::INPUT_GESTURE).as_str() {
+            if parse_gesture(g) == Some((k, m)) && ui.get_bool(n, p::IS_ENABLED) {
+                return Some(n);
+            }
+        }
+        if let Some(l) = items::items_of(ui, n) {
+            stack.extend((0..l.len()).map(|i| l.get(i)));
+        }
+    }
+    // Menu items anywhere in the window (Menu controls).
+    ui.find_descendant(window, |ui, n| {
+        ui.kind(n) == Kind::MenuItem
+            && ui
+                .get(n, p::INPUT_GESTURE)
+                .as_str()
+                .and_then(parse_gesture)
+                .is_some_and(|g| g == (k, m))
+    })
+}
+
+pub fn key_up(ui: &mut Ui, window: NodeId, args: KeyArgs) {
+    let target = ui.focus.filter(|f| ui.exists(*f)).unwrap_or(window);
+    ui.raise_bubbling(target, "KeyUp", EventArgs::Key(args));
+}
+
+/// Text typed by the user.
+/// Shows (or, with empty `text`, removes) an IME composition at the caret of
+/// the focused text box. `cursor` is a byte range in `text`.
+pub fn set_preedit(ui: &mut Ui, text: &str, cursor: Option<(usize, usize)>) {
+    let Some(tb) = ui.focus.filter(|f| ui.exists(*f)) else {
+        return;
+    };
+    if ui.kind(tb) != Kind::TextBox || ui.get_bool(tb, p::IS_READ_ONLY) {
+        return;
+    }
+    let next = (!text.is_empty()).then(|| (text.to_string(), cursor));
+    let st = &mut ui.node_mut(tb).state;
+    if st.preedit == next {
+        return;
+    }
+    if next.is_some() && st.preedit.is_none() {
+        // Composition replaces the selection, as typing does.
+        if let Some(a) = st.selection_anchor.take() {
+            let (a, b) = (a.min(st.caret), a.max(st.caret));
+            if a != b {
+                let current = ui.get_string(tb, p::TEXT);
+                let new: String = current
+                    .chars()
+                    .take(a)
+                    .chain(current.chars().skip(b))
+                    .collect();
+                ui.node_mut(tb).state.caret = a;
+                ui.set_from_ui(tb, p::TEXT, Value::from(new));
+            }
+        }
+    }
+    ui.node_mut(tb).state.preedit = next;
+    ui.invalidate_measure(tb);
+    ui.render_dirty = true;
+}
+
+/// The caret of text box `tb` in window coordinates (for placing the IME
+/// candidate window).
+pub fn caret_rect(ui: &Ui, tb: NodeId) -> Option<Rect> {
+    if ui.kind(tb) != Kind::TextBox {
+        return None;
+    }
+    let b = layout::absolute_bounds(ui, tb);
+    let inset = ui
+        .get_thickness(tb, p::PADDING)
+        .add(ui.get_thickness(tb, p::BORDER_THICKNESS));
+    let inner = Rect::from_size(b.size()).deflate(inset);
+    let text = layout::display_text(ui, tb);
+    let l = layout::text_layout(ui, tb, inner.width);
+    let st = &ui.node(tb).state;
+    let mut at = text::byte_of_char(&text, st.caret);
+    if let Some((pre, cursor)) = &st.preedit {
+        at += cursor.map_or(pre.len(), |c| c.1.min(pre.len()));
+    }
+    let (li, x) = l.caret_position(at);
+    let top = l.lines.get(li).map(|l| l.top).unwrap_or(0.0);
+    Some(Rect::new(
+        b.x + inner.x + x - st.scroll_x,
+        b.y + inner.y + top,
+        1.0,
+        l.line_height,
+    ))
+}
+
+pub fn text_input(ui: &mut Ui, window: NodeId, text: &str) {
+    if let Some(f) = ui.focus.filter(|f| ui.exists(*f)) {
+        if ui.node(f).state.preedit.is_some() {
+            ui.node_mut(f).state.preedit = None;
+            ui.invalidate_measure(f);
+        }
+    }
+    let Some(target) = ui.focus.filter(|f| ui.exists(*f)) else {
+        return;
+    };
+    let _ = window;
+    ui.raise_bubbling(target, "TextInput", EventArgs::Text(text.to_string()));
+    if ui.kind(target) != Kind::TextBox || ui.get_bool(target, p::IS_READ_ONLY) {
+        return;
+    }
+    let filtered: String = text
+        .chars()
+        .filter(|c| !c.is_control() || (*c == '\t' && ui.get_bool(target, p::ACCEPTS_TAB)))
+        .collect();
+    if filtered.is_empty() {
+        return;
+    }
+    insert_text(ui, target, &filtered);
+}
+
+// ----- text box editing ---------------------------------------------------------------------
+
+fn tb_text(ui: &Ui, tb: NodeId) -> String {
+    match ui.get(tb, p::TEXT) {
+        Value::Null => String::new(),
+        v => v.display_string(),
+    }
+}
+
+fn selection(ui: &Ui, tb: NodeId) -> Option<(usize, usize)> {
+    let st = &ui.node(tb).state;
+    st.selection_anchor
+        .filter(|a| *a != st.caret)
+        .map(|a| (a.min(st.caret), a.max(st.caret)))
+}
+
+fn replace_range(ui: &mut Ui, tb: NodeId, a: usize, b: usize, with: &str) {
+    let text = tb_text(ui, tb);
+    let max_len = ui.get_i64(tb, p::MAX_LENGTH);
+    let chars: Vec<char> = text.chars().collect();
+    let mut insert: Vec<char> = with.chars().collect();
+    if max_len > 0 {
+        let room = (max_len as usize).saturating_sub(chars.len() - (b - a));
+        insert.truncate(room);
+    }
+    let mut out: Vec<char> = chars[..a.min(chars.len())].to_vec();
+    out.extend(insert.iter());
+    out.extend(chars[b.min(chars.len())..].iter());
+    let new: String = out.into_iter().collect();
+    {
+        let st = &mut ui.node_mut(tb).state;
+        st.undo.push((text.clone(), st.caret));
+        if st.undo.len() > 100 {
+            st.undo.remove(0);
+        }
+        st.caret = a + insert.len();
+        st.selection_anchor = None;
+    }
+    ui.raise(tb, "TextChanging", EventArgs::None);
+    ui.set_from_ui(tb, p::TEXT, Value::from(new));
+    let caret = ui.node(tb).state.caret;
+    ui.set(tb, p::CARET_INDEX, Value::Int(caret as i64));
+    ensure_caret_visible(ui, tb);
+    crate::platform::reset_caret_blink();
+}
+
+pub fn insert_text(ui: &mut Ui, tb: NodeId, s: &str) {
+    if controls::composite::mask_input(ui, tb, s) {
+        ensure_caret_visible(ui, tb);
+        return;
+    }
+    let s = if ui.get_bool(tb, p::ACCEPTS_RETURN) {
+        s.replace("\r\n", "\n")
+    } else {
+        s.replace(['\r', '\n'], "")
+    };
+    let (a, b) = selection(ui, tb).unwrap_or_else(|| {
+        let c = ui.node(tb).state.caret;
+        (c, c)
+    });
+    replace_range(ui, tb, a, b, &s);
+}
+
+fn text_index_at(ui: &Ui, tb: NodeId, pos: Point) -> usize {
+    let local = to_local(ui, tb, pos);
+    let inset = ui
+        .get_thickness(tb, p::PADDING)
+        .add(ui.get_thickness(tb, p::BORDER_THICKNESS));
+    let b = ui.node(tb).bounds;
+    let inner = Rect::from_size(b.size()).deflate(inset);
+    let l = layout::text_layout(ui, tb, inner.width);
+    let scroll_x = ui.node(tb).state.scroll_x;
+    let multiline = l.lines.len() > 1 || ui.get_bool(tb, p::ACCEPTS_RETURN);
+    let y0 = if multiline {
+        inner.y
+    } else {
+        inner.y + (inner.height - l.line_height) / 2.0
+    };
+    let text = layout::display_text(ui, tb);
+    let bi = l.hit_test(Point::new(local.x - inner.x + scroll_x, local.y - y0));
+    text::char_of_byte(&text, bi)
+}
+
+/// The character index under `pos` in a text block.
+fn block_index_at(ui: &Ui, tb: NodeId, pos: Point) -> usize {
+    let local = to_local(ui, tb, pos);
+    let pad = ui.get_thickness(tb, p::PADDING);
+    let b = ui.node(tb).bounds;
+    let inner = Rect::from_size(b.size()).deflate(pad);
+    let l = layout::text_layout(ui, tb, inner.width);
+    let x0 = match ui.get_i64(tb, p::TEXT_ALIGNMENT) {
+        1 if l.lines.len() <= 1 => inner.x + (inner.width - l.size.width) / 2.0,
+        2 | 4 if l.lines.len() <= 1 => inner.x + inner.width - l.size.width,
+        _ => inner.x,
+    };
+    let bi = l.hit_test(Point::new(local.x - x0, local.y - inner.y));
+    text::char_of_byte(&l.text, bi)
+}
+
+/// Mirrors a selectable text block's selection into `SelectionStart` /
+/// `SelectionEnd`.
+fn sync_block_selection(ui: &mut Ui, tb: NodeId) {
+    let st = &ui.node(tb).state;
+    let (a, b) = match st.selection_anchor {
+        Some(a) => (a.min(st.caret), a.max(st.caret)),
+        None => (st.caret, st.caret),
+    };
+    if ui.get_i64(tb, p::SELECTION_START) != a as i64 {
+        ui.set(tb, p::SELECTION_START, Value::Int(a as i64));
+    }
+    if ui.get_i64(tb, p::SELECTION_END) != b as i64 {
+        ui.set(tb, p::SELECTION_END, Value::Int(b as i64));
+    }
+}
+
+/// The selected text of a selectable text block.
+pub fn block_selected_text(ui: &Ui, tb: NodeId) -> String {
+    let text = layout::display_text(ui, tb);
+    let st = &ui.node(tb).state;
+    match st.selection_anchor {
+        Some(a) if a != st.caret => {
+            let (a, b) = (a.min(st.caret), a.max(st.caret));
+            text.chars().skip(a).take(b - a).collect()
+        }
+        _ => String::new(),
+    }
+}
+
+/// Copy and select-all in a focused selectable text block.
+pub fn text_block_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
+    let ctrl = m
+        & (modifiers::CONTROL
+            | if cfg!(target_os = "macos") {
+                modifiers::META
+            } else {
+                0
+            })
+        != 0;
+    if !ctrl {
+        return false;
+    }
+    if k == key::C || k == key::INSERT {
+        let s = block_selected_text(ui, tb);
+        if !s.is_empty() {
+            ui.raise(tb, "CopyingToClipboard", EventArgs::None);
+            crate::platform::clipboard_set_text(&s);
+        }
+        true
+    } else if k == key::A {
+        let len = layout::display_text(ui, tb).chars().count();
+        let st = &mut ui.node_mut(tb).state;
+        st.selection_anchor = Some(0);
+        st.caret = len;
+        sync_block_selection(ui, tb);
+        ui.render_dirty = true;
+        true
+    } else {
+        false
+    }
+}
+
+fn ensure_caret_visible(ui: &mut Ui, tb: NodeId) {
+    let inset = ui
+        .get_thickness(tb, p::PADDING)
+        .add(ui.get_thickness(tb, p::BORDER_THICKNESS));
+    let b = ui.node(tb).bounds;
+    let inner_w = (b.width - inset.horizontal()).max(1.0);
+    let l = layout::text_layout(ui, tb, inner_w);
+    if l.lines.len() > 1 {
+        ui.node_mut(tb).state.scroll_x = 0.0;
+        return;
+    }
+    let text = layout::display_text(ui, tb);
+    let caret = ui.node(tb).state.caret;
+    let (_, x) = l.caret_position(text::byte_of_char(&text, caret));
+    let st = &mut ui.node_mut(tb).state;
+    if x - st.scroll_x > inner_w - 2.0 {
+        st.scroll_x = x - inner_w + 2.0;
+    } else if x < st.scroll_x {
+        st.scroll_x = x;
+    }
+    if l.size.width <= inner_w {
+        st.scroll_x = 0.0;
+    }
+    ui.render_dirty = true;
+}
+
+fn select_word(ui: &mut Ui, tb: NodeId, idx: usize) {
+    let chars: Vec<char> = tb_text(ui, tb).chars().collect();
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut a = idx.min(chars.len());
+    let mut b = a;
+    while a > 0 && is_word(chars[a - 1]) {
+        a -= 1;
+    }
+    while b < chars.len() && is_word(chars[b]) {
+        b += 1;
+    }
+    let st = &mut ui.node_mut(tb).state;
+    st.selection_anchor = Some(a);
+    st.caret = b;
+}
+
+fn word_boundary(chars: &[char], from: usize, forward: bool) -> usize {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut i = from;
+    if forward {
+        while i < chars.len() && !is_word(chars[i]) {
+            i += 1;
+        }
+        while i < chars.len() && is_word(chars[i]) {
+            i += 1;
+        }
+    } else {
+        while i > 0 && !is_word(chars[i - 1]) {
+            i -= 1;
+        }
+        while i > 0 && is_word(chars[i - 1]) {
+            i -= 1;
+        }
+    }
+    i
+}
+
+fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
+    let ctrl = m
+        & (modifiers::CONTROL
+            | if cfg!(target_os = "macos") {
+                modifiers::META
+            } else {
+                0
+            })
+        != 0;
+    let shift = m & modifiers::SHIFT != 0;
+    let read_only = ui.get_bool(tb, p::IS_READ_ONLY);
+    let text = tb_text(ui, tb);
+    let chars: Vec<char> = text.chars().collect();
+    let len = chars.len();
+    let caret = ui.node(tb).state.caret.min(len);
+    let move_to = |ui: &mut Ui, to: usize| {
+        let st = &mut ui.node_mut(tb).state;
+        if shift {
+            if st.selection_anchor.is_none() {
+                st.selection_anchor = Some(st.caret);
+            }
+        } else {
+            st.selection_anchor = None;
+        }
+        st.caret = to.min(len);
+        ensure_caret_visible(ui, tb);
+        crate::platform::reset_caret_blink();
+        ui.render_dirty = true;
+    };
+    match k {
+        key::LEFT => {
+            if !shift {
+                if let Some((a, _)) = selection(ui, tb) {
+                    move_to(ui, a);
+                    return true;
+                }
+            }
+            let to = if ctrl {
+                word_boundary(&chars, caret, false)
+            } else {
+                caret.saturating_sub(1)
+            };
+            move_to(ui, to);
+            true
+        }
+        key::RIGHT => {
+            if !shift {
+                if let Some((_, b)) = selection(ui, tb) {
+                    move_to(ui, b);
+                    return true;
+                }
+            }
+            let to = if ctrl {
+                word_boundary(&chars, caret, true)
+            } else {
+                (caret + 1).min(len)
+            };
+            move_to(ui, to);
+            true
+        }
+        key::HOME => {
+            let to = if ctrl {
+                0
+            } else {
+                chars[..caret]
+                    .iter()
+                    .rposition(|c| *c == '\n')
+                    .map(|i| i + 1)
+                    .unwrap_or(0)
+            };
+            move_to(ui, to);
+            true
+        }
+        key::END => {
+            let to = if ctrl {
+                len
+            } else {
+                chars[caret..]
+                    .iter()
+                    .position(|c| *c == '\n')
+                    .map(|i| caret + i)
+                    .unwrap_or(len)
+            };
+            move_to(ui, to);
+            true
+        }
+        key::UP | key::DOWN if ui.get_bool(tb, p::ACCEPTS_RETURN) => {
+            let line_start = chars[..caret]
+                .iter()
+                .rposition(|c| *c == '\n')
+                .map(|i| i + 1)
+                .unwrap_or(0);
+            let col = caret - line_start;
+            let to = if k == key::UP {
+                if line_start == 0 {
+                    0
+                } else {
+                    let prev_start = chars[..line_start - 1]
+                        .iter()
+                        .rposition(|c| *c == '\n')
+                        .map(|i| i + 1)
+                        .unwrap_or(0);
+                    (prev_start + col).min(line_start - 1)
+                }
+            } else {
+                match chars[caret..].iter().position(|c| *c == '\n') {
+                    Some(i) => {
+                        let next_start = caret + i + 1;
+                        let next_end = chars[next_start..]
+                            .iter()
+                            .position(|c| *c == '\n')
+                            .map(|j| next_start + j)
+                            .unwrap_or(len);
+                        (next_start + col).min(next_end)
+                    }
+                    None => len,
+                }
+            };
+            move_to(ui, to);
+            true
+        }
+        key::BACK if !read_only => {
+            if let Some((a, b)) = selection(ui, tb) {
+                replace_range(ui, tb, a, b, "");
+            } else if caret > 0 {
+                let a = if ctrl {
+                    word_boundary(&chars, caret, false)
+                } else {
+                    caret - 1
+                };
+                replace_range(ui, tb, a, caret, "");
+            }
+            true
+        }
+        key::DELETE if !read_only => {
+            if let Some((a, b)) = selection(ui, tb) {
+                replace_range(ui, tb, a, b, "");
+            } else if caret < len {
+                let b = if ctrl {
+                    word_boundary(&chars, caret, true)
+                } else {
+                    caret + 1
+                };
+                replace_range(ui, tb, caret, b, "");
+            }
+            true
+        }
+        key::ENTER if ui.get_bool(tb, p::ACCEPTS_RETURN) && !read_only => {
+            insert_text(ui, tb, "\n");
+            true
+        }
+        key::TAB if ui.get_bool(tb, p::ACCEPTS_TAB) && !read_only => {
+            insert_text(ui, tb, "\t");
+            true
+        }
+        key::A if ctrl => {
+            let st = &mut ui.node_mut(tb).state;
+            st.selection_anchor = Some(0);
+            st.caret = len;
+            ui.render_dirty = true;
+            true
+        }
+        key::C | key::X if ctrl => {
+            if let Some((a, b)) = selection(ui, tb) {
+                if ui.get(tb, p::PASSWORD_CHAR).is_null() {
+                    let s: String = chars[a..b].iter().collect();
+                    crate::platform::clipboard_set_text(&s);
+                    ui.raise(
+                        tb,
+                        if k == key::C {
+                            "CopyingToClipboard"
+                        } else {
+                            "CuttingToClipboard"
+                        },
+                        EventArgs::None,
+                    );
+                    if k == key::X && !read_only {
+                        replace_range(ui, tb, a, b, "");
+                    }
+                }
+            }
+            true
+        }
+        key::V if ctrl && !read_only => {
+            ui.raise(tb, "PastingFromClipboard", EventArgs::None);
+            if let Some(s) = crate::platform::clipboard_get_text() {
+                insert_text(ui, tb, &s);
+            }
+            true
+        }
+        key::Z if ctrl && !read_only => {
+            if let Some((t, c)) = ui.node_mut(tb).state.undo.pop() {
+                ui.set_from_ui(tb, p::TEXT, Value::from(t));
+                let st = &mut ui.node_mut(tb).state;
+                st.caret = c;
+                st.selection_anchor = None;
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `TextBox` methods exposed through the ABI.
+pub fn text_box_command(ui: &mut Ui, tb: NodeId, command: &str) {
+    let len = tb_text(ui, tb).chars().count();
+    match command {
+        "SelectAll" => {
+            let st = &mut ui.node_mut(tb).state;
+            st.selection_anchor = Some(0);
+            st.caret = len;
+        }
+        "ClearSelection" => ui.node_mut(tb).state.selection_anchor = None,
+        "Copy" => {
+            text_box_key(ui, tb, key::C, modifiers::CONTROL);
+        }
+        "Cut" => {
+            text_box_key(ui, tb, key::X, modifiers::CONTROL);
+        }
+        "Paste" => {
+            text_box_key(ui, tb, key::V, modifiers::CONTROL);
+        }
+        "Undo" => {
+            text_box_key(ui, tb, key::Z, modifiers::CONTROL);
+        }
+        "Clear" => ui.set_from_ui(tb, p::TEXT, Value::str("")),
+        _ => {}
+    }
+    ui.render_dirty = true;
+}
