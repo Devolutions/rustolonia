@@ -2563,8 +2563,36 @@ pub fn mask_input(ui: &mut Ui, tb: NodeId, s: &str) -> bool {
             text[i] = prompt;
         }
     }
+    // `ResetOnSpace` / `ResetOnPrompt`: a space or the prompt character
+    // clears the position it lands on (or only the selection, when there
+    // is one) instead of being rejected.
+    let resets = |c: char| {
+        (c == ' ' && ui.get_bool(tb, p::RESET_ON_SPACE))
+            || (c == prompt && ui.get_bool(tb, p::RESET_ON_PROMPT))
+    };
+    let had_selection = sel_end > pos;
     let mut rejected = false;
     for c in s.chars() {
+        if resets(c) {
+            if had_selection {
+                continue;
+            }
+            while let Some(MaskSlot::Literal(_)) = slots.get(pos).map(|s| s.0) {
+                pos += 1;
+            }
+            match slots.get(pos) {
+                Some((MaskSlot::Edit(accepts, _), _)) if c == ' ' && accepts(c) => {
+                    text[pos] = c;
+                    pos += 1;
+                }
+                Some(_) => {
+                    text[pos] = prompt;
+                    pos += 1;
+                }
+                None => rejected = true,
+            }
+            continue;
+        }
         if ascii_only && !c.is_ascii() {
             rejected = true;
             continue;
@@ -2645,6 +2673,35 @@ fn mask_key(ui: &mut Ui, tb: NodeId, key: i32, _mods: u32) -> bool {
     st.caret = a;
     st.selection_anchor = None;
     true
+}
+
+/// `MaskedTextBox.HidePromptOnLeave`: unfocused, the prompt characters
+/// show as spaces; focused again, the empty positions show the prompt.
+pub fn mask_focus_changed(ui: &mut Ui, tb: NodeId, focused: bool) {
+    if !ui.get_bool(tb, p::HIDE_PROMPT_ON_LEAVE) {
+        return;
+    }
+    let Some(slots) = mask_of(ui, tb) else {
+        return;
+    };
+    let prompt = prompt_char(ui, tb);
+    let mut text: Vec<char> = ui.get_string(tb, p::TEXT).chars().collect();
+    if text.len() != slots.len() {
+        return;
+    }
+    for (i, (slot, _)) in slots.iter().enumerate() {
+        if let MaskSlot::Edit(..) = slot {
+            if focused && text[i] == ' ' {
+                text[i] = prompt;
+            } else if !focused && text[i] == prompt {
+                text[i] = ' ';
+            }
+        }
+    }
+    let new: String = text.into_iter().collect();
+    if ui.get_string(tb, p::TEXT) != new {
+        ui.set_from_ui(tb, p::TEXT, Value::from(new));
+    }
 }
 
 /// `MaskedTextBox.MaskCompleted`: every required position is filled.

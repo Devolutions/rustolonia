@@ -403,6 +403,7 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
             ui.set_pseudo(a, pseudo::FOCUS_WITHIN, false);
         }
         ui.set(o, p::IS_FOCUSED, Value::Bool(false));
+        controls::composite::mask_focus_changed(ui, o, false);
         ui.raise_bubbling(o, "LostFocus", EventArgs::None);
         let clear = match ui.kind(o) {
             Kind::TextBox => ui.get_bool(o, p::CLEAR_SELECTION_ON_LOST_FOCUS),
@@ -426,6 +427,7 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
             ui.set_pseudo(a, pseudo::FOCUS_WITHIN, true);
         }
         ui.set(t, p::IS_FOCUSED, Value::Bool(true));
+        controls::composite::mask_focus_changed(ui, t, true);
         ui.raise_bubbling(t, "GotFocus", EventArgs::None);
         // `ScrollViewer.BringIntoViewOnFocusChange`.
         if let Some(sv) = ui
