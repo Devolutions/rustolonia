@@ -786,6 +786,16 @@ impl Renderer<'_> {
                 let (bg, bb, bt, cr) = box_props();
                 let sizing = background_sizing(ui, id);
                 self.draw_box_sized(size, bg, bb, bt, cr, sizing, state);
+                let preview = ui.node(id).state.offset;
+                if kind == Kind::GridSplitter && preview != Point::default() {
+                    let r = Rect::new(
+                        preview.x,
+                        preview.y,
+                        size.width.max(4.0),
+                        size.height.max(4.0),
+                    );
+                    self.fill_rect(r, Color::argb(0x60, 0, 0, 0), state);
+                }
             }
             Kind::Panel
             | Kind::StackPanel
@@ -1687,7 +1697,8 @@ impl Renderer<'_> {
     fn draw_scrollbars(&mut self, id: NodeId, size: Size, state: &State) {
         let ui = self.ui;
         let st = &ui.node(id).state;
-        let (extent, viewport, offset) = (st.extent, st.viewport, st.offset);
+        let (extent, viewport) = (st.extent, st.viewport);
+        let offset = st.deferred_offset.unwrap_or(st.offset);
         let hover = ui.has_pseudo(id, pseudo::POINTEROVER) || ui.captured == Some(id);
         let color = theme_color(
             ui,

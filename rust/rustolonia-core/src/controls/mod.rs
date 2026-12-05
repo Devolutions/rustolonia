@@ -91,6 +91,9 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
         p::MINIMUM if kind == Kind::NumericUpDown => Value::Double(f64::MIN),
         p::INCREMENT if kind == Kind::NumericUpDown => Value::Double(1.0),
         p::IS_TEXT_SEARCH_ENABLED if kind == Kind::ComboBox => Value::Bool(true),
+        // Context menus and tool tips open at the pointer.
+        p::PLACEMENT if matches!(kind, Kind::ContextMenu | Kind::ToolTip) => Value::Int(0),
+        p::VERTICAL_OFFSET if kind == Kind::ToolTip => Value::Double(20.0),
         p::SMALL_CHANGE => Value::Double(1.0),
         p::LARGE_CHANGE => Value::Double(10.0),
         p::CLIP_TO_BOUNDS => match kind {
@@ -221,6 +224,18 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
         p::CARET_BLINK_INTERVAL if ui.focus == Some(id) => {
             crate::input::apply_caret_blink_interval(ui, id);
             crate::platform::reset_caret_blink();
+        }
+        p::TOOLTIP_IS_OPEN => crate::input::tooltip_is_open_changed(ui, id, new.is_truthy()),
+        p::MINIMUM | p::MAXIMUM
+            if kind == Kind::NumericUpDown && ui.get_bool(id, p::CLIP_VALUE_TO_MIN_MAX) =>
+        {
+            let v = ui.get(id, p::VALUE);
+            if let Some(x) = v.as_f64() {
+                let (lo, hi) = (ui.get_f64(id, p::MINIMUM), ui.get_f64(id, p::MAXIMUM));
+                if lo <= hi && (x < lo || x > hi) {
+                    ui.set_from_ui(id, p::VALUE, Value::Double(x.clamp(lo, hi)));
+                }
+            }
         }
         p::IS_UNDO_ENABLED if kind == Kind::TextBox && !new.is_truthy() => {
             let st = &mut ui.node_mut(id).state;
@@ -1010,10 +1025,16 @@ pub fn popup_owner(ui: &Ui, root: NodeId) -> Option<NodeId> {
 }
 
 /// Closes every open popup in `window` that does not contain `keep`.
-pub fn close_popups(ui: &mut Ui, window: NodeId, keep: Option<NodeId>) {
+///
+/// With `keep` (a press at that control) this is Avalonia's light dismiss:
+/// a `Popup` closes only when `IsLightDismissEnabled`, and the result says
+/// whether a closed popup consumes the press (its
+/// `OverlayDismissEventPassThrough` is off).
+pub fn close_popups(ui: &mut Ui, window: NodeId, keep: Option<NodeId>) -> bool {
     let Some(overlay) = ui.node(window).state.panel.filter(|o| ui.exists(*o)) else {
-        return;
+        return false;
     };
+    let mut consumed = false;
     let roots: Vec<NodeId> = ui.children(overlay).to_vec();
     for root in roots {
         // Notification managers live in the overlay but are not popups.
@@ -1029,10 +1050,21 @@ pub fn close_popups(ui: &mut Ui, window: NodeId, keep: Option<NodeId>) {
                 if popup_contains_chain(ui, owner, k) {
                     continue;
                 }
+                match ui.kind(owner) {
+                    Kind::Popup if !ui.get_bool(owner, p::IS_LIGHT_DISMISS_ENABLED) => continue,
+                    Kind::Popup | Kind::Flyout => {
+                        consumed |= !ui.get_bool(owner, p::OVERLAY_DISMISS_EVENT_PASS_THROUGH)
+                    }
+                    // A combo box's drop-down consumes the press; context
+                    // menus, menus and tool tips pass it on.
+                    Kind::ComboBox => consumed = true,
+                    _ => {}
+                }
             }
         }
         close_popup_root(ui, root);
     }
+    consumed
 }
 
 fn popup_contains_chain(ui: &Ui, owner: NodeId, target: NodeId) -> bool {

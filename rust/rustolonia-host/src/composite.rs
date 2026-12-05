@@ -276,6 +276,35 @@ pub unsafe fn iface_value(p: *mut c_void, iface: &'static str) -> Option<Value> 
                 take_str(text)
             })))
         }
+        "IAvnPopupPlacementCallback" => {
+            let f = Foreign::add_ref(p, iface)?;
+            Rc::new(c::PopupPlacementCallback(Box::new(move |size, anchor| {
+                let (mut ox, mut oy) = (0.0f64, 0.0f64);
+                let (mut a, mut g, mut adj) = (0i32, 0i32, 0i32);
+                let hr = f.call(
+                    "invoke",
+                    &[
+                        Arg::F64(size.width),
+                        Arg::F64(size.height),
+                        Arg::F64(anchor.x),
+                        Arg::F64(anchor.y),
+                        Arg::F64(anchor.width),
+                        Arg::F64(anchor.height),
+                        Arg::OutF64(&mut ox),
+                        Arg::OutF64(&mut oy),
+                        Arg::OutI32(&mut a),
+                        Arg::OutI32(&mut g),
+                        Arg::OutI32(&mut adj),
+                    ],
+                );
+                (hr >= 0).then(|| c::CustomPlacement {
+                    offset: rustolonia_core::geom::Point::new(ox, oy),
+                    anchor: a as i64,
+                    gravity: g as i64,
+                    constraint: adj as i64,
+                })
+            })))
+        }
         "IAvnAsyncPopulator" => {
             let f = Foreign::add_ref(p, iface)?;
             Rc::new(c::AsyncPopulator(Box::new(move |node, search| {

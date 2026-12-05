@@ -232,9 +232,11 @@ pub fn cancel_timer(id: u64) {
 }
 
 /// Auto-repeat for a pressed `RepeatButton`.
-pub fn start_repeat(node: NodeId) {
+/// Repeats a `RepeatButton`'s click: after `delay` ms, then every
+/// `interval` ms while it stays pressed.
+pub fn start_repeat(node: NodeId, delay: u64, interval: u64) {
     stop_repeat();
-    fn tick(node: NodeId, delay: u64) {
+    fn tick(node: NodeId, delay: u64, interval: u64) {
         let id = set_timer(
             Duration::from_millis(delay),
             Box::new(move || {
@@ -249,13 +251,13 @@ pub fn start_repeat(node: NodeId) {
                 with_platform(|p| p.repeat_timer = None);
                 if pressed {
                     request_update();
-                    tick(node, 50);
+                    tick(node, interval, interval);
                 }
             }),
         );
         with_platform(|p| p.repeat_timer = Some(id));
     }
-    tick(node, 400);
+    tick(node, delay, interval);
 }
 
 pub fn stop_repeat() {

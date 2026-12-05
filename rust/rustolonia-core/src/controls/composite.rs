@@ -558,6 +558,21 @@ pub fn spin(ui: &mut Ui, id: NodeId, direction: i64) {
 
 /// `AutoCompleteBox.ItemFilter`: (search text, item) -> keep.
 pub struct ItemFilter(pub Box<dyn Fn(&str, &Value) -> bool>);
+
+/// What a `CustomPopupPlacementCallback` decides: the offset, anchor,
+/// gravity and constraint adjustment the positioner then applies.
+pub struct CustomPlacement {
+    pub offset: crate::geom::Point,
+    pub anchor: i64,
+    pub gravity: i64,
+    pub constraint: i64,
+}
+
+/// `CustomPopupPlacementCallback`: called with the popup size and the
+/// anchor rectangle (the placement target's bounds).
+pub struct PopupPlacementCallback(
+    pub Box<dyn Fn(crate::geom::Size, crate::geom::Rect) -> Option<CustomPlacement>>,
+);
 /// `AutoCompleteBox.TextFilter`: (search text, item text) -> keep.
 pub struct TextFilter(pub Box<dyn Fn(&str, &str) -> bool>);
 /// `AutoCompleteBox.ItemSelector`: (search text, item) -> new text.

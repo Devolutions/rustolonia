@@ -1651,6 +1651,119 @@ pub fn scroll_by(ui: &mut Ui, sv: NodeId, delta: Point) -> bool {
     true
 }
 
+/// `scroll_by`, then moved to the scroll viewer's snap points
+/// (`Horizontal/VerticalSnapPointsType` and `...Alignment`).
+pub fn scroll_by_snapped(ui: &mut Ui, sv: NodeId, delta: Point) -> bool {
+    let old = ui.node(sv).state.offset;
+    let mut target = Point::new(old.x + delta.x, old.y + delta.y);
+    for vertical in [false, true] {
+        let (ty, d) = if vertical {
+            (ui.get_i64(sv, p::VERTICAL_SNAP_POINTS_TYPE), delta.y)
+        } else {
+            (ui.get_i64(sv, p::HORIZONTAL_SNAP_POINTS_TYPE), delta.x)
+        };
+        if ty == 0 || d == 0.0 {
+            continue;
+        }
+        let points = snap_points(ui, sv, vertical);
+        let (from, to) = if vertical {
+            (old.y, target.y)
+        } else {
+            (old.x, target.x)
+        };
+        let snapped = if ty == 2 {
+            // MandatorySingle: the next point in the scroll direction.
+            if d > 0.0 {
+                points.iter().copied().find(|p| *p > from + 0.5)
+            } else {
+                points.iter().rev().copied().find(|p| *p < from - 0.5)
+            }
+        } else {
+            // Mandatory: the nearest point.
+            points
+                .iter()
+                .copied()
+                .min_by(|a, b| (a - to).abs().total_cmp(&(b - to).abs()))
+        };
+        if let Some(s) = snapped {
+            if vertical {
+                target.y = s;
+            } else {
+                target.x = s;
+            }
+        }
+    }
+    scroll_by(ui, sv, Point::new(target.x - old.x, target.y - old.y))
+}
+
+/// The offsets the content of `sv` snaps to: the edges (by
+/// `SnapPointsAlignment`) of the children of its items panel, or of its
+/// first child repeated when the panel's snap points are regular.
+fn snap_points(ui: &Ui, sv: NodeId, vertical: bool) -> Vec<f64> {
+    // The panel: down through single-child wrappers.
+    let mut panel = ui.children(sv).first().copied();
+    while let Some(c) = panel {
+        let kids = ui.children(c);
+        if kids.len() == 1 && !ui.kind(c).is_panel() {
+            panel = Some(kids[0]);
+        } else {
+            break;
+        }
+    }
+    let Some(panel) = panel else {
+        return Vec::new();
+    };
+    let offset = ui.node(sv).state.offset;
+    let viewport = ui.node(sv).state.viewport;
+    let (alignment, vp, off) = if vertical {
+        (
+            ui.get_i64(sv, p::VERTICAL_SNAP_POINTS_ALIGNMENT),
+            viewport.height,
+            offset.y,
+        )
+    } else {
+        (
+            ui.get_i64(sv, p::HORIZONTAL_SNAP_POINTS_ALIGNMENT),
+            viewport.width,
+            offset.x,
+        )
+    };
+    let point = |r: Rect| -> f64 {
+        let (start, len) = if vertical {
+            (r.y + off, r.height)
+        } else {
+            (r.x + off, r.width)
+        };
+        match alignment {
+            1 => start + len / 2.0 - vp / 2.0,
+            2 => start + len - vp,
+            _ => start,
+        }
+    };
+    let children: Vec<NodeId> = ui.children(panel).to_vec();
+    let regular = if vertical {
+        ui.get_bool(panel, p::ARE_VERTICAL_SNAP_POINTS_REGULAR)
+    } else {
+        ui.get_bool(panel, p::ARE_HORIZONTAL_SNAP_POINTS_REGULAR)
+    };
+    let mut points: Vec<f64> = if regular && !children.is_empty() {
+        let first = relative_bounds(ui, children[0], sv);
+        let step = if vertical { first.height } else { first.width };
+        let base = point(first);
+        (0..children.len())
+            .map(|i| base + i as f64 * step)
+            .collect()
+    } else {
+        children
+            .iter()
+            .map(|c| point(relative_bounds(ui, *c, sv)))
+            .collect()
+    };
+    points.retain(|p| p.is_finite());
+    points.sort_by(f64::total_cmp);
+    points
+}
+
 pub fn set_scroll_offset(ui: &mut Ui, sv: NodeId, offset: Point) {
     ui.node_mut(sv).state.offset = offset;
     ui.node_mut(sv).arrange_valid = false;
@@ -2423,6 +2536,24 @@ fn arrange_overlay(ui: &mut Ui, overlay: NodeId, size: Size) {
             Rect::default()
         };
         let kind = ui.kind(owner);
+        if !matches!(kind, Kind::ComboBox | Kind::MenuItem) {
+            let w = if kind == Kind::ContextMenu {
+                d.width.max(160.0)
+            } else {
+                d.width
+            };
+            let size = Size::new(w, d.height.min(area.height));
+            let r = place_popup(ui, owner, anchor, size, area);
+            let inside = r.x >= window_rect.x - 0.5
+                && r.y >= window_rect.y - 0.5
+                && r.right() <= window_rect.right() + 0.5
+                && r.bottom() <= window_rect.bottom() + 0.5;
+            ui.node_mut(root).state.os_popup = screen.is_some() && !inside;
+            ui.node_mut(root).measure_valid = false;
+            measure(ui, root, r.size());
+            arrange(ui, root, r);
+            continue;
+        }
         let (mut x, mut y, w) = match kind {
             Kind::ComboBox => (anchor.x, anchor.bottom() + 2.0, d.width.max(anchor.width)),
             Kind::MenuItem if crate::controls::menu::is_top_level(ui, owner) => {
@@ -2484,6 +2615,200 @@ fn arrange_overlay(ui: &mut Ui, overlay: NodeId, size: Size) {
         measure(ui, root, r.size());
         arrange(ui, root, r);
     }
+}
+
+/// Positions a `Popup`, flyout, context menu or tool tip as Avalonia does,
+/// from its `Placement`, `PlacementTarget`, `PlacementRect`,
+/// `PlacementAnchor`, `PlacementGravity`, offsets, constraint adjustment
+/// and `CustomPopupPlacementCallback`.
+fn place_popup(ui: &Ui, owner: NodeId, owner_bounds: Rect, size: Size, area: Rect) -> Rect {
+    let target = ui
+        .get(owner, p::PLACEMENT_TARGET)
+        .as_node()
+        .filter(|t| ui.exists(*t) && ui.window_of(*t).is_some())
+        .or_else(|| {
+            ui.logical_parent(owner).filter(|t| {
+                ui.window_of(*t).is_some()
+                    && matches!(ui.kind(owner), Kind::ContextMenu | Kind::ToolTip)
+            })
+        });
+    let target_bounds = target
+        .map(|t| absolute_bounds(ui, t))
+        .unwrap_or(owner_bounds);
+    let mut anchor_rect = match ui.get(owner, p::PLACEMENT_RECT) {
+        Value::Rect(r) => Rect::new(
+            target_bounds.x + r.x,
+            target_bounds.y + r.y,
+            r.width,
+            r.height,
+        ),
+        _ => target_bounds,
+    };
+    let mut offset = Point::new(
+        ui.get_f64(owner, p::HORIZONTAL_OFFSET),
+        ui.get_f64(owner, p::VERTICAL_OFFSET),
+    );
+    let mut constraint = ui.get_i64(owner, p::PLACEMENT_CONSTRAINT_ADJUSTMENT);
+    let placement = ui.get_i64(owner, p::PLACEMENT);
+    let (mut anchor, mut gravity) = match placement {
+        // Pointer: below and right of the pointer.
+        0 => {
+            let at = ui.node(owner).state.offset;
+            anchor_rect = Rect::new(at.x, at.y, 1.0, 1.0);
+            (anchor::TOP | anchor::LEFT, anchor::BOTTOM | anchor::RIGHT)
+        }
+        2 => (anchor::RIGHT, anchor::RIGHT),
+        3 => (anchor::LEFT, anchor::LEFT),
+        4 => (anchor::TOP, anchor::TOP),
+        5 => (0, 0),
+        6 => (
+            ui.get_i64(owner, p::PLACEMENT_ANCHOR),
+            ui.get_i64(owner, p::PLACEMENT_GRAVITY),
+        ),
+        7 => (anchor::TOP | anchor::LEFT, anchor::TOP | anchor::RIGHT),
+        8 => (anchor::TOP | anchor::RIGHT, anchor::TOP | anchor::LEFT),
+        9 => (
+            anchor::BOTTOM | anchor::LEFT,
+            anchor::BOTTOM | anchor::RIGHT,
+        ),
+        10 => (
+            anchor::BOTTOM | anchor::RIGHT,
+            anchor::BOTTOM | anchor::LEFT,
+        ),
+        11 => (anchor::TOP | anchor::LEFT, anchor::BOTTOM | anchor::LEFT),
+        12 => (anchor::BOTTOM | anchor::LEFT, anchor::TOP | anchor::LEFT),
+        13 => (anchor::TOP | anchor::RIGHT, anchor::BOTTOM | anchor::RIGHT),
+        14 => (anchor::BOTTOM | anchor::RIGHT, anchor::TOP | anchor::RIGHT),
+        // Bottom, and Custom before its callback decides.
+        _ => (anchor::BOTTOM, anchor::BOTTOM),
+    };
+    if placement == 15 {
+        if let Value::Any(a) = ui.get(owner, p::CUSTOM_POPUP_PLACEMENT_CALLBACK) {
+            if let Some(cb) = a.downcast_ref::<crate::controls::composite::PopupPlacementCallback>()
+            {
+                let local = Rect::new(
+                    anchor_rect.x - target_bounds.x,
+                    anchor_rect.y - target_bounds.y,
+                    anchor_rect.width,
+                    anchor_rect.height,
+                );
+                if let Some(c) = (cb.0)(size, local) {
+                    anchor = c.anchor;
+                    gravity = c.gravity;
+                    offset = c.offset;
+                    constraint = c.constraint;
+                }
+            }
+        }
+    }
+    position_popup(anchor_rect, size, anchor, gravity, offset, constraint, area)
+}
+
+/// `PopupAnchor` / `PopupGravity` edges.
+pub mod anchor {
+    pub const TOP: i64 = 1;
+    pub const BOTTOM: i64 = 2;
+    pub const LEFT: i64 = 4;
+    pub const RIGHT: i64 = 8;
+}
+
+/// Avalonia's managed popup positioner: the anchor point on
+/// `anchor_rect` (`anchor` edges, centre where none), the popup placed
+/// from it toward `gravity`, moved by `offset`, then kept inside `area` as
+/// `constraint` allows: flip (4, 8), slide (1, 2), resize (16, 32).
+pub fn position_popup(
+    anchor_rect: Rect,
+    size: Size,
+    anchor_edges: i64,
+    gravity: i64,
+    offset: Point,
+    constraint: i64,
+    area: Rect,
+) -> Rect {
+    use anchor::*;
+    let place = |a: i64, g: i64| -> Rect {
+        let ax = if a & LEFT != 0 {
+            anchor_rect.x
+        } else if a & RIGHT != 0 {
+            anchor_rect.right()
+        } else {
+            anchor_rect.x + anchor_rect.width / 2.0
+        };
+        let ay = if a & TOP != 0 {
+            anchor_rect.y
+        } else if a & BOTTOM != 0 {
+            anchor_rect.bottom()
+        } else {
+            anchor_rect.y + anchor_rect.height / 2.0
+        };
+        let x = if g & LEFT != 0 {
+            ax - size.width
+        } else if g & RIGHT != 0 {
+            ax
+        } else {
+            ax - size.width / 2.0
+        };
+        let y = if g & TOP != 0 {
+            ay - size.height
+        } else if g & BOTTOM != 0 {
+            ay
+        } else {
+            ay - size.height / 2.0
+        };
+        Rect::new(x + offset.x, y + offset.y, size.width, size.height)
+    };
+    let flip_x = |v: i64| {
+        (v & !(LEFT | RIGHT))
+            | if v & LEFT != 0 { RIGHT } else { 0 }
+            | if v & RIGHT != 0 { LEFT } else { 0 }
+    };
+    let flip_y = |v: i64| {
+        (v & !(TOP | BOTTOM))
+            | if v & TOP != 0 { BOTTOM } else { 0 }
+            | if v & BOTTOM != 0 { TOP } else { 0 }
+    };
+    let fits_x = |r: &Rect| r.x >= area.x - 0.5 && r.right() <= area.right() + 0.5;
+    let fits_y = |r: &Rect| r.y >= area.y - 0.5 && r.bottom() <= area.bottom() + 0.5;
+    let mut r = place(anchor_edges, gravity);
+    if !fits_x(&r) && constraint & 4 != 0 {
+        let f = place(flip_x(anchor_edges), flip_x(gravity));
+        if fits_x(&f) {
+            r.x = f.x;
+        }
+    }
+    if !fits_y(&r) && constraint & 8 != 0 {
+        let f = place(flip_y(anchor_edges), flip_y(gravity));
+        if fits_y(&f) {
+            r.y = f.y;
+        }
+    }
+    if !fits_x(&r) && constraint & 1 != 0 {
+        if r.right() > area.right() {
+            r.x = area.right() - r.width;
+        }
+        if r.x < area.x {
+            r.x = area.x;
+        }
+    }
+    if !fits_y(&r) && constraint & 2 != 0 {
+        if r.bottom() > area.bottom() {
+            r.y = area.bottom() - r.height;
+        }
+        if r.y < area.y {
+            r.y = area.y;
+        }
+    }
+    if constraint & 16 != 0 {
+        let (l, rt) = (r.x.max(area.x), r.right().min(area.right()));
+        r.x = l;
+        r.width = (rt - l).max(0.0);
+    }
+    if constraint & 32 != 0 {
+        let (t, b) = (r.y.max(area.y), r.bottom().min(area.bottom()));
+        r.y = t;
+        r.height = (b - t).max(0.0);
+    }
+    r
 }
 
 /// Bounds of `id` in window coordinates.

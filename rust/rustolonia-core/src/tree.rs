@@ -213,6 +213,9 @@ pub struct ControlState {
     pub grid_rows: Vec<f64>,
     /// Arranged offsets of a grid's columns and rows (for `ShowGridLines`).
     pub grid_offsets: (Vec<f64>, Vec<f64>),
+    /// A scroll viewer's thumb position while `IsDeferredScrollingEnabled`
+    /// holds the content back until the drag ends.
+    pub deferred_offset: Option<Point>,
     // generic
     pub flag: bool,
     pub timer: Option<u64>,

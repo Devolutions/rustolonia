@@ -218,7 +218,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
                    FontSize="{TemplateBinding FontSize}"
                    IsReadOnly="{TemplateBinding IsReadOnly}"
                    MaxLength="{TemplateBinding MaxLength}"/>
-          <Popup Name="PART_Popup" Classes="dropdown" Placement="Bottom">
+          <Popup Name="PART_Popup" Classes="dropdown" Placement="Bottom" IsLightDismissEnabled="True">
             <ListBox Name="PART_SelectingItemsControl" Classes="autoCompleteList"
                      ItemTemplate="{TemplateBinding ItemTemplate}"
                      MaxHeight="{TemplateBinding MaxDropDownHeight}"/>
@@ -331,7 +331,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
                   VerticalAlignment="Stretch" Margin="0,1,2,1" Padding="10,0">
             <Path Classes="glyph" Data="M0,2 L12,2 L12,12 L0,12 Z M0,5 L12,5 M3,0 L3,3 M9,0 L9,3"/>
           </Button>
-          <Popup Name="PART_Popup" Classes="bare" Placement="Bottom">
+          <Popup Name="PART_Popup" Classes="bare" Placement="Bottom" IsLightDismissEnabled="True">
             <Calendar Name="PART_Calendar"/>
           </Popup>
         </Panel>
@@ -365,7 +365,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
               <TextBlock Name="PART_YearTextBlock" Grid.Column="2" Classes="pickerText"/>
             </Grid>
           </Button>
-          <Popup Name="PART_Popup" Classes="bare" Placement="Bottom">
+          <Popup Name="PART_Popup" Classes="bare" Placement="Bottom" IsLightDismissEnabled="True">
             <Border Classes="pickerPresenter">
               <DockPanel>
                 <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,*" Margin="4">
@@ -406,7 +406,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
               <TextBlock Name="PART_PeriodTextBlock" Grid.Column="3" Classes="pickerText"/>
             </Grid>
           </Button>
-          <Popup Name="PART_Popup" Classes="bare" Placement="Bottom">
+          <Popup Name="PART_Popup" Classes="bare" Placement="Bottom" IsLightDismissEnabled="True">
             <Border Classes="pickerPresenter">
               <DockPanel>
                 <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,*" Margin="4">
@@ -466,7 +466,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
             <ContentPresenter Name="PART_ContentPresenter" VerticalAlignment="Center"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"/>
-            <Popup Name="PART_OverflowPopup" Classes="bare" Placement="Bottom">
+            <Popup Name="PART_OverflowPopup" Classes="bare" Placement="Bottom" IsLightDismissEnabled="True">
               <Border Classes="pickerPresenter" Padding="4" MinWidth="160">
                 <StackPanel Name="PART_SecondaryItemsHost"/>
               </Border>

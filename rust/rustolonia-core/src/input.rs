@@ -77,6 +77,9 @@ struct InputState {
     pointer: Point,
     tooltip_owner: Option<NodeId>,
     tooltip: Option<NodeId>,
+    /// When the last open tool tip closed: another opens without its
+    /// `ShowDelay` within `BetweenShowDelay`.
+    tooltip_closed: Option<std::time::Instant>,
 }
 
 pub struct KeyBinding {
@@ -98,6 +101,7 @@ thread_local! {
         pointer: Point::default(),
         tooltip_owner: None,
         tooltip: None,
+        tooltip_closed: None,
     });
 }
 
@@ -423,6 +427,16 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
         }
         ui.set(t, p::IS_FOCUSED, Value::Bool(true));
         ui.raise_bubbling(t, "GotFocus", EventArgs::None);
+        // `ScrollViewer.BringIntoViewOnFocusChange`.
+        if let Some(sv) = ui
+            .ancestors(t)
+            .into_iter()
+            .find(|a| ui.kind(*a) == Kind::ScrollViewer)
+        {
+            if ui.get_bool(sv, p::BRING_INTO_VIEW_ON_FOCUS_CHANGE) && ui.window_of(t).is_some() {
+                layout::bring_into_view(ui, t);
+            }
+        }
         apply_caret_blink_interval(ui, t);
         crate::platform::reset_caret_blink();
     }
@@ -702,8 +716,10 @@ pub fn pointer_pressed(
     let Some(target) = hit_test(ui, window, pos) else {
         return;
     };
-    // Clicking outside popups closes them.
-    controls::close_popups(ui, window, Some(target));
+    // Clicking outside popups closes them; some consume the press.
+    if controls::close_popups(ui, window, Some(target)) {
+        return;
+    }
     with_state(|s| {
         s.press_point = pos;
         s.press_target = Some(target);
@@ -886,7 +902,9 @@ fn press_behavior(
                     click(ui, n);
                 }
                 if kind == Kind::RepeatButton {
-                    crate::platform::start_repeat(n);
+                    let delay = ui.get_i64(n, p::DELAY).max(0) as u64;
+                    let interval = ui.get_i64(n, p::INTERVAL).max(1) as u64;
+                    crate::platform::start_repeat(n, delay, interval);
                 }
                 return;
             }
@@ -1052,7 +1070,7 @@ fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
                     st.offset.x,
                     (offset + delta).clamp(0.0, (extent.height - viewport.height).max(0.0)),
                 );
-                layout::set_scroll_offset(ui, c, target);
+                scroll_thumb_to(ui, c, target);
             } else {
                 let track = b.width - 4.0;
                 let (_, len) =
@@ -1063,7 +1081,7 @@ fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
                     (offset + delta).clamp(0.0, (extent.width - viewport.width).max(0.0)),
                     st.offset.y,
                 );
-                layout::set_scroll_offset(ui, c, target);
+                scroll_thumb_to(ui, c, target);
             }
         }
         Drag::Thumb { start, .. } => {
@@ -1087,8 +1105,28 @@ fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
             }
         }
         Drag::Splitter { start } => {
-            drag_splitter(ui, c, pos.x - start.x, pos.y - start.y);
-            with_state(|s| s.drag = Drag::Splitter { start: pos });
+            // Moves in `DragIncrement` steps; the rest waits for the next move.
+            let inc = ui.get_f64(c, p::DRAG_INCREMENT);
+            let step = |d: f64| {
+                if inc > 0.0 && inc.is_finite() {
+                    (d / inc).round() * inc
+                } else {
+                    d
+                }
+            };
+            let (dx, dy) = (step(pos.x - start.x), step(pos.y - start.y));
+            if ui.get_bool(c, p::SHOWS_PREVIEW) {
+                // `ShowsPreview`: only the preview moves until release.
+                ui.node_mut(c).state.offset = Point::new(dx, dy);
+                ui.render_dirty = true;
+            } else if dx != 0.0 || dy != 0.0 {
+                drag_splitter(ui, c, dx, dy);
+                with_state(|s| {
+                    s.drag = Drag::Splitter {
+                        start: Point::new(start.x + dx, start.y + dy),
+                    }
+                });
+            }
         }
         Drag::Button | Drag::None => {}
     }
@@ -1145,6 +1183,18 @@ pub fn pointer_released(ui: &mut Ui, window: NodeId, pos: Point, button: i32, mo
                 }
             }
             Drag::Thumb { .. } => ui.raise(c, "DragCompleted", EventArgs::None),
+            Drag::ScrollThumb { .. } => {
+                if let Some(o) = ui.node_mut(c).state.deferred_offset.take() {
+                    layout::set_scroll_offset(ui, c, o);
+                }
+            }
+            Drag::Splitter { .. } if ui.kind(c) == Kind::GridSplitter => {
+                let preview = std::mem::take(&mut ui.node_mut(c).state.offset);
+                if preview != Point::default() {
+                    drag_splitter(ui, c, preview.x, preview.y);
+                    ui.render_dirty = true;
+                }
+            }
             _ => {}
         }
     }
@@ -1189,10 +1239,14 @@ pub fn wheel(ui: &mut Ui, window: NodeId, pos: Point, delta: Point, mods: u32) {
     for n in route(ui, target) {
         if ui.kind(n) == Kind::ScrollViewer {
             let step = 50.0;
-            if layout::scroll_by(ui, n, Point::new(-dx * step, -dy * step)) {
+            if layout::scroll_by_snapped(ui, n, Point::new(-dx * step, -dy * step)) {
                 // Re-evaluate hover under the moved content.
                 let hit = hit_test(ui, window, pos);
                 update_hover(ui, hit);
+                return;
+            }
+            // Without `IsScrollChainingEnabled` the wheel stops here.
+            if !ui.get_bool(n, p::IS_SCROLL_CHAINING_ENABLED) {
                 return;
             }
         }
@@ -1200,6 +1254,17 @@ pub fn wheel(ui: &mut Ui, window: NodeId, pos: Point, delta: Point, mods: u32) {
             step_numeric(ui, n, dy.signum());
             return;
         }
+    }
+}
+
+/// A dragged scroll thumb: moves the content, or only the thumb while
+/// `IsDeferredScrollingEnabled`.
+fn scroll_thumb_to(ui: &mut Ui, sv: NodeId, offset: Point) {
+    if ui.get_bool(sv, p::IS_DEFERRED_SCROLLING_ENABLED) {
+        ui.node_mut(sv).state.deferred_offset = Some(offset);
+        ui.render_dirty = true;
+    } else {
+        layout::set_scroll_offset(ui, sv, offset);
     }
 }
 
@@ -1293,14 +1358,74 @@ fn set_slider_from_point(ui: &mut Ui, slider: NodeId, pos: Point) {
         if min.is_finite() { min } else { 0.0 },
         if max.is_finite() { max } else { 100.0 },
     );
-    let mut v = min + frac * (max - min);
-    if ui.get_bool(slider, p::IS_SNAP_TO_TICK_ENABLED) {
-        let tick = ui.get_f64(slider, p::TICK_FREQUENCY);
-        if tick > 0.0 {
-            v = min + ((v - min) / tick).round() * tick;
+    let v = snap_to_tick(ui, slider, min + frac * (max - min), min, max);
+    ui.set_from_ui(slider, p::VALUE, Value::Double(v.clamp(min, max)));
+}
+
+/// A slider's `Ticks`, when set and not empty.
+fn ticks(ui: &Ui, slider: NodeId) -> Option<Vec<f64>> {
+    match ui.get(slider, p::TICKS) {
+        Value::Any(a) => a
+            .downcast_ref::<Vec<f64>>()
+            .filter(|t| !t.is_empty())
+            .cloned(),
+        _ => None,
+    }
+}
+
+/// Avalonia's `Slider.SnapToTick`: the nearer of the ticks (`Ticks`, else
+/// multiples of `TickFrequency`) on either side of `v`.
+fn snap_to_tick(ui: &Ui, slider: NodeId, v: f64, min: f64, max: f64) -> f64 {
+    if !ui.get_bool(slider, p::IS_SNAP_TO_TICK_ENABLED) {
+        return v;
+    }
+    let (mut previous, mut next) = (min, max);
+    if let Some(ticks) = ticks(ui, slider) {
+        for t in ticks {
+            if (t - v).abs() < 1e-9 {
+                return v;
+            }
+            if t < v && t > previous {
+                previous = t;
+            } else if t > v && t < next {
+                next = t;
+            }
+        }
+    } else {
+        let f = ui.get_f64(slider, p::TICK_FREQUENCY);
+        if f > 0.0 {
+            previous = min + ((v - min) / f).round() * f;
+            next = (previous + f).min(max);
+        } else {
+            return v;
         }
     }
-    ui.set_from_ui(slider, p::VALUE, Value::Double(v.clamp(min, max)));
+    if v >= (previous + next) * 0.5 {
+        next
+    } else {
+        previous
+    }
+}
+
+/// Avalonia's `Slider.MoveToNextTick`: the next tick past `v` in the
+/// direction of `d`, or `v + d` without ticks.
+fn next_tick(ui: &Ui, slider: NodeId, v: f64, d: f64) -> f64 {
+    if let Some(mut ticks) = ticks(ui, slider) {
+        ticks.sort_by(f64::total_cmp);
+        let found = if d > 0.0 {
+            ticks.iter().copied().find(|t| *t > v + 1e-9)
+        } else {
+            ticks.iter().rev().copied().find(|t| *t < v - 1e-9)
+        };
+        return found.unwrap_or(v);
+    }
+    let f = ui.get_f64(slider, p::TICK_FREQUENCY);
+    if f > 0.0 {
+        let min = ui.get_f64(slider, p::MINIMUM);
+        let k = ((v - min) / f).round() + d.signum();
+        return min + k * f;
+    }
+    v + d
 }
 
 fn step_numeric(ui: &mut Ui, n: NodeId, dir: f64) {
@@ -1354,7 +1479,7 @@ fn drag_splitter(ui: &mut Ui, s: NodeId, dx: f64, dy: f64) {
         return;
     };
     let mut defs = (*defs).clone();
-    if index == 0 || index + 1 >= defs.len() + 1 {
+    if index >= defs.len() {
         return;
     }
     // Current actual sizes of the neighboring tracks.
@@ -1391,8 +1516,30 @@ fn drag_splitter(ui: &mut Ui, s: NodeId, dx: f64, dy: f64) {
     };
     let _ = gb;
     let delta = if rows { dy } else { dx };
-    let (a, b) = (index - 1, index + 1);
-    if b >= defs.len() {
+    // `ResizeBehavior`; BasedOnAlignment resizes the track before a
+    // left/top aligned splitter and after a right/bottom aligned one.
+    let behavior = match ui.get_i64(s, p::RESIZE_BEHAVIOR) {
+        0 => {
+            let align = if rows {
+                ui.get_i64(s, p::VERTICAL_ALIGNMENT)
+            } else {
+                ui.get_i64(s, p::HORIZONTAL_ALIGNMENT)
+            };
+            match align {
+                0 => 2,
+                2 => 1,
+                _ => 3,
+            }
+        }
+        b => b,
+    };
+    let (a, b) = match behavior {
+        1 => (index, index + 1),
+        _ if index == 0 => return,
+        2 => (index - 1, index),
+        _ => (index - 1, index + 1),
+    };
+    if b >= defs.len() || b >= actual.len() {
         return;
     }
     let total = actual[a] + actual[b];
@@ -1456,9 +1603,11 @@ pub fn click(ui: &mut Ui, id: NodeId) {
             } else if toggle == 2 {
                 ui.set_from_ui(id, p::IS_CHECKED, Value::Bool(true));
             }
+            // `StaysOpenOnClick` keeps the menu open.
             if let Some(w) = ui
                 .window_of(id)
                 .or_else(|| ui.ancestors(id).into_iter().find(|a| ui.node(*a).is_root))
+                .filter(|_| !ui.get_bool(id, p::STAYS_OPEN_ON_CLICK))
             {
                 controls::close_popups(ui, w, None);
                 close_all_submenus(ui, w);
@@ -1558,9 +1707,16 @@ fn menu_hover(ui: &mut Ui, hit: NodeId) {
 // ----- tooltips -------------------------------------------------------------------------
 
 fn tooltip_hover(ui: &mut Ui, hit: NodeId, pos: Point) {
+    // The nearest control with a tip, unless `ToolTip.ServiceEnabled` is
+    // off there or it is disabled without `ToolTip.ShowOnDisabled`.
     let owner = route(ui, hit)
         .into_iter()
-        .find(|n| !ui.get(*n, p::TOOLTIP_TIP).is_null());
+        .find(|n| !ui.get(*n, p::TOOLTIP_TIP).is_null())
+        .filter(|n| {
+            ui.get_bool(*n, p::TOOLTIP_SERVICE_ENABLED)
+                && (controls::is_effectively_enabled(ui, *n)
+                    || ui.get_bool(*n, p::TOOLTIP_SHOW_ON_DISABLED))
+        });
     let current = with_state(|s| s.tooltip_owner);
     if owner == current {
         return;
@@ -1568,12 +1724,36 @@ fn tooltip_hover(ui: &mut Ui, hit: NodeId, pos: Point) {
     hide_tooltip(ui);
     with_state(|s| s.tooltip_owner = owner);
     if let Some(o) = owner {
+        let between = ui.get_i64(o, p::TOOLTIP_BETWEEN_SHOW_DELAY).max(0) as u64;
+        let recent = with_state(|s| s.tooltip_closed)
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(between));
+        let delay = if recent {
+            0
+        } else {
+            ui.get_i64(o, p::TOOLTIP_SHOW_DELAY).max(0) as u64
+        };
         crate::platform::set_timer(
-            std::time::Duration::from_millis(500),
+            std::time::Duration::from_millis(delay),
             Box::new(move || {
                 crate::tree::with_ui(|ui| show_tooltip(ui, o, pos));
             }),
         );
+    }
+}
+
+/// `ToolTip.IsOpen` set on `owner`: opens or closes its tool tip.
+pub fn tooltip_is_open_changed(ui: &mut Ui, owner: NodeId, open: bool) {
+    let showing = with_state(|s| s.tooltip.is_some() && s.tooltip_owner == Some(owner));
+    if open && !showing {
+        if ui.get(owner, p::TOOLTIP_TIP).is_null() {
+            return;
+        }
+        hide_tooltip(ui);
+        with_state(|s| s.tooltip_owner = Some(owner));
+        let pos = with_state(|s| s.pointer);
+        show_tooltip(ui, owner, pos);
+    } else if !open && showing {
+        hide_tooltip(ui);
     }
 }
 
@@ -1593,20 +1773,38 @@ fn show_tooltip(ui: &mut Ui, owner: NodeId, pos: Point) {
     ui.node_mut(tt).inheritance_parent = Some(owner);
     ui.node_mut(tt).logical_parent = Some(owner);
     ui.node_mut(tt).state.offset = pos;
+    // The owner's `ToolTip.Placement` and offsets place the tip.
+    ui.set(tt, p::PLACEMENT, ui.get(owner, p::TOOLTIP_PLACEMENT));
+    ui.set(
+        tt,
+        p::HORIZONTAL_OFFSET,
+        ui.get(owner, p::TOOLTIP_HORIZONTAL_OFFSET),
+    );
+    ui.set(
+        tt,
+        p::VERTICAL_OFFSET,
+        ui.get(owner, p::TOOLTIP_VERTICAL_OFFSET),
+    );
     ui.set(tt, p::IS_OPEN, Value::Bool(true));
     controls::update_popup(ui, tt);
     with_state(|s| s.tooltip = Some(tt));
+    if !ui.get_bool(owner, p::TOOLTIP_IS_OPEN) {
+        ui.set_from_ui(owner, p::TOOLTIP_IS_OPEN, Value::Bool(true));
+    }
     ui.render_dirty = true;
 }
 
 fn hide_tooltip(ui: &mut Ui) {
-    let tt = with_state(|s| {
-        s.tooltip_owner = None;
-        s.tooltip.take()
-    });
+    let (owner, tt) = with_state(|s| (s.tooltip_owner.take(), s.tooltip.take()));
     if let Some(tt) = tt.filter(|t| ui.exists(*t)) {
+        with_state(|s| s.tooltip_closed = Some(std::time::Instant::now()));
         ui.set(tt, p::IS_OPEN, Value::Bool(false));
         controls::update_popup(ui, tt);
+        if let Some(o) = owner.filter(|o| ui.exists(*o)) {
+            if ui.get_bool(o, p::TOOLTIP_IS_OPEN) {
+                ui.set_from_ui(o, p::TOOLTIP_IS_OPEN, Value::Bool(false));
+            }
+        }
     }
 }
 
@@ -1792,7 +1990,28 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
                 if d != 0.0 {
                     let min = ui.get_f64(n, p::MINIMUM);
                     let max = ui.get_f64(n, p::MAXIMUM);
-                    ui.set_from_ui(n, p::VALUE, Value::Double((v + d).clamp(min, max)));
+                    let nv = if ui.get_bool(n, p::IS_SNAP_TO_TICK_ENABLED) {
+                        next_tick(ui, n, v, d)
+                    } else {
+                        v + d
+                    };
+                    ui.set_from_ui(n, p::VALUE, Value::Double(nv.clamp(min, max)));
+                    return true;
+                }
+            }
+            // `KeyboardIncrement`: arrows move a focused splitter.
+            Kind::GridSplitter => {
+                let inc = ui.get_f64(n, p::KEYBOARD_INCREMENT);
+                let rows = splitter_is_rows(ui, n);
+                let d = match k {
+                    key::LEFT if !rows => Some((-inc, 0.0)),
+                    key::RIGHT if !rows => Some((inc, 0.0)),
+                    key::UP if rows => Some((0.0, -inc)),
+                    key::DOWN if rows => Some((0.0, inc)),
+                    _ => None,
+                };
+                if let Some((dx, dy)) = d {
+                    drag_splitter(ui, n, dx, dy);
                     return true;
                 }
             }
