@@ -388,7 +388,26 @@ pub fn property_changed(ui: &mut Ui, id: NodeId, kind: Kind, prop: Prop, old: &V
         ("CommandBar", p::DEFAULT_LABEL_POSITION | p::OVERFLOW_BUTTON_VISIBILITY)
             if has_template =>
         {
-            command_bar_place(ui, id)
+            command_bar_place(ui, id);
+            command_bar_overflow(ui, id);
+        }
+        (
+            "CommandBar",
+            p::ITEM_WIDTH_BOTTOM
+            | p::ITEM_WIDTH_RIGHT
+            | p::ITEM_WIDTH_COLLAPSED
+            | p::IS_DYNAMIC_OVERFLOW_ENABLED,
+        ) if has_template => command_bar_overflow(ui, id),
+        ("CommandBar", p::IS_STICKY) => command_bar_sticky(ui, id),
+        ("CommandBarButton" | "CommandBarToggleButton", p::DYNAMIC_OVERFLOW_ORDER) => {
+            if let Some(bar) = owning_command_bar(ui, id) {
+                command_bar_overflow(ui, bar);
+            }
+        }
+        ("CommandBarButton" | "CommandBarToggleButton", p::LABEL_POSITION | p::IS_COMPACT)
+            if has_template =>
+        {
+            command_button_layout(ui, id)
         }
         ("CommandBar", p::IS_OPEN) => {
             let (before, after) = if new.is_truthy() {
@@ -1757,7 +1776,30 @@ fn command_bar_setup(ui: &mut Ui, id: NodeId) {
     on(ui, id, "SizeChanged", move |ui, _| {
         command_bar_overflow(ui, id)
     });
+    command_bar_sticky(ui, id);
     command_bar_place(ui, id);
+}
+
+/// `IsSticky`: the overflow menu stays open on a press outside it.
+fn command_bar_sticky(ui: &mut Ui, id: NodeId) {
+    if let Some(popup) = part(ui, id, "PART_OverflowPopup") {
+        let dismiss = !ui.get_bool(id, p::IS_STICKY);
+        set_if_changed(ui, popup, p::IS_LIGHT_DISMISS_ENABLED, Value::Bool(dismiss));
+    }
+}
+
+/// The bar sets each command's `LabelPosition` (Right in the overflow,
+/// else the bar's `DefaultLabelPosition`) and `IsCompact` (Collapsed).
+fn apply_label_position(ui: &mut Ui, bar: NodeId, element: NodeId, in_overflow: bool) {
+    let position = if in_overflow {
+        1
+    } else {
+        ui.get_i64(bar, p::DEFAULT_LABEL_POSITION)
+    };
+    set_if_changed(ui, element, p::IS_COMPACT, Value::Bool(position == 2));
+    if is(ui, element, "CommandBarButton") || is(ui, element, "CommandBarToggleButton") {
+        set_if_changed(ui, element, p::LABEL_POSITION, Value::Int(position));
+    }
 }
 
 fn command_bar_place(ui: &mut Ui, id: NodeId) {
@@ -1780,6 +1822,7 @@ fn command_bar_place(ui: &mut Ui, id: NodeId) {
         ui.node_mut(*c).logical_parent = Some(id);
         set_class(ui, *c, "overflow", false);
         ui.set(*c, p::IS_IN_OVERFLOW, Value::Bool(false));
+        apply_label_position(ui, id, *c, false);
     }
     for c in &secondaries {
         ui.detach(*c);
@@ -1787,6 +1830,7 @@ fn command_bar_place(ui: &mut Ui, id: NodeId) {
         ui.node_mut(*c).logical_parent = Some(id);
         set_class(ui, *c, "overflow", true);
         ui.set(*c, p::IS_IN_OVERFLOW, Value::Bool(true));
+        apply_label_position(ui, id, *c, true);
     }
     for c in primaries.iter().chain(secondaries.iter()) {
         if ui.node(*c).state.template_root.is_some() {
@@ -1806,12 +1850,83 @@ fn command_bar_overflow_button(ui: &mut Ui, id: NodeId) {
     set_visible(ui, part(ui, id, "PART_OverflowButton"), visible);
 }
 
+/// Which primary commands stay on the bar, as Avalonia's dynamic overflow
+/// decides: as many as fit at the label position's item width, kept by
+/// `DynamicOverflowOrder` (lower stays longer, then document order), with
+/// separators kept between shown commands only.
+fn command_bar_visible(ui: &Ui, id: NodeId, primaries: &[NodeId], secondaries: usize) -> Vec<bool> {
+    let n = primaries.len();
+    let width = ui.node(id).bounds.width;
+    if ui.get(id, p::IS_DYNAMIC_OVERFLOW_ENABLED).as_bool() == Some(false)
+        || width <= 0.0
+        || width < 50.0
+    {
+        return vec![true; n];
+    }
+    let separator = |c: NodeId| is(ui, c, "CommandBarSeparator");
+    let item_width = match ui.get_i64(id, p::DEFAULT_LABEL_POSITION) {
+        1 => ui.get_f64(id, p::ITEM_WIDTH_RIGHT),
+        2 => ui.get_f64(id, p::ITEM_WIDTH_COLLAPSED),
+        _ => ui.get_f64(id, p::ITEM_WIDTH_BOTTOM),
+    };
+    let item_width = if item_width.is_finite() && item_width > 0.0 {
+        item_width
+    } else {
+        70.0
+    };
+    let commands = primaries.iter().filter(|c| !separator(**c)).count();
+    let content = part(ui, id, "PART_ContentPresenter").map_or(0.0, |c| ui.node(c).desired.width);
+    let pad = ui.get_thickness(id, p::PADDING);
+    let base = width - content - pad.left - pad.right;
+    let max_items = if secondaries == 0 && base + 2.0 >= commands as f64 * item_width {
+        commands
+    } else {
+        let room = base - 48.0;
+        let fit = (room / item_width).max(0.0) as usize;
+        if fit == 0 && n > 0 && room > 32.0 {
+            1
+        } else {
+            fit
+        }
+    };
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by_key(|i| (ui.get_i64(primaries[*i], p::DYNAMIC_OVERFLOW_ORDER), *i));
+    let mut visible = vec![false; n];
+    let mut shown = 0;
+    for i in order {
+        if separator(primaries[i]) {
+            visible[i] = true;
+        } else if shown < max_items {
+            visible[i] = true;
+            shown += 1;
+        }
+    }
+    if shown == 0 {
+        return vec![false; n];
+    }
+    // Separators only between shown commands.
+    let mut last_command = false;
+    for i in 0..n {
+        if !visible[i] {
+            continue;
+        }
+        if separator(primaries[i]) {
+            let more = (i + 1..n).any(|j| visible[j] && !separator(primaries[j]));
+            if !last_command || !more {
+                visible[i] = false;
+            } else {
+                last_command = false;
+            }
+        } else {
+            last_command = true;
+        }
+    }
+    visible
+}
+
 /// Moves primary commands that do not fit into the overflow (dynamic
 /// overflow), and back when there is room.
 fn command_bar_overflow(ui: &mut Ui, id: NodeId) {
-    if ui.get(id, p::IS_DYNAMIC_OVERFLOW_ENABLED).as_bool() == Some(false) {
-        return;
-    }
     let (Some(primary), Some(secondary)) = (
         part(ui, id, "PART_PrimaryItemsHost"),
         part(ui, id, "PART_SecondaryItemsHost"),
@@ -1822,23 +1937,26 @@ fn command_bar_overflow(ui: &mut Ui, id: NodeId) {
     if primaries.is_empty() {
         return;
     }
-    let width = ui.node(id).bounds.width;
-    let content = part(ui, id, "PART_ContentPresenter").map_or(0.0, |c| ui.node(c).desired.width);
-    let overflow_w = 44.0;
-    let mut avail = width - content - overflow_w - 8.0;
+    let secondary_count = node_list(&ui.get(id, p::SECONDARY_COMMANDS)).len();
+    let visible = command_bar_visible(ui, id, &primaries, secondary_count);
     let mut fits = Vec::new();
     let mut moved = Vec::new();
-    for c in &primaries {
-        let w = ui.node(*c).desired.width.max(ui.node(*c).bounds.width);
-        if avail >= w && moved.is_empty() {
-            avail -= w;
+    for (c, shown) in primaries.iter().zip(&visible) {
+        if *shown {
             fits.push(*c);
-        } else {
+        } else if !is(ui, *c, "CommandBarSeparator") {
             moved.push(*c);
         }
     }
     let current: Vec<NodeId> = ui.children(primary).to_vec();
-    if current == fits {
+    let current_overflow: Vec<NodeId> = ui.children(secondary).to_vec();
+    let secondaries_now = node_list(&ui.get(id, p::SECONDARY_COMMANDS));
+    let wanted_overflow: Vec<NodeId> = moved
+        .iter()
+        .chain(secondaries_now.iter())
+        .copied()
+        .collect();
+    if current == fits && current_overflow == wanted_overflow {
         return;
     }
     let secondaries = node_list(&ui.get(id, p::SECONDARY_COMMANDS));
@@ -1851,12 +1969,14 @@ fn command_bar_overflow(ui: &mut Ui, id: NodeId) {
         ui.add_child(primary, *c);
         set_class(ui, *c, "overflow", false);
         ui.set(*c, p::IS_IN_OVERFLOW, Value::Bool(false));
+        apply_label_position(ui, id, *c, false);
     }
     let has_moved = !moved.is_empty();
     for c in moved.iter().chain(secondaries.iter()) {
         ui.add_child(secondary, *c);
         set_class(ui, *c, "overflow", true);
         ui.set(*c, p::IS_IN_OVERFLOW, Value::Bool(true));
+        apply_label_position(ui, id, *c, true);
     }
     for c in primaries.iter().chain(secondaries.iter()) {
         if ui.node(*c).state.template_root.is_some() {
@@ -1881,13 +2001,14 @@ fn owning_command_bar(ui: &Ui, id: NodeId) -> Option<NodeId> {
     None
 }
 
-/// Icon and label arrangement of a command bar button.
+/// Icon and label arrangement of a command bar button: its
+/// `LabelPosition` (set by its bar), the label hidden when `IsCompact`.
 fn command_button_layout(ui: &mut Ui, id: NodeId) {
     let overflow = ui.try_node(id).is_some_and(|n| n.has_class("overflow"));
-    let position = if overflow {
-        1
+    let position = if ui.get_bool(id, p::IS_COMPACT) {
+        2
     } else {
-        owning_command_bar(ui, id).map_or(0, |bar| ui.get_i64(bar, p::DEFAULT_LABEL_POSITION))
+        ui.get_i64(id, p::LABEL_POSITION)
     };
     let has_icon = !ui.get(id, p::ICON).is_null();
     let label = ui.get_string(id, p::LABEL);
