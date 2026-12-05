@@ -265,8 +265,11 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
                 <Path Classes="glyph" Data="M0,0 L4,4 L8,0"/>
               </Button>
             </Grid>
-            <UniformGrid Name="PART_DayNames" DockPanel.Dock="Top" Columns="7" Rows="1"/>
-            <UniformGrid Name="PART_Days" Columns="7" Rows="6"/>
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
+              <UniformGrid Name="PART_DayNames" Grid.Column="1" Columns="7" Rows="1"/>
+              <UniformGrid Name="PART_WeekNumbers" Grid.Row="1" Columns="1" Rows="6" IsVisible="False"/>
+              <UniformGrid Name="PART_Days" Grid.Row="1" Grid.Column="1" Columns="7" Rows="6"/>
+            </Grid>
           </DockPanel>
         </Border>
       </ControlTemplate>
@@ -283,6 +286,12 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="HorizontalAlignment" Value="Center"/>
     <Setter Property="Margin" Value="0,4"/>
     <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.calendarWeekNumber">
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Margin" Value="0,0,6,0"/>
+    <Setter Property="FontSize" Value="11"/>
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
   </Style>
   <Style Selector="Button.calendarItem">

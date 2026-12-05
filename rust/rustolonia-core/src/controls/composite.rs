@@ -945,6 +945,13 @@ fn calendar_setup(ui: &mut Ui, id: NodeId) {
             ui.add_child(names, t);
         }
     }
+    if let Some(weeks) = part(ui, id, "PART_WeekNumbers") {
+        for _ in 0..6 {
+            let t = ui.create("TextBlock");
+            ui.add_class(t, "calendarWeekNumber");
+            ui.add_child(weeks, t);
+        }
+    }
     if let Some(days) = part(ui, id, "PART_Days") {
         for _ in 0..CALENDAR_CELLS {
             let b = ui.create("Button");
@@ -1071,6 +1078,8 @@ fn calendar_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new: &Valu
         | p::IS_TODAY_HIGHLIGHTED
         | p::DISPLAY_DATE_START
         | p::DISPLAY_DATE_END
+        | p::IS_WEEK_NUMBER_VISIBLE
+        | p::WEEK_NUMBER_RULE
         | p::SELECTION_MODE => calendar_refresh(ui, id),
         _ => {}
     }
@@ -1215,6 +1224,23 @@ fn calendar_refresh(ui: &mut Ui, id: NodeId) {
         let back = (display.weekday() + 7 - first_day) % 7;
         display.add_days(-(back as i64))
     };
+    // `IsWeekNumberVisible`: each row's week of the year by
+    // `WeekNumberRule`, in the month view.
+    let weeks = part(ui, id, "PART_WeekNumbers");
+    set_visible(
+        ui,
+        weeks,
+        mode == 0 && ui.get_bool(id, p::IS_WEEK_NUMBER_VISIBLE),
+    );
+    if let (Some(weeks), 0) = (weeks, mode) {
+        let rule = ui.get_i64(id, p::WEEK_NUMBER_RULE);
+        for (row, t) in ui.children(weeks).to_vec().into_iter().enumerate() {
+            let week = grid_start
+                .add_days(row as i64 * 7)
+                .week_of_year(rule, first_day);
+            set_text(ui, Some(t), &week.to_string());
+        }
+    }
     let multi = selected.len() > 1;
     for (i, b) in cells.into_iter().enumerate() {
         let (date, label, other, is_today, is_selected, visible, enabled) = match mode {
@@ -1357,6 +1383,8 @@ fn calendar_picker_opened(ui: &mut Ui, id: NodeId) {
     for prop in [
         p::FIRST_DAY_OF_WEEK,
         p::IS_TODAY_HIGHLIGHTED,
+        p::IS_WEEK_NUMBER_VISIBLE,
+        p::WEEK_NUMBER_RULE,
         p::DISPLAY_DATE_START,
         p::DISPLAY_DATE_END,
     ] {

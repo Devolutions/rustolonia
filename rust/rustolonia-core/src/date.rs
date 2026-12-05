@@ -143,6 +143,41 @@ impl Date {
     }
 
     /// 0 = Sunday … 6 = Saturday.
+    /// Day of the year, from 1.
+    pub fn day_of_year(self) -> u32 {
+        let jan1 = Date {
+            year: self.year,
+            month: 1,
+            day: 1,
+        };
+        (self.days_from_epoch() - jan1.days_from_epoch()) as u32 + 1
+    }
+
+    /// .NET `Calendar.GetWeekOfYear`: `rule` is FirstDay (0), FirstFullWeek
+    /// (1) or FirstFourDayWeek (2); `first_day` the first day of the week
+    /// (0 is Sunday).
+    pub fn week_of_year(self, rule: i64, first_day: u32) -> u32 {
+        let day_of_year = self.day_of_year() as i64 - 1;
+        let day_for_jan1 = self.weekday() as i64 - day_of_year % 7;
+        let first_day = first_day as i64 % 7;
+        if rule == 0 {
+            let offset = (day_for_jan1 - first_day + 14).rem_euclid(7);
+            return ((day_of_year + offset) / 7 + 1) as u32;
+        }
+        let full_days = if rule == 1 { 7 } else { 4 };
+        let mut offset = (first_day - day_for_jan1 + 14).rem_euclid(7);
+        if offset != 0 && offset >= full_days {
+            offset -= 7;
+        }
+        let day = day_of_year - offset;
+        if day >= 0 {
+            return (day / 7 + 1) as u32;
+        }
+        // Part of the previous year's last week.
+        self.add_days(-(day_of_year + 1))
+            .week_of_year(rule, first_day as u32)
+    }
+
     pub fn weekday(self) -> u32 {
         (self.days_from_epoch() + 4).rem_euclid(7) as u32
     }
