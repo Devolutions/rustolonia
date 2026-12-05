@@ -196,7 +196,6 @@ props! {
     IS_SNAP_TO_TICK_ENABLED = "IsSnapToTickEnabled": T::Bool, false, Def::Bool(false);
     IS_DIRECTION_REVERSED = "IsDirectionReversed": T::Bool, false, Def::Bool(false);
     WATERMARK = "Watermark": T::Str, false, Def::Null;
-    PLACEHOLDER_TEXT = "PlaceholderText": T::Str, false, Def::Null;
     ACCEPTS_RETURN = "AcceptsReturn": T::Bool, false, Def::Bool(false);
     ACCEPTS_TAB = "AcceptsTab": T::Bool, false, Def::Bool(false);
     IS_READ_ONLY = "IsReadOnly": T::Bool, false, Def::Bool(false);
@@ -560,6 +559,7 @@ pub fn find_prop(name: &str) -> Option<Prop> {
 fn normalize_name(name: &str) -> &str {
     match name {
         "PlaceholderText" => "Watermark",
+        "UseFloatingWatermark" => "UseFloatingPlaceholder",
         "ToolTip" => "ToolTip.Tip",
         "Grid.Row" | "Grid.Column" => name,
         "Panel.ZIndex" => "ZIndex",

@@ -496,6 +496,26 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         Kind::Menu | Kind::NativeMenuBar => measure_children_max(ui, id, avail),
         Kind::MenuItem => measure_menu_item(ui, id, avail),
         Kind::ContextMenu => Size::default(),
+        Kind::Expander if ui.get_i64(id, p::EXPAND_DIRECTION) >= 2 => {
+            // Left / Right: the header is a column beside the content.
+            let (header, content) = header_and_content(ui, id);
+            let pad = padding(ui, id);
+            let inner = avail.deflate(pad);
+            let hd = header.map_or(Size::default(), |hc| {
+                measure(ui, hc, Size::new(INF, inner.height))
+            });
+            let hw = expander_header_width(hd);
+            let mut w = hw;
+            let mut h = hd.height.max(32.0);
+            if let Some(cc) = content {
+                let d = measure(ui, cc, Size::new((inner.width - hw).max(0.0), inner.height));
+                if ui.get_bool(id, p::IS_EXPANDED) {
+                    w += d.width;
+                    h = h.max(d.height);
+                }
+            }
+            Size::new(w, h).inflate(pad)
+        }
         Kind::Expander => {
             let (header, content) = header_and_content(ui, id);
             let pad = padding(ui, id);
@@ -593,7 +613,13 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             let inset = padding(ui, id).add(border(ui, id));
             let style = text_style(ui, id);
             let l = text::layout(&numeric_text(ui, id), &style, INF, false, Trimming::None, 0);
-            Size::new(l.size.width.max(40.0) + 40.0, l.line_height).inflate(inset)
+            // The spin buttons, unless `ShowButtonSpinner` is off.
+            let spinner = if ui.get_bool(id, p::SHOW_BUTTON_SPINNER) {
+                40.0
+            } else {
+                0.0
+            };
+            Size::new(l.size.width.max(40.0) + spinner, l.line_height).inflate(inset)
         }
         _ => measure_children_max(ui, id, avail),
     }
@@ -747,6 +773,42 @@ fn relative_panel_rects(ui: &Ui, panel: NodeId, size: Size) -> Vec<(NodeId, Rect
         out.push((*c, r));
     }
     out
+}
+
+fn expander_header_width(header: Size) -> f64 {
+    if header.width > 0.0 {
+        header.width + 36.0 + 8.0
+    } else {
+        36.0
+    }
+}
+
+/// The toggle area of an Expander of `size`, by `ExpandDirection`.
+pub fn expander_header_rect(ui: &Ui, id: NodeId, size: Size) -> Rect {
+    let r = Rect::from_size(size).deflate(padding(ui, id));
+    let header = ui
+        .node(id)
+        .state
+        .header_child
+        .filter(|c| ui.parent(*c) == Some(id))
+        .map_or(Size::default(), |c| ui.node(c).desired);
+    match ui.get_i64(id, p::EXPAND_DIRECTION) {
+        1 => {
+            let hh = header.height.max(32.0);
+            Rect::new(r.x, r.bottom() - hh, r.width, hh)
+        }
+        2 => {
+            let hw = expander_header_width(header).min(r.width);
+            Rect::new(r.right() - hw, r.y, hw, r.height)
+        }
+        3 => Rect::new(
+            r.x,
+            r.y,
+            expander_header_width(header).min(r.width),
+            r.height,
+        ),
+        _ => Rect::new(r.x, r.y, r.width, header.height.max(32.0)),
+    }
 }
 
 /// A toggle switch's header row: the header and the 6px under it.
@@ -1543,8 +1605,14 @@ fn wrap(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
     }
     if arranging {
         let mut cross = 0.0;
-        for (items, _, line_cross) in &lines {
-            let mut main = 0.0;
+        let alignment = ui.get_i64(id, p::ITEMS_ALIGNMENT);
+        for (items, line_main, line_cross) in &lines {
+            // `ItemsAlignment`: Start, Center or End of the line.
+            let mut main = match alignment {
+                1 => (limit - line_main) / 2.0,
+                2 => limit - line_main,
+                _ => 0.0,
+            };
             for c in items {
                 let d = desired(ui, *c);
                 let d = Size::new(
@@ -1980,7 +2048,18 @@ fn measure_image(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
     };
     let natural = Size::new(img.width as f64, img.height as f64);
     let (sx, sy) = stretch_scale(ui.get_i64(id, p::STRETCH), natural, avail);
+    let (sx, sy) = stretch_direction(ui.get_i64(id, p::STRETCH_DIRECTION), sx, sy);
     Size::new(natural.width * sx, natural.height * sy)
+}
+
+/// `StretchDirection`: UpOnly (0) never shrinks, DownOnly (1) never grows,
+/// Both (2) does either.
+pub fn stretch_direction(direction: i64, sx: f64, sy: f64) -> (f64, f64) {
+    match direction {
+        0 => (sx.max(1.0), sy.max(1.0)),
+        1 => (sx.min(1.0), sy.min(1.0)),
+        _ => (sx, sy),
+    }
 }
 
 pub fn stretch_scale(stretch: i64, natural: Size, avail: Size) -> (f64, f64) {
@@ -2019,7 +2098,8 @@ fn viewbox_scale(ui: &Ui, id: NodeId, child: Size, avail: Size) -> (f64, f64) {
         .get_set_value(id, p::STRETCH)
         .and_then(|v| v.as_i64())
         .unwrap_or(2);
-    stretch_scale(stretch, child, avail)
+    let (sx, sy) = stretch_scale(stretch, child, avail);
+    stretch_direction(ui.get_i64(id, p::STRETCH_DIRECTION), sx, sy)
 }
 
 pub fn shape_bounds(ui: &Ui, id: NodeId) -> Rect {
@@ -2587,37 +2667,43 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
             }
         }
         Kind::Expander => {
+            // `ExpandDirection`: the header above (Down), below (Up), left
+            // (Right) or right (Left) of the content.
             let (header, content) = header_and_content(ui, id);
             let pad = padding(ui, id);
             let r = Rect::from_size(size).deflate(pad);
-            let mut y = r.y;
+            let hr = expander_header_rect(ui, id, size);
             if let Some(hc) = header {
                 let d = desired(ui, hc);
-                let hh = d.height.max(32.0);
+                let row = hr.height.min(32.0f64.max(d.height));
                 arrange(
                     ui,
                     hc,
                     Rect::new(
-                        r.x + 36.0,
-                        y + (hh - d.height) / 2.0,
-                        (r.width - 36.0).max(0.0),
+                        hr.x + 36.0,
+                        hr.y + (row - d.height) / 2.0,
+                        (hr.width - 36.0).max(0.0),
                         d.height,
                     ),
                 );
-                y += hh;
-            } else {
-                y += 32.0;
             }
             if let Some(cc) = content {
+                let rest = match ui.get_i64(id, p::EXPAND_DIRECTION) {
+                    1 => Rect::new(r.x, r.y, r.width, (hr.y - r.y).max(0.0)),
+                    2 => Rect::new(r.x, r.y, (hr.x - r.x).max(0.0), r.height),
+                    3 => Rect::new(hr.right(), r.y, (r.right() - hr.right()).max(0.0), r.height),
+                    _ => Rect::new(
+                        r.x,
+                        hr.bottom(),
+                        r.width,
+                        (r.bottom() - hr.bottom()).max(0.0),
+                    ),
+                };
                 if ui.get_bool(id, p::IS_EXPANDED) {
-                    arrange(
-                        ui,
-                        cc,
-                        Rect::new(r.x, y, r.width, (r.bottom() - y).max(0.0)),
-                    );
+                    arrange(ui, cc, rest);
                 } else {
                     let n = ui.node_mut(cc);
-                    n.bounds = Rect::new(r.x, y, 0.0, 0.0);
+                    n.bounds = Rect::new(rest.x, rest.y, 0.0, 0.0);
                 }
             }
         }

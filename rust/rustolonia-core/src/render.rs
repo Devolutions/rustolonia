@@ -209,6 +209,36 @@ fn solid_paint(c: Color, alpha: f32) -> Paint<'static> {
     paint
 }
 
+/// A rectangle with elliptical corners of radii `rx` by `ry`, as Avalonia's
+/// `Rectangle.RadiusX` / `RadiusY` (square corners when either is zero).
+pub fn elliptic_rounded_rect(r: Rect, rx: f64, ry: f64) -> Option<tiny_skia::Path> {
+    if r.width <= 0.0 || r.height <= 0.0 {
+        return None;
+    }
+    let rx = rx.min(r.width / 2.0) as f32;
+    let ry = ry.min(r.height / 2.0) as f32;
+    let (x0, y0, x1, y1) = (r.x as f32, r.y as f32, r.right() as f32, r.bottom() as f32);
+    let mut pb = tiny_skia::PathBuilder::new();
+    if rx <= 0.0 || ry <= 0.0 {
+        pb.push_rect(tiny_skia::Rect::from_ltrb(x0, y0, x1, y1)?);
+        return pb.finish();
+    }
+    // Cubic approximation of a quarter ellipse.
+    const K: f32 = 0.552_284_8;
+    let (kx, ky) = (rx * K, ry * K);
+    pb.move_to(x0 + rx, y0);
+    pb.line_to(x1 - rx, y0);
+    pb.cubic_to(x1 - rx + kx, y0, x1, y0 + ry - ky, x1, y0 + ry);
+    pb.line_to(x1, y1 - ry);
+    pb.cubic_to(x1, y1 - ry + ky, x1 - rx + kx, y1, x1 - rx, y1);
+    pb.line_to(x0 + rx, y1);
+    pb.cubic_to(x0 + rx - kx, y1, x0, y1 - ry + ky, x0, y1 - ry);
+    pb.line_to(x0, y0 + ry);
+    pb.cubic_to(x0, y0 + ry - ky, x0 + rx - kx, y0, x0 + rx, y0);
+    pb.close();
+    pb.finish()
+}
+
 pub fn rounded_rect(r: Rect, cr: CornerRadius) -> Option<tiny_skia::Path> {
     if r.width <= 0.0 || r.height <= 0.0 {
         return None;
@@ -887,24 +917,27 @@ impl Renderer<'_> {
             }
             Kind::Expander => {
                 let fg = self.foreground(id);
-                let pad = ui.get_thickness(id, p::PADDING);
-                let cy = pad.top + 16.0;
-                let cx = pad.left + 16.0;
-                if ui.get_bool(id, p::IS_EXPANDED) {
-                    self.stroke_polyline(
-                        &[(cx - 4.5, cy - 2.0), (cx, cy + 2.5), (cx + 4.5, cy - 2.0)],
-                        1.3,
-                        fg,
-                        state,
-                    );
-                } else {
-                    self.stroke_polyline(
-                        &[(cx - 2.0, cy - 4.5), (cx + 2.5, cy), (cx - 2.0, cy + 4.5)],
-                        1.3,
-                        fg,
-                        state,
-                    );
-                }
+                let hr = layout::expander_header_rect(ui, id, size);
+                let cy = hr.y + 16.0;
+                let cx = hr.x + 16.0;
+                // The chevron points where the content goes, and back when
+                // it is out (Down keeps the core's right/down chevrons).
+                let expanded = ui.get_bool(id, p::IS_EXPANDED);
+                let down = [(cx - 4.5, cy - 2.0), (cx, cy + 2.5), (cx + 4.5, cy - 2.0)];
+                let up = [(cx - 4.5, cy + 2.0), (cx, cy - 2.5), (cx + 4.5, cy + 2.0)];
+                let right = [(cx - 2.0, cy - 4.5), (cx + 2.5, cy), (cx - 2.0, cy + 4.5)];
+                let left = [(cx + 2.0, cy - 4.5), (cx - 2.5, cy), (cx + 2.0, cy + 4.5)];
+                let points = match (ui.get_i64(id, p::EXPAND_DIRECTION), expanded) {
+                    (1, false) => up,
+                    (1, true) => down,
+                    (2, false) => left,
+                    (2, true) => right,
+                    (3, false) => right,
+                    (3, true) => left,
+                    (_, true) => down,
+                    (_, false) => right,
+                };
+                self.stroke_polyline(&points, 1.3, fg, state);
             }
             Kind::TreeViewItem => self.draw_tree_item(id, size, state),
             Kind::MenuItem => self.draw_menu_item(id, size, state),
@@ -922,13 +955,22 @@ impl Renderer<'_> {
                 );
                 let pad = ui.get_thickness(id, p::PADDING).add(bt);
                 let fg = self.foreground(id);
+                let spinner = ui.get_bool(id, p::SHOW_BUTTON_SPINNER);
+                // `ButtonSpinnerLocation`: Left (0) or Right (1).
+                let left = spinner && ui.get_i64(id, p::BUTTON_SPINNER_LOCATION) == 0;
                 self.draw_text(
                     &l,
-                    Point::new(pad.left, (size.height - l.size.height) / 2.0),
+                    Point::new(
+                        pad.left + if left { 32.0 } else { 0.0 },
+                        (size.height - l.size.height) / 2.0,
+                    ),
                     fg,
                     state,
                 );
-                let cx = size.width - 16.0;
+                if !spinner {
+                    return;
+                }
+                let cx = if left { 16.0 } else { size.width - 16.0 };
                 self.stroke_polyline(
                     &[
                         (cx - 4.0, size.height / 2.0 - 3.0),
@@ -1290,6 +1332,7 @@ impl Renderer<'_> {
         };
         let natural = Size::new(img.width as f64, img.height as f64);
         let (sx, sy) = layout::stretch_scale(ui.get_i64(id, p::STRETCH), natural, size);
+        let (sx, sy) = layout::stretch_direction(ui.get_i64(id, p::STRETCH_DIRECTION), sx, sy);
         let w = natural.width * sx;
         let h = natural.height * sy;
         let x = (size.width - w) / 2.0;
@@ -1372,14 +1415,20 @@ impl Renderer<'_> {
         let half = st / 2.0;
         let path = match kind {
             Kind::Rectangle => {
-                let rx = ui.get_f64(id, p::RADIUS_X);
-                let r = if rx.is_finite() { rx } else { 0.0 };
+                let radius = |prop| {
+                    let v = ui.get_f64(id, prop);
+                    if v.is_finite() {
+                        v.max(0.0)
+                    } else {
+                        0.0
+                    }
+                };
                 let rect = if stroke_brush.is_some() {
                     Rect::new(half, half, size.width - st, size.height - st)
                 } else {
                     Rect::from_size(size)
                 };
-                rounded_rect(rect, CornerRadius::uniform(r))
+                elliptic_rounded_rect(rect, radius(p::RADIUS_X), radius(p::RADIUS_Y))
             }
             Kind::Ellipse => {
                 let inset = if stroke_brush.is_some() { half } else { 0.0 };
@@ -1635,13 +1684,74 @@ impl Renderer<'_> {
         );
         let enabled = !ui.has_pseudo(id, pseudo::DISABLED);
         let accent = if enabled { accent } else { track };
+        // `IsDirectionReversed`: the value grows from the far end.
+        let reversed = ui.get_bool(id, p::IS_DIRECTION_REVERSED);
+        // `TickPlacement` (TopLeft 1, BottomRight 2, Outside 3) at the
+        // `Ticks` or every `TickFrequency`.
+        let placement = ui.get_i64(id, p::TICK_PLACEMENT);
+        if placement != 0 {
+            let min = ui.get_f64(id, p::MINIMUM);
+            let max = ui.get_f64(id, p::MAXIMUM);
+            let (min, max) = (
+                if min.is_finite() { min } else { 0.0 },
+                if max.is_finite() { max } else { 100.0 },
+            );
+            let mut ticks: Vec<f64> = match ui.get(id, p::TICKS) {
+                Value::Any(a) => a.downcast_ref::<Vec<f64>>().cloned().unwrap_or_default(),
+                _ => Vec::new(),
+            };
+            let freq = ui.get_f64(id, p::TICK_FREQUENCY);
+            if ticks.is_empty() && freq > 0.0 && max > min && (max - min) / freq <= 1000.0 {
+                let mut v = min;
+                while v <= max + 1e-9 {
+                    ticks.push(v);
+                    v += freq;
+                }
+            }
+            let tick_color = theme_color(
+                ui,
+                id,
+                "SystemControlForegroundBaseMediumLowBrush",
+                Color::rgba(0, 0, 0, 0x66),
+            );
+            for t in ticks {
+                if max <= min || t < min || t > max {
+                    continue;
+                }
+                let f = (t - min) / (max - min);
+                let f = if reversed { 1.0 - f } else { f };
+                for side in [1i64, 2] {
+                    if placement != side && placement != 3 {
+                        continue;
+                    }
+                    let r = if horizontal {
+                        let x = 10.0 + (size.width - 20.0).max(0.0) * f;
+                        let y = size.height / 2.0;
+                        let y = if side == 1 { y - 14.0 } else { y + 10.0 };
+                        Rect::new(x - 0.5, y, 1.0, 4.0)
+                    } else {
+                        let y = 10.0 + (size.height - 20.0).max(0.0) * (1.0 - f);
+                        let x = size.width / 2.0;
+                        let x = if side == 1 { x - 14.0 } else { x + 10.0 };
+                        Rect::new(x, y - 0.5, 4.0, 1.0)
+                    };
+                    self.fill_rect(r, tick_color, state);
+                }
+            }
+        }
         if horizontal {
             let y = size.height / 2.0;
             let x0 = 10.0;
             let w = (size.width - 20.0).max(0.0);
             self.fill_round(Rect::new(x0, y - 2.0, w, 4.0), 2.0, track, state);
-            self.fill_round(Rect::new(x0, y - 2.0, w * frac, 4.0), 2.0, accent, state);
-            let cx = x0 + w * frac;
+            let pos = if reversed { 1.0 - frac } else { frac };
+            let fill = if reversed {
+                Rect::new(x0 + w * pos, y - 2.0, w * frac, 4.0)
+            } else {
+                Rect::new(x0, y - 2.0, w * frac, 4.0)
+            };
+            self.fill_round(fill, 2.0, accent, state);
+            let cx = x0 + w * pos;
             self.fill_round(
                 Rect::new(cx - 10.0, y - 10.0, 20.0, 20.0),
                 10.0,
@@ -1654,13 +1764,14 @@ impl Renderer<'_> {
             let y0 = 10.0;
             let h = (size.height - 20.0).max(0.0);
             self.fill_round(Rect::new(x - 2.0, y0, 4.0, h), 2.0, track, state);
-            self.fill_round(
-                Rect::new(x - 2.0, y0 + h * (1.0 - frac), 4.0, h * frac),
-                2.0,
-                accent,
-                state,
-            );
-            let cy = y0 + h * (1.0 - frac);
+            let pos = if reversed { 1.0 - frac } else { frac };
+            let fill = if reversed {
+                Rect::new(x - 2.0, y0, 4.0, h * frac)
+            } else {
+                Rect::new(x - 2.0, y0 + h * (1.0 - frac), 4.0, h * frac)
+            };
+            self.fill_round(fill, 2.0, accent, state);
+            let cy = y0 + h * (1.0 - pos);
             self.fill_round(
                 Rect::new(x - 10.0, cy - 10.0, 20.0, 20.0),
                 10.0,
@@ -1724,6 +1835,8 @@ impl Renderer<'_> {
             "SystemControlForegroundBaseMediumBrush",
             Color::rgba(0, 0, 0, 0x99),
         );
+        // Without `AllowAutoHide` the bars stay expanded.
+        let hover = hover || !ui.get_bool(id, p::ALLOW_AUTO_HIDE);
         let color = color.with_alpha_factor(if hover { 0.8 } else { 0.45 });
         let thickness = if hover { 6.0 } else { 3.0 };
         let v_vis = ui.get_i64(id, p::VERTICAL_SCROLL_BAR_VISIBILITY);

@@ -150,7 +150,10 @@ pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
         };
         let read = names_ident(&text, &format!("p::{constant}"))
             || names_ident(&text, &format!("props::{constant}"))
-            || text.contains(&format!("prop(\"{name}\")"));
+            || text.contains(&format!("prop(\"{name}\")"))
+            // A template in the core's theme binding to it.
+            || text.contains(&format!("{{TemplateBinding {name}}}"))
+            || text.contains(&format!("{{TemplateBinding {name},"));
         if !read {
             out.insert(name.to_string(), constant.to_string());
         }

@@ -581,6 +581,20 @@ pub fn on_selection_property(ui: &mut Ui, id: NodeId, prop: Prop, _old: &Value, 
     if prop == p::SELECTED_INDEX || kind == Kind::TreeView {
         ui.raise_bubbling(id, "SelectionChanged", EventArgs::None);
     }
+    // `AutoScrollToSelectedItem`: the new selection scrolls into view.
+    if prop == p::SELECTED_INDEX
+        && kind != Kind::TreeView
+        && ui.get_bool(id, p::AUTO_SCROLL_TO_SELECTED_ITEM)
+    {
+        if let Ok(index) = usize::try_from(new.as_i64().unwrap_or(-1)) {
+            scroll_index_into_view(ui, id, index);
+            if let Some(c) = container_at(ui, id, index) {
+                if ui.window_of(c).is_some() {
+                    crate::layout::bring_into_view(ui, c);
+                }
+            }
+        }
+    }
     if kind == Kind::ComboBox {
         ui.node_mut(id).state.header_key = None;
         on_combo_selection(ui, id);

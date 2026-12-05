@@ -952,8 +952,8 @@ fn press_behavior(
             }
             Kind::Expander => {
                 let local = to_local(ui, n, pos);
-                let pad = ui.get_thickness(n, p::PADDING);
-                if local.y <= pad.top + 32.0 {
+                let size = ui.node(n).bounds.size();
+                if layout::expander_header_rect(ui, n, size).contains(local) {
                     let e = ui.get_bool(n, p::IS_EXPANDED);
                     ui.set_from_ui(n, p::IS_EXPANDED, Value::Bool(!e));
                     return;
@@ -980,7 +980,13 @@ fn press_behavior(
             Kind::NumericUpDown => {
                 let local = to_local(ui, n, pos);
                 let b = ui.node(n).bounds;
-                if local.x > b.width - 32.0 {
+                let left = ui.get_i64(n, p::BUTTON_SPINNER_LOCATION) == 0;
+                let on_spinner = if left {
+                    local.x < 32.0
+                } else {
+                    local.x > b.width - 32.0
+                };
+                if ui.get_bool(n, p::SHOW_BUTTON_SPINNER) && on_spinner {
                     let up = local.y < b.height / 2.0;
                     step_numeric(ui, n, if up { 1.0 } else { -1.0 });
                 }
@@ -1352,6 +1358,12 @@ fn set_slider_from_point(ui: &mut Ui, slider: NodeId, pos: Point) {
         ((local.x - 10.0) / (b.width - 20.0).max(1.0)).clamp(0.0, 1.0)
     } else {
         1.0 - ((local.y - 10.0) / (b.height - 20.0).max(1.0)).clamp(0.0, 1.0)
+    };
+    // `IsDirectionReversed`: the maximum is at the start.
+    let frac = if ui.get_bool(slider, p::IS_DIRECTION_REVERSED) {
+        1.0 - frac
+    } else {
+        frac
     };
     let min = ui.get_f64(slider, p::MINIMUM);
     let max = ui.get_f64(slider, p::MAXIMUM);
@@ -1987,6 +1999,11 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
                     key::LEFT | key::DOWN => -small,
                     key::RIGHT | key::UP => small,
                     _ => 0.0,
+                };
+                let d = if ui.get_bool(n, p::IS_DIRECTION_REVERSED) {
+                    -d
+                } else {
+                    d
                 };
                 if d != 0.0 {
                     let min = ui.get_f64(n, p::MINIMUM);
