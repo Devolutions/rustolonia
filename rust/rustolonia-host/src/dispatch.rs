@@ -354,6 +354,19 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 }
                 return S_OK;
             }
+            // The character after the access text's `_` marker.
+            "get_access_key"
+                if with_host_ui(|ui| rustolonia_core::controls::menu::is_access_text(ui, n)) =>
+            {
+                let key = with_host_ui(|ui| {
+                    rustolonia_core::controls::menu::access_key_of(
+                        &ui.get_string(n, props::p::TEXT),
+                    )
+                });
+                let value = key.map_or(Value::Null, |k| Value::from(k.to_string()));
+                write_value("AccessKey", &args[0], &value);
+                return S_OK;
+            }
             // Avalonia's Window.Position, in desktop pixels.
             "get_position" | "set_position"
                 if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>

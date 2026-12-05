@@ -289,6 +289,9 @@ props! {
     // Avalonia's WindowDecorations: None (0), BorderOnly (1), Full (2).
     WINDOW_DECORATIONS = "WindowDecorations": T::Int, false, Def::Int(2);
     SHOW_ACTIVATED = "ShowActivated": T::Bool, false, Def::Bool(true);
+    // Underlines access keys; set on a window while Alt is held.
+    SHOW_ACCESS_KEY = "ShowAccessKey": T::Bool, true, Def::Bool(false);
+    TARGET = "Target": T::Object, false, Def::Null;
     CLIENT_SIZE = "ClientSize": T::Size, false, Def::Null;
     STRING_FORMAT = "StringFormat": T::Str, false, Def::Null;
     INLINES = "Inlines": T::Object, false, Def::Null;

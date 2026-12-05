@@ -793,7 +793,9 @@ pub fn update_presenter(
             if let Some(t) = &template {
                 t.build(ui, Some(id), data).map(|n| (n, true))
             } else {
-                let tb = ui.create("TextBlock");
+                let access =
+                    matches!(data, Value::Str(_)) && menu::recognizes_access_key(ui, logical_owner);
+                let tb = ui.create(if access { "AccessText" } else { "TextBlock" });
                 ui.set(tb, p::TEXT, Value::from(data.display_string()));
                 Some((tb, true))
             }

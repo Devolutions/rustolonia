@@ -38,6 +38,8 @@ pub mod key {
     pub const Z: i32 = 69;
     pub const F1: i32 = 90;
     pub const F4: i32 = 93;
+    pub const LEFT_ALT: i32 = 120;
+    pub const RIGHT_ALT: i32 = 121;
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -1547,6 +1549,9 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
     let target = ui.focus.filter(|f| ui.exists(*f)).unwrap_or(window);
     ui.raise_bubbling(target, "KeyDown", EventArgs::Key(args.clone()));
     let k = args.key;
+    if matches!(k, key::LEFT_ALT | key::RIGHT_ALT) {
+        show_access_keys(ui, window, true);
+    }
     let m = args.modifiers & !(modifiers::SHIFT * 0);
     if k == key::ESCAPE && crate::dnd::is_dragging() {
         crate::dnd::cancel(ui);
@@ -1579,6 +1584,9 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
     // Menu gestures (native menu bar items).
     if let Some(item) = find_gesture_item(ui, window, k, m) {
         click(ui, item);
+        return true;
+    }
+    if access_key(ui, window, k, m) {
         return true;
     }
     // Button hot keys.
@@ -1780,6 +1788,134 @@ fn tree_key(ui: &mut Ui, tree: NodeId, k: i32) -> bool {
     false
 }
 
+/// Underlines access keys in `window` (while Alt is held), or stops.
+fn show_access_keys(ui: &mut Ui, window: NodeId, show: bool) {
+    if ui.exists(window) && ui.get_bool(window, p::SHOW_ACCESS_KEY) != show {
+        ui.set(window, p::SHOW_ACCESS_KEY, Value::Bool(show));
+        ui.render_dirty = true;
+    }
+}
+
+/// The character an access key `k` types: a letter or a digit.
+fn access_char(k: i32) -> Option<char> {
+    match k {
+        key::A..=key::Z => char::from_u32('a' as u32 + (k - key::A) as u32),
+        key::D0..=43 => char::from_u32('0' as u32 + (k - key::D0) as u32),
+        _ => None,
+    }
+}
+
+/// The innermost open submenu of `window`'s menus.
+fn open_submenu(ui: &Ui, window: NodeId) -> Option<NodeId> {
+    let mut open = ui.find_descendant(window, |ui, n| {
+        ui.kind(n) == Kind::MenuItem && ui.get_bool(n, p::IS_SUB_MENU_OPEN)
+    })?;
+    loop {
+        let next = items::items_of(ui, open).and_then(|l| {
+            (0..l.len()).find_map(|i| match l.get(i) {
+                Value::Node(n)
+                    if ui.exists(n)
+                        && ui.kind(n) == Kind::MenuItem
+                        && ui.get_bool(n, p::IS_SUB_MENU_OPEN) =>
+                {
+                    Some(n)
+                }
+                _ => None,
+            })
+        });
+        match next {
+            Some(n) => open = n,
+            None => return Some(open),
+        }
+    }
+}
+
+/// The first visible access text under `roots` whose access key is `ch`.
+/// A menu item is searched in its header only: its items show in its
+/// submenu.
+fn find_access_text(ui: &Ui, roots: &[NodeId], ch: char) -> Option<NodeId> {
+    let mut stack: Vec<NodeId> = roots.iter().rev().copied().collect();
+    while let Some(n) = stack.pop() {
+        if !ui.exists(n) || !ui.get_bool(n, p::IS_VISIBLE) {
+            continue;
+        }
+        if menu::is_access_text(ui, n)
+            && menu::access_key_of(&ui.get_string(n, p::TEXT))
+                .is_some_and(|k| k.to_lowercase().eq(ch.to_lowercase()))
+        {
+            return Some(n);
+        }
+        if ui.kind(n) == Kind::MenuItem {
+            stack.extend(ui.node(n).state.header_child);
+        } else {
+            stack.extend(ui.children(n).iter().rev().copied());
+        }
+    }
+    None
+}
+
+/// Avalonia's access keys: Alt+key, or the key alone while a menu is open,
+/// activates the element whose access text has that key: it opens a menu,
+/// clicks a menu item or button, or focuses a label's target or the
+/// element.
+fn access_key(ui: &mut Ui, window: NodeId, k: i32, m: u32) -> bool {
+    let Some(ch) = access_char(k) else {
+        return false;
+    };
+    let roots: Vec<NodeId> = match (open_submenu(ui, window), m) {
+        (Some(item), 0) => items::items_of(ui, item)
+            .map(|l| {
+                (0..l.len())
+                    .filter_map(|i| match l.get(i) {
+                        Value::Node(n) => Some(n),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+        (_, modifiers::ALT) => vec![window],
+        _ => return false,
+    };
+    let Some(text) = find_access_text(ui, &roots, ch) else {
+        return false;
+    };
+    let Some(target) = ui.ancestors(text).into_iter().find(|a| {
+        let kind = ui.kind(*a);
+        kind == Kind::MenuItem
+            || kind.is_button()
+            || crate::types::is_a(ui.node(*a).ty, "Label")
+            || focusable(ui, *a)
+    }) else {
+        return false;
+    };
+    if !enabled(ui, target) {
+        return false;
+    }
+    let kind = ui.kind(target);
+    if kind == Kind::MenuItem && items::item_count(ui, target) > 0 {
+        close_sibling_submenus(ui, target);
+        ui.set(target, p::IS_SUB_MENU_OPEN, Value::Bool(true));
+        controls::update_popup(ui, target);
+        return true;
+    }
+    show_access_keys(ui, window, false);
+    if kind == Kind::MenuItem {
+        click(ui, target);
+    } else if kind.is_button() {
+        set_focus_ex(ui, Some(target), true);
+        click(ui, target);
+    } else if crate::types::is_a(ui.node(target).ty, "Label") {
+        if let Value::Node(t) = ui.get(target, p::TARGET) {
+            if ui.exists(t) {
+                set_focus_ex(ui, Some(t), true);
+            }
+        }
+    } else {
+        set_focus_ex(ui, Some(target), true);
+    }
+    true
+}
+
 fn find_gesture_item(ui: &Ui, window: NodeId, k: i32, m: u32) -> Option<NodeId> {
     let menu = ui.get(window, menu::native_menu_prop());
     let mut stack: Vec<Value> = match &menu {
@@ -1814,6 +1950,9 @@ fn find_gesture_item(ui: &Ui, window: NodeId, k: i32, m: u32) -> Option<NodeId> 
 }
 
 pub fn key_up(ui: &mut Ui, window: NodeId, args: KeyArgs) {
+    if matches!(args.key, key::LEFT_ALT | key::RIGHT_ALT) && open_submenu(ui, window).is_none() {
+        show_access_keys(ui, window, false);
+    }
     let target = ui.focus.filter(|f| ui.exists(*f)).unwrap_or(window);
     ui.raise_bubbling(target, "KeyUp", EventArgs::Key(args));
 }

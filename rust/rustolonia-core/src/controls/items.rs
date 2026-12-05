@@ -664,8 +664,18 @@ pub fn text_of(ui: &Ui, id: NodeId) -> String {
             }
             out.push_str(&ui.get_string(n, p::TEXT));
         }
-        if let Value::Str(s) = ui.get(n, p::CONTENT) {
-            out.push_str(&s);
+        match ui.get(n, p::CONTENT) {
+            // Its presented children only repeat the string.
+            Value::Str(s) => {
+                if !out.is_empty() {
+                    out.push(' ');
+                }
+                out.push_str(&s);
+                continue;
+            }
+            // Content not presented yet (an unrealized item container).
+            Value::Node(c) if ui.exists(c) && !ui.is_ancestor_or_self(n, c) => stack.push(c),
+            _ => {}
         }
         stack.extend(ui.children(n).iter().rev().copied());
     }

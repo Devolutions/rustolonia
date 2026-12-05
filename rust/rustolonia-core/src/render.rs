@@ -892,6 +892,22 @@ impl Renderer<'_> {
                 _ => inner.x,
             };
             self.draw_text(&layout, Point::new(x, inner.y), fg, state);
+            // The access key, underlined while Alt is held.
+            let key = (crate::controls::menu::is_access_text(ui, id)
+                && ui.get_bool(id, p::SHOW_ACCESS_KEY))
+            .then(|| crate::controls::menu::access_key_at(&ui.get_string(id, p::TEXT)))
+            .flatten();
+            if let Some((i, _)) = key {
+                let (a, b) = (
+                    text::byte_of_char(&layout.text, i),
+                    text::byte_of_char(&layout.text, i + 1),
+                );
+                for r in layout.range_rects(a, b) {
+                    let r = r.translate(x, inner.y);
+                    let under = Rect::new(r.x, r.y + r.height - 2.0, r.width, 1.0);
+                    self.fill_rect(under, fg, state);
+                }
+            }
         } else {
             // Per-line alignment.
             for line in &layout.lines {

@@ -64,7 +64,7 @@ fn update_menu_item(ui: &mut Ui, id: NodeId) -> bool {
         Value::Node(n) => Some(*n),
         Value::Str(s) => {
             let tb = ui.create("AccessText");
-            ui.set(tb, p::TEXT, Value::from(strip_access_key(s)));
+            ui.set(tb, p::TEXT, Value::Str(s.clone()));
             ui.set(tb, p::VERTICAL_ALIGNMENT, Value::Int(1));
             Some(tb)
         }
@@ -73,12 +73,8 @@ fn update_menu_item(ui: &mut Ui, id: NodeId) -> bool {
             match t {
                 Some(t) => t.build(ui, Some(id), data),
                 None => {
-                    let tb = ui.create("TextBlock");
-                    ui.set(
-                        tb,
-                        p::TEXT,
-                        Value::from(strip_access_key(&data.display_string())),
-                    );
+                    let tb = ui.create("AccessText");
+                    ui.set(tb, p::TEXT, Value::from(data.display_string()));
                     Some(tb)
                 }
             }
@@ -90,6 +86,45 @@ fn update_menu_item(ui: &mut Ui, id: NodeId) -> bool {
         ui.node_mut(id).state.header_child = Some(c);
     }
     true
+}
+
+/// The access key of an access text: the character after its first single
+/// `_` (`E_xit` -> `x`); `__` is a literal underscore.
+pub fn access_key_of(s: &str) -> Option<char> {
+    access_key_at(s).map(|(_, c)| c)
+}
+
+/// The access key of `s` and its index (in characters) in the text shown,
+/// [`strip_access_key`] of `s`.
+pub fn access_key_at(s: &str) -> Option<(usize, char)> {
+    let mut shown = 0;
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '_' {
+            match chars.next() {
+                Some('_') => shown += 1,
+                Some(k) => return Some((shown, k)),
+                None => return None,
+            }
+        } else {
+            shown += 1;
+        }
+    }
+    None
+}
+
+/// Whether `id` is an `AccessText`, whose `_` marks its access key.
+pub fn is_access_text(ui: &Ui, id: NodeId) -> bool {
+    crate::types::is_a(ui.node(id).ty, "AccessText")
+}
+
+/// Whether content (a string) of `owner` is shown as access text, as the
+/// ContentPresenters of Avalonia's buttons, labels and menu items do.
+pub fn recognizes_access_key(ui: &Ui, owner: NodeId) -> bool {
+    let kind = ui.kind(owner);
+    kind.is_button()
+        || matches!(kind, Kind::MenuItem)
+        || crate::types::is_a(ui.node(owner).ty, "Label")
 }
 
 /// Removes the `_` access-key marker (`_File` -> `File`, `__` -> `_`).

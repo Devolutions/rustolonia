@@ -555,6 +555,12 @@ impl Ui {
             return;
         }
         self.detach(id);
+        // A node the application still references stays usable, like a
+        // managed control removed from its parent; collection frees it once
+        // the last reference goes.
+        if self.node(id).external_refs > 0 {
+            return;
+        }
         self.free_subtree(id);
     }
 
@@ -1443,11 +1449,12 @@ impl Ui {
             })
             .collect();
         for index in dead {
-            let generation = self.nodes[index as usize].as_ref().unwrap().generation;
-            let id = NodeId { index, generation };
-            self.observers.retain(|(n, _), _| *n != id);
-            self.nodes[index as usize] = None;
-            self.free.push(index);
+            // An earlier dead node may have freed this one with its subtree.
+            let Some(generation) = self.nodes[index as usize].as_ref().map(|n| n.generation) else {
+                continue;
+            };
+            // Its unreferenced children go with it, as `destroy` does.
+            self.free_subtree(NodeId { index, generation });
         }
         self.created_since_gc = 0;
     }

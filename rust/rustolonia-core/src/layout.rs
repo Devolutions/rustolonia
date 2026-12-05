@@ -95,6 +95,9 @@ pub fn display_text(ui: &Ui, id: NodeId) -> String {
         Value::Null => String::new(),
         v => v.display_string(),
     };
+    if crate::controls::menu::is_access_text(ui, id) {
+        s = crate::controls::menu::strip_access_key(&s);
+    }
     if ui.kind(id) == Kind::TextBox {
         if let Some(c) = ui
             .get(id, p::PASSWORD_CHAR)
