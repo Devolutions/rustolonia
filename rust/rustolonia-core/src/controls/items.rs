@@ -32,7 +32,7 @@ pub fn item_count(ui: &Ui, owner: NodeId) -> usize {
     items_of(ui, owner).map(|l| l.len()).unwrap_or(0)
 }
 
-fn is_selecting(kind: Kind) -> bool {
+pub fn is_selecting(kind: Kind) -> bool {
     matches!(
         kind,
         Kind::ListBox | Kind::ComboBox | Kind::TabControl | Kind::TableView | Kind::TreeView
@@ -208,6 +208,14 @@ fn create_container(ui: &mut Ui, owner: NodeId, item: &Value) -> (NodeId, bool) 
         set_template_value(ui, c, p::DATA_CONTEXT, item.clone());
     }
     let tv = template.clone().map(Value::Template).unwrap_or_default();
+    // `DisplayMemberBinding` (without a template): show that member.
+    let display = ui.get(owner, p::DISPLAY_MEMBER_BINDING);
+    let shown = if tv.is_null() && !display.is_null() && !matches!(item, Value::Node(_)) {
+        crate::binding::member_value(ui, &display, item)
+    } else {
+        item.clone()
+    };
+    let item = &shown;
     match ty {
         "TreeViewItem" => {
             set_template_value(ui, c, p::HEADER, item.clone());
@@ -543,11 +551,19 @@ pub fn on_selection_property(ui: &mut Ui, id: NodeId, prop: Prop, _old: &Value, 
         }
     }
     sync_selection(ui, id);
+    if prop == p::SELECTED_ITEM || kind != Kind::TreeView {
+        let item = ui.get(id, p::SELECTED_ITEM);
+        let value = selected_value_of(ui, id, &item);
+        if !ui.get(id, p::SELECTED_VALUE).same(&value) {
+            ui.set(id, p::SELECTED_VALUE, value);
+        }
+    }
     if prop == p::SELECTED_INDEX || kind == Kind::TreeView {
         ui.raise_bubbling(id, "SelectionChanged", EventArgs::None);
     }
     if kind == Kind::ComboBox {
         ui.node_mut(id).state.header_key = None;
+        on_combo_selection(ui, id);
     }
 }
 
@@ -603,7 +619,18 @@ pub fn select_index(ui: &mut Ui, owner: NodeId, index: i64) {
 
 /// The combo box selection box: shows the selected item (or placeholder).
 pub fn update_combo(ui: &mut Ui, combo: NodeId) -> bool {
+    if ui.get_bool(combo, p::IS_EDITABLE) {
+        return update_editable_combo(ui, combo);
+    }
     let selected = ui.get(combo, p::SELECTED_ITEM);
+    let st = &ui.node(combo).state;
+    if st
+        .header_child
+        .is_some_and(|c| ui.exists(c) && ui.kind(c) == Kind::TextBox)
+    {
+        // Was editable: rebuild.
+        ui.node_mut(combo).state.header_key = None;
+    }
     let st = &ui.node(combo).state;
     if st.header_key.as_ref().is_some_and(|k| k.same(&selected))
         && st
@@ -625,10 +652,17 @@ pub fn update_combo(ui: &mut Ui, combo: NodeId) -> bool {
         ui.add_class(tb, "placeholder");
         ui.set(tb, p::TEXT, Value::from(text.display_string()));
         ui.set(tb, p::OPACITY, Value::Double(0.6));
+        if let Some(b) = ui.get_brush(combo, p::PLACEHOLDER_FOREGROUND) {
+            ui.set(tb, p::FOREGROUND, Value::Brush(b));
+        }
         tb
     } else {
         let cp = ui.create("ContentPresenter");
-        let item_template = ui.get(combo, p::ITEM_TEMPLATE);
+        // `SelectionBoxItemTemplate` replaces the item template here.
+        let item_template = match ui.get(combo, p::SELECTION_BOX_ITEM_TEMPLATE) {
+            Value::Null => ui.get(combo, p::ITEM_TEMPLATE),
+            t => t,
+        };
         // Node items (ComboBoxItem) show their content.
         let content = match &selected {
             Value::Node(n) if ui.exists(*n) => {
@@ -637,6 +671,9 @@ pub fn update_combo(ui: &mut Ui, combo: NodeId) -> bool {
                     Value::Node(_) => Value::from(text_of(ui, *n)),
                     other => other,
                 }
+            }
+            other if item_template.is_null() => {
+                crate::binding::member_value(ui, &ui.get(combo, p::DISPLAY_MEMBER_BINDING), other)
             }
             other => other.clone(),
         };
@@ -814,4 +851,167 @@ pub fn unselect_all(ui: &mut Ui, owner: NodeId) {
     }
     ui.set(owner, p::SELECTED_ITEM, Value::Null);
     sync_selection(ui, owner);
+}
+
+/// The `SelectedValue` of `item`: its `SelectedValueBinding` member, or the
+/// item itself.
+pub fn selected_value_of(ui: &Ui, owner: NodeId, item: &Value) -> Value {
+    if item.is_null() {
+        return Value::Null;
+    }
+    crate::binding::member_value(ui, &ui.get(owner, p::SELECTED_VALUE_BINDING), item)
+}
+
+/// `SelectedValue` set: selects the first item with that value, or clears
+/// the selection when none has it.
+pub fn on_selected_value(ui: &mut Ui, owner: NodeId, value: &Value) {
+    let current = ui.get(owner, p::SELECTED_ITEM);
+    if selected_value_of(ui, owner, &current).same(value)
+        && !(value.is_null() && !current.is_null())
+    {
+        return;
+    }
+    let found = items_of(ui, owner).and_then(|l| {
+        (0..l.len())
+            .map(|i| l.get(i))
+            .find(|it| !value.is_null() && selected_value_of(ui, owner, it).same(value))
+    });
+    match found {
+        Some(item) => ui.set(owner, p::SELECTED_ITEM, item),
+        None => unselect_all(ui, owner),
+    }
+}
+
+/// `TextSearch`: the first item whose text starts with `term` (case
+/// insensitive), searching from the item after the selection.
+pub fn text_search(ui: &mut Ui, owner: NodeId, term: &str) -> bool {
+    let Some(list) = items_of(ui, owner) else {
+        return false;
+    };
+    let count = list.len();
+    if count == 0 || term.is_empty() {
+        return false;
+    }
+    let term = term.to_lowercase();
+    let display = ui.get(owner, p::DISPLAY_MEMBER_BINDING);
+    let text_of_item = |ui: &Ui, item: &Value| -> String {
+        match item {
+            Value::Node(n) if ui.exists(*n) => text_of(ui, *n),
+            other => crate::binding::member_value(ui, &display, other).display_string(),
+        }
+    };
+    let current = ui.get_i64(owner, p::SELECTED_INDEX);
+    // A repeated single letter cycles through the matches.
+    let start = if term.chars().count() == 1 && current >= 0 {
+        current as usize + 1
+    } else {
+        current.max(0) as usize
+    };
+    for k in 0..count {
+        let i = (start + k) % count;
+        let item = list.get(i);
+        if text_of_item(ui, &item).to_lowercase().starts_with(&term) {
+            select_index(ui, owner, i as i64);
+            return true;
+        }
+    }
+    false
+}
+
+thread_local! {
+    /// Set while an editable combo box's text and selection update each
+    /// other, so neither echoes back.
+    static COMBO_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The text an item shows (for an editable combo box): its
+/// `DisplayMemberBinding` member, or the text of a control item.
+pub fn item_text(ui: &Ui, owner: NodeId, item: &Value) -> String {
+    match item {
+        Value::Null => String::new(),
+        Value::Node(n) if ui.exists(*n) => text_of(ui, *n),
+        other => crate::binding::member_value(ui, &ui.get(owner, p::DISPLAY_MEMBER_BINDING), other)
+            .display_string(),
+    }
+}
+
+/// An editable combo box's selection box: a text box editing `Text`.
+fn update_editable_combo(ui: &mut Ui, combo: NodeId) -> bool {
+    let existing =
+        ui.node(combo).state.header_child.filter(|c| {
+            ui.exists(*c) && ui.kind(*c) == Kind::TextBox && ui.parent(*c) == Some(combo)
+        });
+    if let Some(tb) = existing {
+        let text = ui.get_string(combo, p::TEXT);
+        if ui.get_string(tb, p::TEXT) != text {
+            ui.set(tb, p::TEXT, Value::from(text));
+        }
+        return false;
+    }
+    if let Some(old) = ui.node_mut(combo).state.header_child.take() {
+        if ui.exists(old) {
+            ui.detach(old);
+            ui.destroy(old);
+        }
+    }
+    ui.node_mut(combo).state.header_key = None;
+    let tb = ui.create("TextBox");
+    ui.set(tb, p::TEXT, Value::from(ui.get_string(combo, p::TEXT)));
+    ui.set(tb, p::WATERMARK, ui.get(combo, p::WATERMARK));
+    ui.set(
+        tb,
+        p::BORDER_THICKNESS,
+        Value::Thickness(crate::geom::Thickness::default()),
+    );
+    ui.set(tb, p::BACKGROUND, Value::Null);
+    ui.set(tb, p::VERTICAL_ALIGNMENT, Value::Int(2));
+    ui.node_mut(tb).logical_parent = Some(combo);
+    ui.insert_child(combo, 0, tb);
+    ui.node_mut(combo).state.header_child = Some(tb);
+    ui.add_handler(
+        tb,
+        "TextChanged",
+        Rc::new(move |_e: &mut crate::tree::RoutedEvent| {
+            crate::tree::with_ui(|ui| {
+                if ui.exists(combo) && ui.exists(tb) {
+                    let text = ui.get_string(tb, p::TEXT);
+                    if ui.get_string(combo, p::TEXT) != text {
+                        ui.set_from_ui(combo, p::TEXT, Value::from(text));
+                    }
+                }
+            })
+        }),
+    );
+    true
+}
+
+/// Avalonia's editable combo box: `Text` selects the item with that text
+/// (ignoring case), or clears the selection.
+pub fn on_combo_text(ui: &mut Ui, combo: NodeId, text: &str) {
+    if !ui.get_bool(combo, p::IS_EDITABLE) || COMBO_SYNC.with(|c| c.get()) {
+        return;
+    }
+    let found = items_of(ui, combo).and_then(|l| {
+        let wanted = text.to_lowercase();
+        (0..l.len()).find(|i| item_text(ui, combo, &l.get(*i)).to_lowercase() == wanted)
+    });
+    COMBO_SYNC.with(|c| c.set(true));
+    ui.set(
+        combo,
+        p::SELECTED_INDEX,
+        Value::Int(found.map_or(-1, |i| i as i64)),
+    );
+    COMBO_SYNC.with(|c| c.set(false));
+}
+
+/// An editable combo box shows the selected item's text.
+pub fn on_combo_selection(ui: &mut Ui, combo: NodeId) {
+    if !ui.get_bool(combo, p::IS_EDITABLE) || COMBO_SYNC.with(|c| c.get()) {
+        return;
+    }
+    let item = ui.get(combo, p::SELECTED_ITEM);
+    let text = item_text(ui, combo, &item);
+    COMBO_SYNC.with(|c| c.set(true));
+    ui.set(combo, p::TEXT, Value::from(text));
+    COMBO_SYNC.with(|c| c.set(false));
 }

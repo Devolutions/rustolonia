@@ -340,6 +340,31 @@ fn walk(ui: &Ui, root: Value, path: &Path) -> Option<Value> {
     Some(current)
 }
 
+/// Applies a member binding (`DisplayMemberBinding`, `SelectedValueBinding`,
+/// `ValueMemberBinding`) to an item: a stored `Binding` or a path string.
+/// Without one the item itself is the value.
+pub fn member_value(ui: &Ui, member_binding: &Value, item: &Value) -> Value {
+    let path = match member_binding {
+        Value::Any(a) => match a.downcast_ref::<Binding>() {
+            Some(b) => b.path.clone(),
+            None => return item.clone(),
+        },
+        Value::Str(s) if !s.is_empty() => parse_path(s).1,
+        _ => return item.clone(),
+    };
+    let v = walk(ui, item.clone(), &path).unwrap_or(Value::Null);
+    match member_binding {
+        Value::Any(a) => match a
+            .downcast_ref::<Binding>()
+            .and_then(|b| b.converter.clone())
+        {
+            Some(c) => c.convert(&v, &Value::Null),
+            None => v,
+        },
+        _ => v,
+    }
+}
+
 /// Evaluates `b` for `(id, prop)` without storing it.
 pub fn evaluate_detached(ui: &Ui, id: NodeId, prop: Prop, b: &Binding) -> Option<Value> {
     if let Some((parts, conv)) = &b.multi {

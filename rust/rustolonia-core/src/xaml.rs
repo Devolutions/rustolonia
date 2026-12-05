@@ -1071,7 +1071,11 @@ impl<'a> Loader<'a> {
                 "Binding" | "CompiledBinding" | "ReflectionBinding" | "MultiBinding"
             ) {
                 let b = self.binding_from_element(c)?;
-                self.ui.set_binding(node, prop, Rc::new(b));
+                if is_member_binding(prop) {
+                    self.ui.set(node, prop, Value::Any(Rc::new(b)));
+                } else {
+                    self.ui.set_binding(node, prop, Rc::new(b));
+                }
                 return Ok(());
             }
             let v = self.build_object(c, Some(node))?;
@@ -1194,6 +1198,11 @@ impl<'a> Loader<'a> {
 
     /// Sets an attribute string (literal or markup) on `(node, prop)`.
     fn set_attr_value(&mut self, node: NodeId, prop: Prop, raw: &str) -> Result<(), String> {
+        if is_member_binding(prop) && !is_markup(raw) {
+            // A bare path.
+            self.ui.set(node, prop, Value::str(raw));
+            return Ok(());
+        }
         if is_markup(raw) {
             let m = parse_markup(raw).ok_or_else(|| format!("bad markup '{raw}'"))?;
             return self.apply_markup(node, prop, &m);
@@ -1223,7 +1232,12 @@ impl<'a> Loader<'a> {
         match m.name.as_str() {
             "Binding" | "CompiledBinding" | "ReflectionBinding" => {
                 let b = build_binding(m, Some(self))?;
-                self.ui.set_binding(node, prop, Rc::new(b));
+                if is_member_binding(prop) {
+                    // Applied to each item, not bound to this control.
+                    self.ui.set(node, prop, Value::Any(Rc::new(b)));
+                } else {
+                    self.ui.set_binding(node, prop, Rc::new(b));
+                }
             }
             "TemplateBinding" => {
                 let src = m
@@ -2115,4 +2129,12 @@ pub fn log_warn(message: &str) {
 /// Size helpers used by templates authored in Rust.
 pub fn thickness(l: f64, t: f64, r: f64, b: f64) -> Value {
     Value::Thickness(Thickness::new(l, t, r, b))
+}
+
+/// Properties whose binding is applied to each item rather than bound to
+/// the control (`DisplayMemberBinding="{Binding Name}"`).
+fn is_member_binding(prop: Prop) -> bool {
+    prop == p::DISPLAY_MEMBER_BINDING
+        || prop == p::SELECTED_VALUE_BINDING
+        || prop == p::VALUE_MEMBER_BINDING
 }

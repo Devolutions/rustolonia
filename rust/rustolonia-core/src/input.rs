@@ -429,6 +429,44 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
     ui.render_dirty = true;
 }
 
+thread_local! {
+    /// The `TextSearch` term being typed, its items control and when the
+    /// last character came.
+    static SEARCH: RefCell<(Option<NodeId>, String, f64)> = const { RefCell::new((None, String::new(), 0.0)) };
+}
+
+/// Typing into a selecting items control with `IsTextSearchEnabled`
+/// selects the first item starting with what was typed in the last second.
+fn text_search_input(ui: &mut Ui, target: NodeId, text: &str) {
+    if text.chars().all(char::is_control) {
+        return;
+    }
+    let owner = route(ui, target)
+        .into_iter()
+        .find(|n| items::is_selecting(ui.kind(*n)) && ui.get_bool(*n, p::IS_TEXT_SEARCH_ENABLED));
+    let Some(owner) = owner else {
+        return;
+    };
+    let now = crate::platform::animation_time();
+    let term = SEARCH.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.0 != Some(owner) || now - s.2 > 1.0 {
+            s.1.clear();
+        }
+        s.0 = Some(owner);
+        s.1.push_str(text);
+        s.2 = now;
+        s.1.clone()
+    });
+    if items::text_search(ui, owner, &term) {
+        let sel = ui.get_i64(owner, p::SELECTED_INDEX).max(0) as usize;
+        items::scroll_index_into_view(ui, owner, sel);
+        if let Some(c) = items::container_at(ui, owner, sel) {
+            layout::bring_into_view(ui, c);
+        }
+    }
+}
+
 /// Hands the focused text box's `CaretBlinkInterval` (100 ns ticks) to
 /// the platform's caret timer.
 pub fn apply_caret_blink_interval(ui: &Ui, tb: NodeId) {
@@ -1699,6 +1737,19 @@ pub fn key_down(ui: &mut Ui, window: NodeId, args: KeyArgs) -> bool {
                         return true;
                     }
                 }
+                // `WrapSelection`: past either end continues at the other.
+                let new = match new {
+                    Some(i) if ui.get_bool(n, p::WRAP_SELECTION) && count > 0 => {
+                        if k == key::UP && i < 0 {
+                            Some(count - 1)
+                        } else if k == key::DOWN && i >= count {
+                            Some(0)
+                        } else {
+                            Some(i)
+                        }
+                    }
+                    other => other,
+                };
                 if let Some(new) = new {
                     if count > 0 {
                         items::select_index(ui, n, new.clamp(0, count - 1));
@@ -2060,7 +2111,11 @@ pub fn text_input(ui: &mut Ui, window: NodeId, text: &str) {
     };
     let _ = window;
     ui.raise_bubbling(target, "TextInput", EventArgs::Text(text.to_string()));
-    if ui.kind(target) != Kind::TextBox || ui.get_bool(target, p::IS_READ_ONLY) {
+    if ui.kind(target) != Kind::TextBox {
+        text_search_input(ui, target, text);
+        return;
+    }
+    if ui.get_bool(target, p::IS_READ_ONLY) {
         return;
     }
     let filtered: String = text

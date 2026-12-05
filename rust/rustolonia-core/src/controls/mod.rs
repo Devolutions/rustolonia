@@ -90,6 +90,7 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
         },
         p::MINIMUM if kind == Kind::NumericUpDown => Value::Double(f64::MIN),
         p::INCREMENT if kind == Kind::NumericUpDown => Value::Double(1.0),
+        p::IS_TEXT_SEARCH_ENABLED if kind == Kind::ComboBox => Value::Bool(true),
         p::SMALL_CHANGE => Value::Double(1.0),
         p::LARGE_CHANGE => Value::Double(10.0),
         p::CLIP_TO_BOUNDS => match kind {
@@ -228,6 +229,26 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
         }
         p::SELECTED_INDEX | p::SELECTED_ITEM => {
             items::on_selection_property(ui, id, prop, old, new)
+        }
+        p::SELECTED_VALUE if items::is_selecting(kind) => items::on_selected_value(ui, id, new),
+        p::TEXT if kind == Kind::ComboBox => {
+            items::on_combo_text(ui, id, new.as_str().unwrap_or(""));
+        }
+        p::IS_EDITABLE if kind == Kind::ComboBox => {
+            if new.is_truthy() {
+                items::on_combo_selection(ui, id);
+            }
+            ui.node_mut(id).state.header_key = None;
+            ui.invalidate_measure(id);
+        }
+        p::SELECTION_BOX_ITEM_TEMPLATE | p::DISPLAY_MEMBER_BINDING if kind == Kind::ComboBox => {
+            ui.node_mut(id).state.header_key = None;
+            ui.invalidate_measure(id);
+        }
+        p::SELECTED_VALUE_BINDING if items::is_selecting(kind) => {
+            let item = ui.get(id, p::SELECTED_ITEM);
+            let value = items::selected_value_of(ui, id, &item);
+            ui.set(id, p::SELECTED_VALUE, value);
         }
         p::VALUE => {
             if matches!(
