@@ -757,3 +757,61 @@ pub fn text_of_inlines(ui: &Ui, id: NodeId) -> String {
     }
     out
 }
+
+/// The tree view item showing `item` anywhere under `tree`, if realized.
+pub fn tree_container_from_item(ui: &Ui, tree: NodeId, item: &Value) -> Option<NodeId> {
+    let mut stack = vec![tree];
+    while let Some(owner) = stack.pop() {
+        for (it, c) in &ui.node(owner).state.containers {
+            if !ui.exists(*c) {
+                continue;
+            }
+            if it.same(item) || Value::Node(*c).same(item) {
+                return Some(*c);
+            }
+            stack.push(*c);
+        }
+    }
+    None
+}
+
+/// The item a tree view item under `tree` shows.
+pub fn tree_item_from_container(ui: &Ui, tree: NodeId, container: NodeId) -> Option<Value> {
+    let mut stack = vec![tree];
+    while let Some(owner) = stack.pop() {
+        for (it, c) in &ui.node(owner).state.containers {
+            if *c == container {
+                return Some(it.clone());
+            }
+            if ui.exists(*c) {
+                stack.push(*c);
+            }
+        }
+    }
+    None
+}
+
+/// Expands or collapses `item` and every tree view item below it,
+/// realizing children as they open.
+pub fn set_sub_tree_expanded(ui: &mut Ui, item: NodeId, expanded: bool) {
+    let mut stack = vec![item];
+    while let Some(c) = stack.pop() {
+        if !ui.exists(c) {
+            continue;
+        }
+        ui.set(c, p::IS_EXPANDED, Value::Bool(expanded));
+        if expanded {
+            update_items_host(ui, c);
+        }
+        stack.extend(containers(ui, c));
+    }
+}
+
+/// Clears the selection of a selecting items control.
+pub fn unselect_all(ui: &mut Ui, owner: NodeId) {
+    if ui.kind(owner) != Kind::TreeView {
+        ui.set(owner, p::SELECTED_INDEX, Value::Int(-1));
+    }
+    ui.set(owner, p::SELECTED_ITEM, Value::Null);
+    sync_selection(ui, owner);
+}

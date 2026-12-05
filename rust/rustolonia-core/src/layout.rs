@@ -88,6 +88,40 @@ fn trimming(ui: &Ui, id: NodeId) -> Trimming {
     }
 }
 
+/// The height of a text box's floating placeholder: shown above the text
+/// (`UseFloatingPlaceholder`) once there is text.
+pub fn floating_placeholder_height(ui: &Ui, id: NodeId, width: f64) -> f64 {
+    if !ui.get_bool(id, p::USE_FLOATING_PLACEHOLDER) || display_text(ui, id).is_empty() {
+        return 0.0;
+    }
+    match ui.get(id, p::WATERMARK) {
+        Value::Str(w) => {
+            text::layout(
+                &w,
+                &text_style(ui, id),
+                width,
+                false,
+                Trimming::Character,
+                0,
+            )
+            .size
+            .height
+        }
+        _ => 0.0,
+    }
+}
+
+/// The area of a text box (of `size`) its text is laid out in, below any
+/// floating placeholder.
+pub fn text_box_text_area(ui: &Ui, id: NodeId, size: Size) -> Rect {
+    let inset = padding(ui, id).add(border(ui, id));
+    let mut inner = Rect::from_size(size).deflate(inset);
+    let floating = floating_placeholder_height(ui, id, inner.width);
+    inner.y += floating;
+    inner.height = (inner.height - floating).max(0.0);
+    inner
+}
+
 /// The text shown by a `TextBlock` (or `TextBox`, with password masking).
 pub fn display_text(ui: &Ui, id: NodeId) -> String {
     let text = ui.get(id, p::TEXT);
@@ -103,6 +137,7 @@ pub fn display_text(ui: &Ui, id: NodeId) -> String {
             .get(id, p::PASSWORD_CHAR)
             .as_str()
             .and_then(|s| s.chars().next())
+            .filter(|_| !ui.get_bool(id, p::REVEAL_PASSWORD))
         {
             s = std::iter::repeat_n(c, s.chars().count()).collect();
         }
@@ -314,7 +349,9 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             let inner = avail.deflate(inset);
             let layout = text_layout(ui, id, inner.width);
             let mut s = layout.size;
-            s.height = s.height.max(layout.line_height);
+            let min_lines = ui.get_i64(id, p::MIN_LINES).max(1) as f64;
+            s.height = s.height.max(layout.line_height * min_lines);
+            s.height += floating_placeholder_height(ui, id, inner.width);
             s.width = s.width.max(8.0);
             if display_text(ui, id).is_empty() {
                 let wm = ui.get(id, p::WATERMARK);
@@ -837,6 +874,7 @@ fn grid(ui: &mut Ui, id: NodeId, size: Size, arranging: bool) -> Size {
         };
         let col_pos = positions(&col_sizes, cs);
         let row_pos = positions(&row_sizes, rsp);
+        ui.node_mut(id).state.grid_offsets = (col_pos.clone(), row_pos.clone());
         for (c, (r, col, rs, csn)) in cells {
             let x = col_pos[col];
             let y = row_pos[r];
@@ -1494,18 +1532,49 @@ fn arrange_scroll(ui: &mut Ui, id: NodeId, size: Size) {
             extent.height.max(viewport.height)
         },
     );
-    for c in visible_children(ui, id) {
-        arrange(
-            ui,
-            c,
-            Rect::new(
-                pad.left - offset.x,
-                pad.top - offset.y,
-                child_size.width,
-                child_size.height,
-            ),
-        );
+    let place = |ui: &mut Ui, offset: Point| {
+        for c in visible_children(ui, id) {
+            arrange(
+                ui,
+                c,
+                Rect::new(
+                    pad.left - offset.x,
+                    pad.top - offset.y,
+                    child_size.width,
+                    child_size.height,
+                ),
+            );
+        }
+    };
+    place(ui, offset);
+    // Scroll anchoring: keep the anchor where it was in the viewport when
+    // content above it changes size (not at the start, as in Avalonia).
+    if let Some((anchor, before)) = ui.node(id).state.anchor {
+        if ui.exists(anchor) && ui.is_ancestor_or_self(id, anchor) && offset != Point::default() {
+            let r = relative_bounds(ui, anchor, id);
+            let now = Point::new(r.x + offset.x - pad.left, r.y + offset.y - pad.top);
+            let (dx, dy) = (now.x - before.x, now.y - before.y);
+            if dx != 0.0 || dy != 0.0 {
+                let adjusted = Point::new(
+                    if h_vis == 0 {
+                        0.0
+                    } else {
+                        (offset.x + dx).clamp(0.0, max_x)
+                    },
+                    if v_vis == 0 {
+                        0.0
+                    } else {
+                        (offset.y + dy).clamp(0.0, max_y)
+                    },
+                );
+                if adjusted != offset {
+                    offset = adjusted;
+                    place(ui, offset);
+                }
+            }
+        }
     }
+    choose_anchor(ui, id, pad, offset, viewport);
     let st = &mut ui.node_mut(id).state;
     let changed = st.offset != offset || st.viewport != viewport;
     st.offset = offset;
@@ -1525,6 +1594,43 @@ fn arrange_scroll(ui: &mut Ui, id: NodeId, size: Size) {
     }
     if !ui.get(id, p::EXTENT).same(&Value::Size(extent)) {
         ui.set(id, p::EXTENT, Value::Size(extent));
+    }
+}
+
+/// Picks the registered anchor candidate nearest the top of the viewport
+/// and remembers where it is in the content.
+fn choose_anchor(ui: &mut Ui, sv: NodeId, pad: Thickness, offset: Point, viewport: Size) {
+    let candidates = ui.node(sv).state.anchor_candidates.clone();
+    let mut best: Option<(f64, NodeId, Point)> = None;
+    for c in candidates {
+        if !ui.exists(c) || c == sv || !ui.is_ancestor_or_self(sv, c) {
+            continue;
+        }
+        let r = relative_bounds(ui, c, sv);
+        let (top, left) = (r.y - pad.top, r.x - pad.left);
+        let visible = top + r.height > 0.0
+            && top < viewport.height
+            && left + r.width > 0.0
+            && left < viewport.width;
+        if !visible {
+            continue;
+        }
+        let distance = top.abs();
+        if best.is_none_or(|(d, _, _)| distance < d) {
+            best = Some((distance, c, Point::new(left + offset.x, top + offset.y)));
+        }
+    }
+    ui.node_mut(sv).state.anchor = best.map(|(_, c, at)| (c, at));
+}
+
+/// `ScrollViewer.RegisterAnchorCandidate` / `UnregisterAnchorCandidate`.
+pub fn set_anchor_candidate(ui: &mut Ui, sv: NodeId, element: NodeId, add: bool) {
+    let st = &mut ui.node_mut(sv).state;
+    st.anchor_candidates.retain(|c| *c != element);
+    if add {
+        st.anchor_candidates.push(element);
+    } else if st.anchor.is_some_and(|(a, _)| a == element) {
+        st.anchor = None;
     }
 }
 

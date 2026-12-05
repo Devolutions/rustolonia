@@ -268,6 +268,71 @@ pub fn rounded_rect(r: Rect, cr: CornerRadius) -> Option<tiny_skia::Path> {
     pb.finish()
 }
 
+/// Avalonia's `BitmapBlendingMode` as a tiny-skia blend mode.
+fn blend_mode(mode: i64) -> tiny_skia::BlendMode {
+    use tiny_skia::BlendMode as B;
+    match mode {
+        2 => B::Source,
+        3 => B::Destination,
+        4 => B::DestinationOver,
+        5 => B::SourceIn,
+        6 => B::DestinationIn,
+        7 => B::SourceOut,
+        8 => B::DestinationOut,
+        9 => B::SourceAtop,
+        10 => B::DestinationAtop,
+        11 => B::Xor,
+        12 => B::Plus,
+        13 => B::Screen,
+        14 => B::Overlay,
+        15 => B::Darken,
+        16 => B::Lighten,
+        17 => B::ColorDodge,
+        18 => B::ColorBurn,
+        19 => B::HardLight,
+        20 => B::SoftLight,
+        21 => B::Difference,
+        22 => B::Exclusion,
+        23 => B::Multiply,
+        24 => B::Hue,
+        25 => B::Saturation,
+        26 => B::Color,
+        27 => B::Luminosity,
+        // Unspecified and SourceOver.
+        _ => B::SourceOver,
+    }
+}
+
+/// `BackgroundSizing` values.
+const BACKGROUND_INNER: i64 = 0;
+const BACKGROUND_OUTER: i64 = 1;
+const BACKGROUND_CENTER: i64 = 2;
+
+/// Corner radii of a rectangle inset by `factor` of the border thickness.
+fn inset_radius(cr: CornerRadius, t: Thickness, factor: f64) -> CornerRadius {
+    CornerRadius {
+        top_left: (cr.top_left - t.left.max(t.top) * factor).max(0.0),
+        top_right: (cr.top_right - t.right.max(t.top) * factor).max(0.0),
+        bottom_right: (cr.bottom_right - t.right.max(t.bottom) * factor).max(0.0),
+        bottom_left: (cr.bottom_left - t.left.max(t.bottom) * factor).max(0.0),
+    }
+}
+
+/// The `BackgroundSizing` a box uses: its own, or (for the root of a
+/// control template) the templated control's, as the Fluent templates bind it.
+fn background_sizing(ui: &Ui, id: NodeId) -> i64 {
+    if !ui.has_local(id, p::BACKGROUND_SIZING)
+        && ui.get_set_value(id, p::BACKGROUND_SIZING).is_none()
+    {
+        if let Some(tp) = ui.node(id).templated_parent {
+            if ui.node(tp).state.template_root == Some(id) {
+                return ui.get_i64(tp, p::BACKGROUND_SIZING);
+            }
+        }
+    }
+    ui.get_i64(id, p::BACKGROUND_SIZING)
+}
+
 fn deflate_radius(cr: CornerRadius, t: Thickness) -> CornerRadius {
     CornerRadius {
         top_left: (cr.top_left - t.left.max(t.top) / 2.0).max(0.0),
@@ -363,11 +428,42 @@ impl Renderer<'_> {
         cr: CornerRadius,
         state: &State,
     ) {
+        self.draw_box_sized(size, bg, border_brush, bt, cr, BACKGROUND_OUTER, state);
+    }
+
+    /// A background and border; `sizing` is Avalonia's `BackgroundSizing`:
+    /// how far under the border the background reaches.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_box_sized(
+        &mut self,
+        size: Size,
+        bg: Option<Brush>,
+        border_brush: Option<Brush>,
+        bt: Thickness,
+        cr: CornerRadius,
+        sizing: i64,
+        state: &State,
+    ) {
         let outer = Rect::from_size(size);
         if let Some(bg) = bg {
-            if let (Some(path), Some(paint)) =
-                (rounded_rect(outer, cr), paint_for(&bg, outer, state.alpha))
-            {
+            let has_border = border_brush.is_some() && !bt.is_zero();
+            let (area, radius) = match sizing {
+                BACKGROUND_INNER if has_border => (outer.deflate(bt), inset_radius(cr, bt, 1.0)),
+                BACKGROUND_CENTER if has_border => (
+                    outer.deflate(Thickness::new(
+                        bt.left / 2.0,
+                        bt.top / 2.0,
+                        bt.right / 2.0,
+                        bt.bottom / 2.0,
+                    )),
+                    inset_radius(cr, bt, 0.5),
+                ),
+                _ => (outer, cr),
+            };
+            if let (Some(path), Some(paint)) = (
+                rounded_rect(area, radius),
+                paint_for(&bg, outer, state.alpha),
+            ) {
                 self.fill_path(&path, &paint, state, FillRule::Winding);
             }
         }
@@ -688,7 +784,8 @@ impl Renderer<'_> {
             | Kind::Spinner
             | Kind::SplitView => {
                 let (bg, bb, bt, cr) = box_props();
-                self.draw_box(size, bg, bb, bt, cr, state);
+                let sizing = background_sizing(ui, id);
+                self.draw_box_sized(size, bg, bb, bt, cr, sizing, state);
             }
             Kind::Panel
             | Kind::StackPanel
@@ -713,6 +810,9 @@ impl Renderer<'_> {
             }
             Kind::Window => {}
             _ => {}
+        }
+        if kind == Kind::Grid && ui.get_bool(id, p::SHOW_GRID_LINES) {
+            self.draw_grid_lines(id, size, state);
         }
         match kind {
             Kind::TextBlock => self.draw_text_block(id, size, state),
@@ -863,6 +963,7 @@ impl Renderer<'_> {
         let align = ui.get_i64(id, p::TEXT_ALIGNMENT);
         // SelectableTextBlock selection.
         let s = &ui.node(id).state;
+        let mut selected_rects = Vec::new();
         if let Some(anchor) = s.selection_anchor.filter(|a| *a != s.caret) {
             let (a, b) = (anchor.min(s.caret), anchor.max(s.caret));
             let (ba, bb) = (
@@ -882,7 +983,9 @@ impl Renderer<'_> {
                         .with_alpha_factor(0.4)
                 });
             for r in layout.range_rects(ba, bb) {
-                self.fill_rect(r.translate(x0, inner.y), sel, state);
+                let r = r.translate(x0, inner.y);
+                self.fill_rect(r, sel, state);
+                selected_rects.push(r);
             }
         }
         if layout.lines.len() <= 1 {
@@ -941,6 +1044,24 @@ impl Renderer<'_> {
                 self.fill_rect(Rect::new(inner.x, y, line.width, 1.0), fg, state);
             }
         }
+        // Selected text in `SelectionForegroundBrush`, clipped to the selection.
+        if let Some(sel_fg) = ui.get_brush(id, p::SELECTION_FOREGROUND_BRUSH) {
+            let x = match align {
+                1 if layout.lines.len() <= 1 => inner.x + (inner.width - layout.size.width) / 2.0,
+                2 | 4 if layout.lines.len() <= 1 => inner.x + inner.width - layout.size.width,
+                _ => inner.x,
+            };
+            for r in &selected_rects {
+                let mut clipped = state.clone();
+                self.push_clip(&mut clipped, *r, CornerRadius::default());
+                self.draw_text(
+                    &layout,
+                    Point::new(x, inner.y),
+                    sel_fg.approx_color(),
+                    &clipped,
+                );
+            }
+        }
     }
 
     fn draw_text_box(&mut self, id: NodeId, size: Size, state: &State) {
@@ -968,7 +1089,26 @@ impl Renderer<'_> {
             );
         }
         let inset = ui.get_thickness(id, p::PADDING).add(bt);
-        let inner = Rect::from_size(size).deflate(inset);
+        let inner = layout::text_box_text_area(ui, id, size);
+        let floating = inner.y - inset.top;
+        if floating > 0.0 {
+            // The floating placeholder, above the text.
+            if let Value::Str(w) = ui.get(id, p::WATERMARK) {
+                let l = text::layout(
+                    &w,
+                    &text_style(ui, id),
+                    inner.width,
+                    false,
+                    text::Trimming::Character,
+                    0,
+                );
+                let c = ui
+                    .get_brush(id, p::PLACEHOLDER_FOREGROUND)
+                    .map(|b| b.approx_color())
+                    .unwrap_or_else(|| self.foreground(id));
+                self.draw_text(&l, Point::new(inner.x, inset.top), c, state);
+            }
+        }
         let mut st = state.clone();
         self.push_clip(&mut st, inner, CornerRadius::default());
         let text = display_text(ui, id);
@@ -1005,16 +1145,25 @@ impl Renderer<'_> {
                     "SystemControlPageTextBaseMediumBrush",
                     Color::rgba(0, 0, 0, 0x99),
                 );
-                let fg = self.foreground(id);
-                let c = Color::rgba(fg.r, fg.g, fg.b, (c.a as f64 * 0.6).max(90.0) as u8);
+                let c = match ui.get_brush(id, p::PLACEHOLDER_FOREGROUND) {
+                    // Fluent's TextControlPlaceholderOpacity.
+                    Some(b) => b.approx_color().with_alpha_factor(0.6),
+                    None => {
+                        let fg = self.foreground(id);
+                        Color::rgba(fg.r, fg.g, fg.b, (c.a as f64 * 0.6).max(90.0) as u8)
+                    }
+                };
                 self.draw_text(&l, origin, c, &st);
             }
         }
-        // Selection.
+        // Selection: while focused, or kept after focus moves on
+        // (`IsInactiveSelectionHighlightEnabled`).
         let s = &ui.node(id).state;
+        let show_selection = focused || ui.get_bool(id, p::IS_INACTIVE_SELECTION_HIGHLIGHT_ENABLED);
+        let mut selected_rects = Vec::new();
         if let Some(anchor) = s.selection_anchor {
             let (a, b) = (anchor.min(s.caret), anchor.max(s.caret));
-            if a != b && focused {
+            if a != b && show_selection {
                 let (ba, bb2) = (text::byte_of_char(&text, a), text::byte_of_char(&text, b));
                 let sel = ui
                     .get_brush(id, p::SELECTION_BRUSH)
@@ -1024,12 +1173,23 @@ impl Renderer<'_> {
                             .with_alpha_factor(0.4)
                     });
                 for r in layout.range_rects(ba, bb2) {
-                    self.fill_rect(r.translate(origin.x, origin.y), sel, &st);
+                    let r = r.translate(origin.x, origin.y);
+                    self.fill_rect(r, sel, &st);
+                    selected_rects.push(r);
                 }
             }
         }
         let fg = self.foreground(id);
         self.draw_text(&layout, origin, fg, &st);
+        // Selected text in `SelectionForegroundBrush`: drawn again, clipped
+        // to the selection.
+        if let Some(sel_fg) = ui.get_brush(id, p::SELECTION_FOREGROUND_BRUSH) {
+            for r in &selected_rects {
+                let mut clipped = st.clone();
+                self.push_clip(&mut clipped, *r, CornerRadius::default());
+                self.draw_text(&layout, origin, sel_fg.approx_color(), &clipped);
+            }
+        }
         // IME composition: underlined at the caret.
         let mut caret_extra = 0;
         if let Some((pre, cursor)) = &ui.node(id).state.preedit {
@@ -1067,6 +1227,35 @@ impl Renderer<'_> {
         }
     }
 
+    /// `Grid.ShowGridLines`: Avalonia's alternating yellow and blue dashes
+    /// between columns and rows.
+    fn draw_grid_lines(&mut self, id: NodeId, size: Size, state: &State) {
+        let (cols, rows) = self.ui.node(id).state.grid_offsets.clone();
+        let mut pb = PathBuilder::new();
+        for x in cols.iter().skip(1) {
+            pb.move_to(*x as f32, 0.0);
+            pb.line_to(*x as f32, size.height as f32);
+        }
+        for y in rows.iter().skip(1) {
+            pb.move_to(0.0, *y as f32);
+            pb.line_to(size.width as f32, *y as f32);
+        }
+        let Some(path) = pb.finish() else {
+            return;
+        };
+        for (color, offset) in [
+            (Color::rgb(0xFF, 0xFF, 0), 0.0),
+            (Color::rgb(0, 0, 0xFF), 4.0),
+        ] {
+            let stroke = Stroke {
+                width: 1.0,
+                dash: tiny_skia::StrokeDash::new(vec![4.0, 4.0], offset),
+                ..Stroke::default()
+            };
+            self.stroke_path(&path, &solid_paint(color, state.alpha), &stroke, state);
+        }
+    }
+
     fn draw_image(&mut self, id: NodeId, size: Size, state: &State) {
         let ui = self.ui;
         let Value::Image(img) = ui.get(id, p::SOURCE) else {
@@ -1085,7 +1274,7 @@ impl Renderer<'_> {
         let paint = PixmapPaint {
             opacity: state.alpha,
             quality: tiny_skia::FilterQuality::Bilinear,
-            ..PixmapPaint::default()
+            blend_mode: blend_mode(ui.get_i64(id, p::BLEND_MODE)),
         };
         let mut st = state.clone();
         self.push_clip(&mut st, Rect::from_size(size), CornerRadius::default());
@@ -1260,6 +1449,13 @@ impl Renderer<'_> {
             if let Some(paint) = paint_for(&fill, bounds, state.alpha) {
                 let rule = match ui.get(id, p::DATA) {
                     Value::Geometry(g) if g.even_odd => FillRule::EvenOdd,
+                    Value::Geometry(_) => FillRule::Winding,
+                    // Polygon and Polyline: their FillRule (EvenOdd by default).
+                    _ if matches!(kind, Kind::Polygon | Kind::Polyline)
+                        && ui.get_i64(id, p::FILL_RULE) == 0 =>
+                    {
+                        FillRule::EvenOdd
+                    }
                     _ => FillRule::Winding,
                 };
                 self.fill_path(&path, &paint, state, rule);
@@ -1270,6 +1466,7 @@ impl Renderer<'_> {
                 if let Some(paint) = paint_for(&sb, bounds, state.alpha) {
                     let mut stroke = Stroke {
                         width: st as f32,
+                        miter_limit: ui.get_f64(id, p::STROKE_MITER_LIMIT).max(1.0) as f32,
                         ..Stroke::default()
                     };
                     stroke.line_cap = match ui.get_i64(id, p::STROKE_LINE_CAP) {
@@ -1286,7 +1483,9 @@ impl Renderer<'_> {
                         if let Some(d) = a.downcast_ref::<Vec<f64>>() {
                             let dashes: Vec<f32> = d.iter().map(|v| (*v * st) as f32).collect();
                             if dashes.len() >= 2 && dashes.len() % 2 == 0 {
-                                stroke.dash = tiny_skia::StrokeDash::new(dashes, 0.0);
+                                // Avalonia scales the dash offset by the thickness too.
+                                let offset = (ui.get_f64(id, p::STROKE_DASH_OFFSET) * st) as f32;
+                                stroke.dash = tiny_skia::StrokeDash::new(dashes, offset);
                             }
                         }
                     }

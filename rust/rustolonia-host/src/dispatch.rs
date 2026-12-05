@@ -520,9 +520,53 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
         "focus"
         | "focus_with_navigation_method_and_key_modifiers"
         | "focus_with_navigation_method" => {
-            with_host_ui(|ui| rustolonia_core::input::set_focus(ui, Some(n)));
+            // NavigationMethod.Tab (1) and Directional (2) show the focus
+            // adorner, like keyboard focus.
+            let keyboard =
+                matches!(args.first(), Some(a) if member != "focus" && matches!(a.i32(), 1 | 2));
+            let focused = with_host_ui(|ui| rustolonia_core::input::try_focus(ui, n, keyboard));
             if let Some(Arg::OutI32(p)) = args.last() {
-                out(*p, 1);
+                out(*p, i32::from(focused));
+            }
+            ok
+        }
+        "unselect_all" => {
+            with_host_ui(|ui| rustolonia_core::controls::items::unselect_all(ui, n));
+            list_of(n, props::p::SELECTED_ITEMS).clear();
+            ok
+        }
+        "expand_sub_tree_with_tree_view_item" | "collapse_sub_tree_with_tree_view_item" => {
+            if let Some(item) = node_of(args[0].ptr()) {
+                let expand = member.starts_with("expand");
+                with_host_ui(|ui| {
+                    rustolonia_core::controls::items::set_sub_tree_expanded(ui, item, expand)
+                });
+            }
+            ok
+        }
+        "tree_container_from_item_with_object" => {
+            let item = convert::variant_to_value(&args[0].variant());
+            let c = with_host_ui(|ui| {
+                rustolonia_core::controls::items::tree_container_from_item(ui, n, &item)
+            });
+            write_value("", &args[1], &c.map(Value::Node).unwrap_or(Value::Null));
+            ok
+        }
+        "tree_item_from_container_with_control" => {
+            let item = node_of(args[0].ptr())
+                .and_then(|c| {
+                    with_host_ui(|ui| {
+                        rustolonia_core::controls::items::tree_item_from_container(ui, n, c)
+                    })
+                })
+                .unwrap_or(Value::Null);
+            write_value("", &args[1], &item);
+            ok
+        }
+        "register_anchor_candidate_with_control" | "unregister_anchor_candidate_with_control" => {
+            if let Some(c) = node_of(args[0].ptr()) {
+                let add = member.starts_with("register");
+                with_host_ui(|ui| rustolonia_core::layout::set_anchor_candidate(ui, n, c, add));
             }
             ok
         }

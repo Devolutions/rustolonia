@@ -1237,3 +1237,158 @@ pub mod valign {
     pub const CENTER: i64 = 2;
     pub const BOTTOM: i64 = 3;
 }
+
+// Enums of the members the parity probe found missing.
+enum_def!(FILL_RULE, "FillRule", [("EvenOdd", 0), ("NonZero", 1)]);
+enum_def!(
+    BACKGROUND_SIZING,
+    "BackgroundSizing",
+    [
+        ("InnerBorderEdge", 0),
+        ("OuterBorderEdge", 1),
+        ("CenterBorder", 2)
+    ]
+);
+enum_def!(
+    BITMAP_BLENDING_MODE,
+    "BitmapBlendingMode",
+    [
+        ("Unspecified", 0),
+        ("SourceOver", 1),
+        ("Source", 2),
+        ("Destination", 3),
+        ("DestinationOver", 4),
+        ("SourceIn", 5),
+        ("DestinationIn", 6),
+        ("SourceOut", 7),
+        ("DestinationOut", 8),
+        ("SourceAtop", 9),
+        ("DestinationAtop", 10),
+        ("Xor", 11),
+        ("Plus", 12),
+        ("Screen", 13),
+        ("Overlay", 14),
+        ("Darken", 15),
+        ("Lighten", 16),
+        ("ColorDodge", 17),
+        ("ColorBurn", 18),
+        ("HardLight", 19),
+        ("SoftLight", 20),
+        ("Difference", 21),
+        ("Exclusion", 22),
+        ("Multiply", 23),
+        ("Hue", 24),
+        ("Saturation", 25),
+        ("Color", 26),
+        ("Luminosity", 27)
+    ]
+);
+enum_def!(
+    FLYOUT_SHOW_MODE,
+    "FlyoutShowMode",
+    [
+        ("Standard", 0),
+        ("Transient", 1),
+        ("TransientWithDismissOnPointerMoveAway", 2)
+    ]
+);
+enum_def!(
+    GRID_RESIZE_BEHAVIOR,
+    "GridResizeBehavior",
+    [
+        ("BasedOnAlignment", 0),
+        ("CurrentAndNext", 1),
+        ("PreviousAndCurrent", 2),
+        ("PreviousAndNext", 3)
+    ]
+);
+enum_def!(
+    SNAP_POINTS_TYPE,
+    "SnapPointsType",
+    [("None", 0), ("Mandatory", 1), ("MandatorySingle", 2)]
+);
+enum_def!(
+    SNAP_POINTS_ALIGNMENT,
+    "SnapPointsAlignment",
+    [("Near", 0), ("Center", 1), ("Far", 2)]
+);
+enum_def!(
+    SPLIT_VIEW_PANE_PLACEMENT,
+    "SplitViewPanePlacement",
+    [("Left", 0), ("Right", 1), ("Top", 2), ("Bottom", 3)]
+);
+enum_def!(
+    WINDOW_CLOSING_BEHAVIOR,
+    "WindowClosingBehavior",
+    [("OwnerAndChildWindows", 0), ("OwnerWindowOnly", 1)]
+);
+enum_def!(
+    ACCESSIBILITY_VIEW,
+    "AccessibilityView",
+    [("Default", 0), ("Raw", 1), ("Control", 2), ("Content", 3)]
+);
+enum_def!(
+    IS_OFFSCREEN_BEHAVIOR,
+    "IsOffscreenBehavior",
+    [
+        ("Default", 0),
+        ("Onscreen", 1),
+        ("Offscreen", 2),
+        ("FromClip", 3)
+    ]
+);
+enum_def!(
+    AUTOMATION_LIVE_SETTING,
+    "AutomationLiveSetting",
+    [("Off", 0), ("Polite", 1), ("Assertive", 2)]
+);
+enum_def!(
+    POPUP_ANCHOR,
+    "PopupAnchor",
+    flags,
+    [
+        ("None", 0),
+        ("Top", 1),
+        ("Bottom", 2),
+        ("VerticalMask", 3),
+        ("Left", 4),
+        ("TopLeft", 5),
+        ("BottomLeft", 6),
+        ("Right", 8),
+        ("TopRight", 9),
+        ("BottomRight", 10),
+        ("HorizontalMask", 12),
+        ("AllMask", 15)
+    ]
+);
+enum_def!(
+    POPUP_GRAVITY,
+    "PopupGravity",
+    flags,
+    [
+        ("None", 0),
+        ("Top", 1),
+        ("Bottom", 2),
+        ("Left", 4),
+        ("TopLeft", 5),
+        ("BottomLeft", 6),
+        ("Right", 8),
+        ("TopRight", 9),
+        ("BottomRight", 10)
+    ]
+);
+enum_def!(
+    POPUP_CONSTRAINT_ADJUSTMENT,
+    "PopupPositionerConstraintAdjustment",
+    flags,
+    [
+        ("None", 0),
+        ("SlideX", 1),
+        ("SlideY", 2),
+        ("FlipX", 4),
+        ("FlipY", 8),
+        ("ResizeX", 16),
+        ("ResizeY", 32),
+        ("All", 63)
+    ]
+);

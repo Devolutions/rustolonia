@@ -186,6 +186,13 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
         p::IS_PANE_OPEN => {
             ui.set_pseudo(id, pseudo::OPEN, new.is_truthy());
         }
+        // Avalonia's LayoutTransformControl.UseRenderTransform: a render
+        // transform set while it is on becomes the layout transform.
+        p::RENDER_TRANSFORM
+            if kind == Kind::LayoutTransform && ui.get_bool(id, p::USE_RENDER_TRANSFORM) =>
+        {
+            ui.set(id, p::LAYOUT_TRANSFORM, new.clone());
+        }
         p::ORIENTATION => {
             let horizontal = new.as_i64() == Some(0);
             ui.set_pseudo(id, pseudo::HORIZONTAL, horizontal);
@@ -202,7 +209,22 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
                     st.selection_anchor = None;
                 }
             }
+            crate::input::sync_box_selection(ui, id);
             ui.raise(id, "TextChanged", EventArgs::None);
+        }
+        p::CARET_INDEX | p::SELECTION_START | p::SELECTION_END | p::SELECTED_TEXT
+            if kind == Kind::TextBox =>
+        {
+            crate::input::text_box_selection_changed(ui, id, prop, new);
+        }
+        p::CARET_BLINK_INTERVAL if ui.focus == Some(id) => {
+            crate::input::apply_caret_blink_interval(ui, id);
+            crate::platform::reset_caret_blink();
+        }
+        p::IS_UNDO_ENABLED if kind == Kind::TextBox && !new.is_truthy() => {
+            let st = &mut ui.node_mut(id).state;
+            st.undo.clear();
+            st.redo.clear();
         }
         p::SELECTED_INDEX | p::SELECTED_ITEM => {
             items::on_selection_property(ui, id, prop, old, new)

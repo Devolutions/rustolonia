@@ -167,11 +167,16 @@ pub struct ControlState {
     pub os_popup: bool,
     pub scroll_x: f64,
     pub undo: Vec<(String, usize)>,
+    pub redo: Vec<(String, usize)>,
     pub caret_visible: bool,
     // scrolling
     pub offset: Point,
     pub extent: Size,
     pub viewport: Size,
+    /// Scroll anchoring: registered candidates, and the chosen anchor with
+    /// its position in the content at the last arrange.
+    pub anchor_candidates: Vec<NodeId>,
+    pub anchor: Option<(NodeId, Point)>,
     // items
     pub items_version: u64,
     pub items_source_ptr: usize,
@@ -206,6 +211,8 @@ pub struct ControlState {
     pub column_widths: Vec<f64>,
     pub grid_cols: Vec<f64>,
     pub grid_rows: Vec<f64>,
+    /// Arranged offsets of a grid's columns and rows (for `ShowGridLines`).
+    pub grid_offsets: (Vec<f64>, Vec<f64>),
     // generic
     pub flag: bool,
     pub timer: Option<u64>,

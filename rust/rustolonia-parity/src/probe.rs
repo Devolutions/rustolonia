@@ -28,7 +28,7 @@ pub struct Env<'a> {
 /// Slots on a projected object that are about its identity, not its state.
 const IDENTITY: &[&str] = &["get_object_id", "get_lifetime_token"];
 
-/// Methods with no arguments the probe does not call: they open windows,
+/// Methods the probe does not call: they open windows or popups,
 /// block, or end the process.
 const UNSAFE_METHODS: &[&str] = &[
     "show",
@@ -651,11 +651,7 @@ impl Env<'_> {
     unsafe fn probe_method(&self, desc: &'static IfaceDesc, slot: &SlotDesc) -> Value {
         let mut entry = Map::new();
         entry.insert("kind".into(), json!("method"));
-        if slot.params.iter().any(|p| p.mode != Mode::Out) {
-            entry.insert("skipped".into(), json!("takes arguments"));
-            return Value::Object(entry);
-        }
-        if slot.params.is_empty() && UNSAFE_METHODS.iter().any(|u| slot.name.starts_with(u)) {
+        if UNSAFE_METHODS.iter().any(|u| slot.name.starts_with(u)) {
             entry.insert("skipped".into(), json!("not called by the probe"));
             return Value::Object(entry);
         }
@@ -663,19 +659,71 @@ impl Env<'_> {
             entry.insert("skipped".into(), json!("no fresh object"));
             return Value::Object(entry);
         };
+        let hints: Vec<Value> = self
+            .ir
+            .member(desc.name, slot.name)
+            .and_then(|m| m.json["parameters"].as_array().cloned())
+            .unwrap_or_default();
+        let replay = self
+            .like
+            .and_then(|l| l["types"][desc.name]["members"][slot.name].get("sent"))
+            .and_then(Value::as_array)
+            .cloned();
+        // Inputs first: one held argument per input parameter.
+        let mut held: Vec<Option<Held>> = Vec::new();
+        let mut sent = Vec::new();
+        let mut inputs = 0;
+        for (i, p) in slot.params.iter().enumerate() {
+            if p.mode == Mode::Out {
+                held.push(None);
+                continue;
+            }
+            let hint = hints.get(i);
+            let v = match replay.as_ref().and_then(|r| r.get(inputs)) {
+                Some(v) => v.clone(),
+                None => method_arg(self, p, hint),
+            };
+            inputs += 1;
+            let Some(h) = self.encode(p, &v) else {
+                entry.insert(
+                    "skipped".into(),
+                    json!(format!("no sample value for {}", p.c_type)),
+                );
+                obj.release();
+                return Value::Object(entry);
+            };
+            held.push(Some(h));
+            sent.push(v);
+        }
         let mut bufs: Vec<Vec<u64>> = slot.params.iter().map(|p| buffer(p.pointee)).collect();
-        let args: Vec<*mut c_void> = bufs.iter_mut().map(|b| b.as_mut_ptr().cast()).collect();
+        let args: Vec<*mut c_void> = slot
+            .params
+            .iter()
+            .zip(held.iter_mut())
+            .zip(bufs.iter_mut())
+            .map(|((p, h), b)| match h {
+                Some(h) => h.arg(p.mode),
+                None => b.as_mut_ptr().cast(),
+            })
+            .collect();
         let hr = obj.call(slot, &args);
         self.note(&mut entry, hr);
-        if hr >= 0 && !slot.params.is_empty() {
+        if !sent.is_empty() {
+            entry.insert("sent".into(), json!(sent));
+        }
+        if hr >= 0 {
             let outs: Vec<Value> = slot
                 .params
                 .iter()
                 .zip(&bufs)
+                .filter(|(p, _)| p.mode == Mode::Out)
                 .map(|(p, b)| self.decode(p.pointee, b.as_ptr().cast(), true))
                 .collect();
-            entry.insert("outputs".into(), json!(outs));
+            if !outs.is_empty() {
+                entry.insert("outputs".into(), json!(outs));
+            }
         }
+        drop(held);
         obj.release();
         Value::Object(entry)
     }
@@ -752,6 +800,40 @@ impl Env<'_> {
         statics.release();
         result.insert("members".into(), json!(members));
         Value::Object(result)
+    }
+}
+
+/// A sensible argument for a method parameter: index 0, an object of the
+/// declared class, the second enum value, `true`.
+unsafe fn method_arg(env: &Env<'_>, p: &abi::ParamDesc, hint: Option<&Value>) -> Value {
+    let kind = hint.and_then(|h| h["kind"].as_str()).unwrap_or("");
+    let managed = hint
+        .and_then(|h| h["managedTypeName"].as_str())
+        .unwrap_or("");
+    if p.mode == Mode::In {
+        if p.pointee == "uint16_t" {
+            return json!("probe");
+        }
+        if env.factory_slot_for(p.pointee).is_some() {
+            return json!({ "class": p.pointee });
+        }
+        // An interface the factory does not make (a notification, a
+        // callback): pass a control when a control will do, else null.
+        return if p.pointee == "IAvnControl" {
+            json!({ "class": "IAvnButton" })
+        } else {
+            Value::Null
+        };
+    }
+    match p.c_type {
+        "int32_t" if kind == "Bool" => json!(1),
+        "int32_t" => match env.ir.enum_of(managed) {
+            Some(e) => json!(next_enum(e, 0)),
+            None => json!(0),
+        },
+        "int64_t" => json!(0),
+        "double" => json!(1.0),
+        _ => env.choose(p, &Value::Null, hint).unwrap_or(Value::Null),
     }
 }
 

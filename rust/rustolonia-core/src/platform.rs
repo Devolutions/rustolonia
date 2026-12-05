@@ -165,6 +165,17 @@ pub fn caret_visible() -> bool {
     CARET_ON.with(|c| c.get())
 }
 
+thread_local! {
+    /// Half the blink period of the focused text box's caret
+    /// (`CaretBlinkInterval`); zero keeps the caret shown.
+    static CARET_INTERVAL: Cell<Duration> = const { Cell::new(Duration::from_millis(500)) };
+}
+
+/// Sets the caret blink interval (from the focused text box).
+pub fn set_caret_blink_interval(interval: Duration) {
+    CARET_INTERVAL.with(|c| c.set(interval));
+}
+
 /// Restarts the caret blink with the caret shown.
 pub fn reset_caret_blink() {
     CARET_ON.with(|c| c.set(true));
@@ -176,8 +187,12 @@ pub fn reset_caret_blink() {
 }
 
 fn schedule_caret() {
+    let interval = CARET_INTERVAL.with(|c| c.get());
+    if interval.is_zero() {
+        return;
+    }
     let id = set_timer(
-        Duration::from_millis(530),
+        interval,
         Box::new(|| {
             let focused_text = tree::with_ui(|ui| {
                 ui.focus

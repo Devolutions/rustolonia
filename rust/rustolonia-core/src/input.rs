@@ -4,7 +4,7 @@
 use crate::controls::{self, items, menu, table};
 use crate::geom::*;
 use crate::layout::{self, absolute_bounds};
-use crate::props::p;
+use crate::props::{p, Prop};
 use crate::text;
 use crate::tree::{modifiers, pseudo, EventArgs, KeyArgs, NodeId, PointerArgs, Ui};
 use crate::types::Kind;
@@ -400,10 +400,17 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
         }
         ui.set(o, p::IS_FOCUSED, Value::Bool(false));
         ui.raise_bubbling(o, "LostFocus", EventArgs::None);
-        if matches!(ui.kind(o), Kind::TextBox | Kind::TextBlock) {
+        let clear = match ui.kind(o) {
+            Kind::TextBox => ui.get_bool(o, p::CLEAR_SELECTION_ON_LOST_FOCUS),
+            Kind::TextBlock => true,
+            _ => false,
+        };
+        if clear {
             ui.node_mut(o).state.selection_anchor = None;
             if ui.kind(o) == Kind::TextBlock {
                 sync_block_selection(ui, o);
+            } else {
+                sync_box_selection(ui, o);
             }
         }
     }
@@ -416,9 +423,29 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
         }
         ui.set(t, p::IS_FOCUSED, Value::Bool(true));
         ui.raise_bubbling(t, "GotFocus", EventArgs::None);
+        apply_caret_blink_interval(ui, t);
         crate::platform::reset_caret_blink();
     }
     ui.render_dirty = true;
+}
+
+/// Hands the focused text box's `CaretBlinkInterval` (100 ns ticks) to
+/// the platform's caret timer.
+pub fn apply_caret_blink_interval(ui: &Ui, tb: NodeId) {
+    if ui.kind(tb) == Kind::TextBox {
+        let ticks = ui.get_i64(tb, p::CARET_BLINK_INTERVAL).max(0) as u64;
+        crate::platform::set_caret_blink_interval(std::time::Duration::from_nanos(ticks * 100));
+    }
+}
+
+/// `Focus()`: focuses `id` when it can take focus (attached, focusable,
+/// enabled and visible) and reports whether it now has it.
+pub fn try_focus(ui: &mut Ui, id: NodeId, keyboard: bool) -> bool {
+    if ui.window_of(id).is_none() || !focusable(ui, id) {
+        return false;
+    }
+    set_focus_ex(ui, Some(id), keyboard);
+    ui.focus == Some(id)
 }
 
 fn focusable(ui: &Ui, id: NodeId) -> bool {
@@ -481,6 +508,7 @@ fn move_focus(ui: &mut Ui, window: NodeId, backwards: bool) {
         let st = &mut ui.node_mut(target).state;
         st.selection_anchor = Some(0);
         st.caret = len;
+        sync_box_selection(ui, target);
     }
 }
 
@@ -803,6 +831,7 @@ fn press_behavior(
                     st.caret = idx;
                     start_drag(ui, n, Drag::TextSelect);
                 }
+                sync_box_selection(ui, n);
                 crate::platform::reset_caret_blink();
                 ui.render_dirty = true;
                 return;
@@ -963,6 +992,7 @@ fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
         Drag::TextSelect => {
             let idx = text_index_at(ui, c, pos);
             ui.node_mut(c).state.caret = idx;
+            sync_box_selection(ui, c);
             ensure_caret_visible(ui, c);
             ui.render_dirty = true;
         }
@@ -2000,10 +2030,7 @@ pub fn caret_rect(ui: &Ui, tb: NodeId) -> Option<Rect> {
         return None;
     }
     let b = layout::absolute_bounds(ui, tb);
-    let inset = ui
-        .get_thickness(tb, p::PADDING)
-        .add(ui.get_thickness(tb, p::BORDER_THICKNESS));
-    let inner = Rect::from_size(b.size()).deflate(inset);
+    let inner = layout::text_box_text_area(ui, tb, b.size());
     let text = layout::display_text(ui, tb);
     let l = layout::text_layout(ui, tb, inner.width);
     let st = &ui.node(tb).state;
@@ -2075,21 +2102,161 @@ fn replace_range(ui: &mut Ui, tb: NodeId, a: usize, b: usize, with: &str) {
     out.extend(insert.iter());
     out.extend(chars[b.min(chars.len())..].iter());
     let new: String = out.into_iter().collect();
+    push_undo(ui, tb, text);
     {
         let st = &mut ui.node_mut(tb).state;
-        st.undo.push((text.clone(), st.caret));
-        if st.undo.len() > 100 {
-            st.undo.remove(0);
-        }
         st.caret = a + insert.len();
         st.selection_anchor = None;
     }
     ui.raise(tb, "TextChanging", EventArgs::None);
     ui.set_from_ui(tb, p::TEXT, Value::from(new));
-    let caret = ui.node(tb).state.caret;
-    ui.set(tb, p::CARET_INDEX, Value::Int(caret as i64));
+    sync_box_selection(ui, tb);
     ensure_caret_visible(ui, tb);
     crate::platform::reset_caret_blink();
+}
+
+/// Records `text` (before an edit) for undo, as `IsUndoEnabled` and
+/// `UndoLimit` allow; an edit drops the redo history.
+fn push_undo(ui: &mut Ui, tb: NodeId, text: String) {
+    if !ui.get_bool(tb, p::IS_UNDO_ENABLED) {
+        return;
+    }
+    let limit = ui.get_i64(tb, p::UNDO_LIMIT);
+    let st = &mut ui.node_mut(tb).state;
+    st.undo.push((text, st.caret));
+    st.redo.clear();
+    // -1 is unlimited.
+    if limit >= 0 {
+        while st.undo.len() > limit as usize {
+            st.undo.remove(0);
+        }
+    }
+    update_undo_state(ui, tb);
+}
+
+/// `CanUndo` and `CanRedo`.
+fn update_undo_state(ui: &mut Ui, tb: NodeId) {
+    let enabled = ui.get_bool(tb, p::IS_UNDO_ENABLED) && !ui.get_bool(tb, p::IS_READ_ONLY);
+    let st = &ui.node(tb).state;
+    let (can_undo, can_redo) = (
+        enabled && !st.undo.is_empty(),
+        enabled && !st.redo.is_empty(),
+    );
+    for (name, v) in [("CanUndo", can_undo), ("CanRedo", can_redo)] {
+        let prop = crate::props::prop(name);
+        if ui.get_bool(tb, prop) != v {
+            ui.set(tb, prop, Value::Bool(v));
+        }
+    }
+}
+
+/// Undoes (or redoes) the last edit of a text box.
+fn undo_redo(ui: &mut Ui, tb: NodeId, redo: bool) {
+    if !ui.get_bool(tb, p::IS_UNDO_ENABLED) {
+        return;
+    }
+    let current = (tb_text(ui, tb), ui.node(tb).state.caret);
+    let st = &mut ui.node_mut(tb).state;
+    let entry = if redo { st.redo.pop() } else { st.undo.pop() };
+    let Some((t, c)) = entry else {
+        return;
+    };
+    if redo {
+        st.undo.push(current);
+    } else {
+        st.redo.push(current);
+    }
+    st.caret = c;
+    st.selection_anchor = None;
+    ui.set_from_ui(tb, p::TEXT, Value::from(t));
+    sync_box_selection(ui, tb);
+    update_undo_state(ui, tb);
+}
+
+/// Mirrors a text box's caret and selection into `CaretIndex`,
+/// `SelectionStart` (the anchor), `SelectionEnd` and `SelectedText`.
+pub fn sync_box_selection(ui: &mut Ui, tb: NodeId) {
+    let text = tb_text(ui, tb);
+    let len = text.chars().count();
+    let st = &ui.node(tb).state;
+    let caret = st.caret.min(len);
+    let anchor = st.selection_anchor.map_or(caret, |a| a.min(len));
+    let selected: String = if anchor == caret {
+        String::new()
+    } else {
+        text.chars()
+            .skip(anchor.min(caret))
+            .take(anchor.max(caret) - anchor.min(caret))
+            .collect()
+    };
+    for (prop, v) in [
+        (p::CARET_INDEX, caret),
+        (p::SELECTION_START, anchor),
+        (p::SELECTION_END, caret),
+    ] {
+        if ui.get_i64(tb, prop) != v as i64 {
+            ui.set(tb, prop, Value::Int(v as i64));
+        }
+    }
+    if ui.get(tb, p::SELECTED_TEXT).as_str() != Some(selected.as_str()) {
+        ui.set(tb, p::SELECTED_TEXT, Value::from(selected));
+    }
+}
+
+/// Avalonia's caret index coercion: within the text, and never between
+/// the `\r` and `\n` of a line break.
+fn coerce_index(text: &[char], value: i64) -> usize {
+    let len = text.len();
+    let v = value.clamp(0, len as i64) as usize;
+    if v > 0 && v < len && text[v - 1] == '\r' && text[v] == '\n' {
+        v + 1
+    } else {
+        v
+    }
+}
+
+/// A programmatic change of a text box's caret, selection or selected
+/// text (`CaretIndex`, `SelectionStart`, `SelectionEnd`, `SelectedText`).
+pub fn text_box_selection_changed(ui: &mut Ui, tb: NodeId, prop: Prop, new: &Value) {
+    let chars: Vec<char> = tb_text(ui, tb).chars().collect();
+    let st = &ui.node(tb).state;
+    let caret = st.caret.min(chars.len());
+    let anchor = st.selection_anchor.unwrap_or(caret);
+    match prop {
+        p::CARET_INDEX => {
+            let v = coerce_index(&chars, new.as_i64().unwrap_or(0));
+            let st = &mut ui.node_mut(tb).state;
+            st.caret = v;
+            st.selection_anchor = None;
+        }
+        p::SELECTION_START => {
+            let v = coerce_index(&chars, new.as_i64().unwrap_or(0));
+            ui.node_mut(tb).state.selection_anchor = (v != caret).then_some(v);
+        }
+        p::SELECTION_END => {
+            let v = coerce_index(&chars, new.as_i64().unwrap_or(0));
+            let st = &mut ui.node_mut(tb).state;
+            st.caret = v;
+            st.selection_anchor = (anchor != v).then_some(anchor);
+        }
+        p::SELECTED_TEXT => {
+            let (a, b) = (anchor.min(caret), anchor.max(caret));
+            let current: String = chars[a..b].iter().collect();
+            let wanted = new.as_str().unwrap_or("");
+            if wanted == current {
+                return;
+            }
+            if wanted.is_empty() {
+                replace_range(ui, tb, a, b, "");
+            } else {
+                insert_text(ui, tb, wanted);
+            }
+        }
+        _ => return,
+    }
+    sync_box_selection(ui, tb);
+    ensure_caret_visible(ui, tb);
+    ui.render_dirty = true;
 }
 
 pub fn insert_text(ui: &mut Ui, tb: NodeId, s: &str) {
@@ -2098,7 +2265,7 @@ pub fn insert_text(ui: &mut Ui, tb: NodeId, s: &str) {
         return;
     }
     let s = if ui.get_bool(tb, p::ACCEPTS_RETURN) {
-        s.replace("\r\n", "\n")
+        s.to_string()
     } else {
         s.replace(['\r', '\n'], "")
     };
@@ -2111,11 +2278,8 @@ pub fn insert_text(ui: &mut Ui, tb: NodeId, s: &str) {
 
 fn text_index_at(ui: &Ui, tb: NodeId, pos: Point) -> usize {
     let local = to_local(ui, tb, pos);
-    let inset = ui
-        .get_thickness(tb, p::PADDING)
-        .add(ui.get_thickness(tb, p::BORDER_THICKNESS));
     let b = ui.node(tb).bounds;
-    let inner = Rect::from_size(b.size()).deflate(inset);
+    let inner = layout::text_box_text_area(ui, tb, b.size());
     let l = layout::text_layout(ui, tb, inner.width);
     let scroll_x = ui.node(tb).state.scroll_x;
     let multiline = l.lines.len() > 1 || ui.get_bool(tb, p::ACCEPTS_RETURN);
@@ -2249,6 +2413,24 @@ fn select_word(ui: &mut Ui, tb: NodeId, idx: usize) {
     st.caret = b;
 }
 
+/// One character back, or over a whole `\r\n` line break.
+fn step_back(chars: &[char], caret: usize) -> usize {
+    if caret >= 2 && chars[caret - 2] == '\r' && chars[caret - 1] == '\n' {
+        caret - 2
+    } else {
+        caret.saturating_sub(1)
+    }
+}
+
+/// One character forward, or over a whole `\r\n` line break.
+fn step_forward(chars: &[char], caret: usize) -> usize {
+    if caret + 1 < chars.len() && chars[caret] == '\r' && chars[caret + 1] == '\n' {
+        caret + 2
+    } else {
+        (caret + 1).min(chars.len())
+    }
+}
+
 fn word_boundary(chars: &[char], from: usize, forward: bool) -> usize {
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut i = from;
@@ -2295,6 +2477,7 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
             st.selection_anchor = None;
         }
         st.caret = to.min(len);
+        sync_box_selection(ui, tb);
         ensure_caret_visible(ui, tb);
         crate::platform::reset_caret_blink();
         ui.render_dirty = true;
@@ -2310,7 +2493,7 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
             let to = if ctrl {
                 word_boundary(&chars, caret, false)
             } else {
-                caret.saturating_sub(1)
+                step_back(&chars, caret)
             };
             move_to(ui, to);
             true
@@ -2325,7 +2508,7 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
             let to = if ctrl {
                 word_boundary(&chars, caret, true)
             } else {
-                (caret + 1).min(len)
+                step_forward(&chars, caret)
             };
             move_to(ui, to);
             true
@@ -2349,7 +2532,7 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
             } else {
                 chars[caret..]
                     .iter()
-                    .position(|c| *c == '\n')
+                    .position(|c| *c == '\n' || *c == '\r')
                     .map(|i| caret + i)
                     .unwrap_or(len)
             };
@@ -2398,7 +2581,7 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
                 let a = if ctrl {
                     word_boundary(&chars, caret, false)
                 } else {
-                    caret - 1
+                    step_back(&chars, caret)
                 };
                 replace_range(ui, tb, a, caret, "");
             }
@@ -2411,14 +2594,18 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
                 let b = if ctrl {
                     word_boundary(&chars, caret, true)
                 } else {
-                    caret + 1
+                    step_forward(&chars, caret)
                 };
                 replace_range(ui, tb, caret, b, "");
             }
             true
         }
         key::ENTER if ui.get_bool(tb, p::ACCEPTS_RETURN) && !read_only => {
-            insert_text(ui, tb, "\n");
+            let new_line = match ui.get(tb, p::NEW_LINE) {
+                Value::Str(s) => s.to_string(),
+                _ => "\n".to_string(),
+            };
+            insert_text(ui, tb, &new_line);
             true
         }
         key::TAB if ui.get_bool(tb, p::ACCEPTS_TAB) && !read_only => {
@@ -2429,6 +2616,7 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
             let st = &mut ui.node_mut(tb).state;
             st.selection_anchor = Some(0);
             st.caret = len;
+            sync_box_selection(ui, tb);
             ui.render_dirty = true;
             true
         }
@@ -2461,12 +2649,11 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
             true
         }
         key::Z if ctrl && !read_only => {
-            if let Some((t, c)) = ui.node_mut(tb).state.undo.pop() {
-                ui.set_from_ui(tb, p::TEXT, Value::from(t));
-                let st = &mut ui.node_mut(tb).state;
-                st.caret = c;
-                st.selection_anchor = None;
-            }
+            undo_redo(ui, tb, shift);
+            true
+        }
+        key::Y if ctrl && !read_only => {
+            undo_redo(ui, tb, true);
             true
         }
         _ => false,
@@ -2495,8 +2682,12 @@ pub fn text_box_command(ui: &mut Ui, tb: NodeId, command: &str) {
         "Undo" => {
             text_box_key(ui, tb, key::Z, modifiers::CONTROL);
         }
+        "Redo" => {
+            text_box_key(ui, tb, key::Y, modifiers::CONTROL);
+        }
         "Clear" => ui.set_from_ui(tb, p::TEXT, Value::str("")),
         _ => {}
     }
+    sync_box_selection(ui, tb);
     ui.render_dirty = true;
 }

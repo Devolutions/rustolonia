@@ -394,6 +394,119 @@ props! {
     // drag and drop
     ALLOW_DROP = "DragDrop.AllowDrop": T::Bool, true, Def::Bool(false);
     LAYOUT_TRANSFORM = "LayoutTransform": T::Transform, false, Def::Null;
+    // shapes, borders and images
+    STROKE_DASH_OFFSET = "StrokeDashOffset": T::Double, false, Def::F64(0.0);
+    STROKE_MITER_LIMIT = "StrokeMiterLimit": T::Double, false, Def::F64(10.0);
+    FILL_RULE = "FillRule": T::Enum(&FILL_RULE), false, Def::Int(0);
+    BACKGROUND_SIZING = "BackgroundSizing": T::Enum(&BACKGROUND_SIZING), false, Def::Int(2);
+    BLEND_MODE = "BlendMode": T::Enum(&BITMAP_BLENDING_MODE), false, Def::Int(0);
+    SHOW_GRID_LINES = "ShowGridLines": T::Bool, false, Def::Bool(false);
+    USE_RENDER_TRANSFORM = "UseRenderTransform": T::Bool, false, Def::Bool(false);
+    // text
+    BASELINE_OFFSET = "BaselineOffset": T::Double, true, Def::F64(0.0);
+    FONT_FEATURES = "FontFeatures": T::Str, true, Def::Null;
+    FONT_VARIATIONS = "FontVariations": T::Str, true, Def::Null;
+    PLACEHOLDER_FOREGROUND = "PlaceholderForeground": T::Brush, false, Def::Null;
+    USE_FLOATING_PLACEHOLDER = "UseFloatingPlaceholder": T::Bool, false, Def::Bool(false);
+    SELECTION_FOREGROUND_BRUSH = "SelectionForegroundBrush": T::Brush, false, Def::Null;
+    CLEAR_SELECTION_ON_LOST_FOCUS = "ClearSelectionOnLostFocus": T::Bool, false, Def::Bool(true);
+    CARET_BLINK_INTERVAL = "CaretBlinkInterval": T::Int, false, Def::Int(5_000_000);
+    IS_INACTIVE_SELECTION_HIGHLIGHT_ENABLED = "IsInactiveSelectionHighlightEnabled": T::Bool, false, Def::Bool(true);
+    IS_UNDO_ENABLED = "IsUndoEnabled": T::Bool, false, Def::Bool(true);
+    UNDO_LIMIT = "UndoLimit": T::Int, false, Def::Int(10);
+    MIN_LINES = "MinLines": T::Int, false, Def::Int(0);
+    NEW_LINE = "NewLine": T::Str, false, Def::Str("\r\n");
+    REVEAL_PASSWORD = "RevealPassword": T::Bool, false, Def::Bool(false);
+    SELECTED_TEXT = "SelectedText": T::Str, false, Def::Str("");
+    // selection
+    IS_TEXT_SEARCH_ENABLED = "IsTextSearchEnabled": T::Bool, false, Def::Bool(false);
+    SELECTED_VALUE = "SelectedValue": T::Object, false, Def::Null;
+    SELECTED_VALUE_BINDING = "SelectedValueBinding": T::Object, false, Def::Null;
+    WRAP_SELECTION = "WrapSelection": T::Bool, false, Def::Bool(false);
+    IS_EDITABLE = "IsEditable": T::Bool, false, Def::Bool(false);
+    SELECTION_BOX_ITEM_TEMPLATE = "SelectionBoxItemTemplate": T::Template, false, Def::Null;
+    // popups and flyouts
+    HORIZONTAL_OFFSET = "HorizontalOffset": T::Double, false, Def::F64(0.0);
+    VERTICAL_OFFSET = "VerticalOffset": T::Double, false, Def::F64(0.0);
+    PLACEMENT_ANCHOR = "PlacementAnchor": T::Enum(&POPUP_ANCHOR), false, Def::Int(0);
+    PLACEMENT_GRAVITY = "PlacementGravity": T::Enum(&POPUP_GRAVITY), false, Def::Int(0);
+    PLACEMENT_CONSTRAINT_ADJUSTMENT = "PlacementConstraintAdjustment": T::Enum(&POPUP_CONSTRAINT_ADJUSTMENT), false, Def::Int(63);
+    PLACEMENT_RECT = "PlacementRect": T::Object, false, Def::Null;
+    CUSTOM_POPUP_PLACEMENT_CALLBACK = "CustomPopupPlacementCallback": T::Object, false, Def::Null;
+    IS_LIGHT_DISMISS_ENABLED = "IsLightDismissEnabled": T::Bool, false, Def::Bool(false);
+    OVERLAY_DISMISS_EVENT_PASS_THROUGH = "OverlayDismissEventPassThrough": T::Bool, false, Def::Bool(false);
+    OVERLAY_INPUT_PASS_THROUGH_ELEMENT = "OverlayInputPassThroughElement": T::Object, false, Def::Null;
+    SHOW_MODE = "ShowMode": T::Enum(&FLYOUT_SHOW_MODE), false, Def::Int(0);
+    INHERITS_TRANSFORM = "InheritsTransform": T::Bool, false, Def::Bool(false);
+    SHOULD_USE_OVERLAY_LAYER = "ShouldUseOverlayLayer": T::Bool, false, Def::Bool(false);
+    TAKES_FOCUS_FROM_NATIVE_CONTROL = "TakesFocusFromNativeControl": T::Bool, false, Def::Bool(true);
+    WINDOW_MANAGER_ADD_SHADOW_HINT = "WindowManagerAddShadowHint": T::Bool, false, Def::Bool(false);
+    STAYS_OPEN_ON_CLICK = "StaysOpenOnClick": T::Bool, false, Def::Bool(false);
+    // tool tips
+    TOOLTIP_IS_OPEN = "ToolTip.IsOpen": T::Bool, false, Def::Bool(false);
+    TOOLTIP_PLACEMENT = "ToolTip.Placement": T::Enum(&PLACEMENT_MODE), false, Def::Int(0);
+    TOOLTIP_HORIZONTAL_OFFSET = "ToolTip.HorizontalOffset": T::Double, false, Def::F64(0.0);
+    TOOLTIP_VERTICAL_OFFSET = "ToolTip.VerticalOffset": T::Double, false, Def::F64(20.0);
+    TOOLTIP_SHOW_DELAY = "ToolTip.ShowDelay": T::Int, false, Def::Int(400);
+    TOOLTIP_BETWEEN_SHOW_DELAY = "ToolTip.BetweenShowDelay": T::Int, false, Def::Int(100);
+    TOOLTIP_SHOW_ON_DISABLED = "ToolTip.ShowOnDisabled": T::Bool, true, Def::Bool(false);
+    TOOLTIP_SERVICE_ENABLED = "ToolTip.ServiceEnabled": T::Bool, true, Def::Bool(true);
+    // grids and panels
+    DRAG_INCREMENT = "DragIncrement": T::Double, false, Def::F64(1.0);
+    KEYBOARD_INCREMENT = "KeyboardIncrement": T::Double, false, Def::F64(10.0);
+    RESIZE_BEHAVIOR = "ResizeBehavior": T::Enum(&GRID_RESIZE_BEHAVIOR), false, Def::Int(0);
+    SHOWS_PREVIEW = "ShowsPreview": T::Bool, false, Def::Bool(false);
+    IS_SHARED_SIZE_SCOPE = "Grid.IsSharedSizeScope": T::Bool, false, Def::Bool(false);
+    ALIGN_LEFT_WITH_PANEL = "RelativePanel.AlignLeftWithPanel": T::Bool, false, Def::Bool(false);
+    ALIGN_RIGHT_WITH_PANEL = "RelativePanel.AlignRightWithPanel": T::Bool, false, Def::Bool(false);
+    ALIGN_TOP_WITH_PANEL = "RelativePanel.AlignTopWithPanel": T::Bool, false, Def::Bool(false);
+    ALIGN_BOTTOM_WITH_PANEL = "RelativePanel.AlignBottomWithPanel": T::Bool, false, Def::Bool(false);
+    ALIGN_HORIZONTAL_CENTER_WITH_PANEL = "RelativePanel.AlignHorizontalCenterWithPanel": T::Bool, false, Def::Bool(false);
+    ALIGN_VERTICAL_CENTER_WITH_PANEL = "RelativePanel.AlignVerticalCenterWithPanel": T::Bool, false, Def::Bool(false);
+    // scrolling
+    BRING_INTO_VIEW_ON_FOCUS_CHANGE = "BringIntoViewOnFocusChange": T::Bool, false, Def::Bool(true);
+    HORIZONTAL_SNAP_POINTS_TYPE = "HorizontalSnapPointsType": T::Enum(&SNAP_POINTS_TYPE), false, Def::Int(0);
+    VERTICAL_SNAP_POINTS_TYPE = "VerticalSnapPointsType": T::Enum(&SNAP_POINTS_TYPE), false, Def::Int(0);
+    HORIZONTAL_SNAP_POINTS_ALIGNMENT = "HorizontalSnapPointsAlignment": T::Enum(&SNAP_POINTS_ALIGNMENT), false, Def::Int(0);
+    VERTICAL_SNAP_POINTS_ALIGNMENT = "VerticalSnapPointsAlignment": T::Enum(&SNAP_POINTS_ALIGNMENT), false, Def::Int(0);
+    ARE_HORIZONTAL_SNAP_POINTS_REGULAR = "AreHorizontalSnapPointsRegular": T::Bool, false, Def::Bool(false);
+    ARE_VERTICAL_SNAP_POINTS_REGULAR = "AreVerticalSnapPointsRegular": T::Bool, false, Def::Bool(false);
+    IS_DEFERRED_SCROLLING_ENABLED = "IsDeferredScrollingEnabled": T::Bool, false, Def::Bool(false);
+    IS_SCROLL_CHAINING_ENABLED = "IsScrollChainingEnabled": T::Bool, false, Def::Bool(true);
+    IS_SCROLL_INERTIA_ENABLED = "IsScrollInertiaEnabled": T::Bool, false, Def::Bool(true);
+    // range and buttons
+    TICKS = "Ticks": T::Doubles, false, Def::Null;
+    CLIP_VALUE_TO_MIN_MAX = "ClipValueToMinMax": T::Bool, false, Def::Bool(false);
+    FORMAT_STRING = "FormatString": T::Str, false, Def::Str("");
+    DELAY = "Delay": T::Int, false, Def::Int(300);
+    INTERVAL = "Interval": T::Int, false, Def::Int(100);
+    ITEM_WIDTH_BOTTOM = "ItemWidthBottom": T::Double, false, Def::F64(70.0);
+    ITEM_WIDTH_RIGHT = "ItemWidthRight": T::Double, false, Def::F64(102.0);
+    ITEM_WIDTH_COLLAPSED = "ItemWidthCollapsed": T::Double, false, Def::F64(42.0);
+    // split views, tabs, switches and tables
+    PANE_BACKGROUND = "PaneBackground": T::Brush, false, Def::Null;
+    PANE_PLACEMENT = "PanePlacement": T::Enum(&SPLIT_VIEW_PANE_PLACEMENT), false, Def::Int(0);
+    PANE_TEMPLATE = "PaneTemplate": T::Template, false, Def::Null;
+    USE_LIGHT_DISMISS_OVERLAY_MODE = "UseLightDismissOverlayMode": T::Bool, false, Def::Bool(false);
+    INDICATOR_TEMPLATE = "IndicatorTemplate": T::Template, false, Def::Null;
+    ICON_TEMPLATE = "IconTemplate": T::Template, false, Def::Null;
+    ON_CONTENT_TEMPLATE = "OnContentTemplate": T::Template, false, Def::Null;
+    OFF_CONTENT_TEMPLATE = "OffContentTemplate": T::Template, false, Def::Null;
+    CAN_USER_RESIZE_COLUMNS = "CanUserResizeColumns": T::Bool, false, Def::Bool(true);
+    CAN_USER_RESIZE = "CanUserResize": T::NullableBool, false, Def::Null;
+    // windows and tray icons
+    CAN_MAXIMIZE = "CanMaximize": T::Bool, false, Def::Bool(true);
+    CAN_MINIMIZE = "CanMinimize": T::Bool, false, Def::Bool(true);
+    CLOSING_BEHAVIOR = "ClosingBehavior": T::Enum(&WINDOW_CLOSING_BEHAVIOR), false, Def::Int(0);
+    EXTEND_CLIENT_AREA_TO_DECORATIONS_HINT = "ExtendClientAreaToDecorationsHint": T::Bool, false, Def::Bool(false);
+    EXTEND_CLIENT_AREA_TITLE_BAR_HEIGHT_HINT = "ExtendClientAreaTitleBarHeightHint": T::Double, false, Def::F64(-1.0);
+    TOOL_TIP_TEXT = "ToolTipText": T::Str, false, Def::Null;
+    // automation
+    AUTOMATION_ID = "AutomationProperties.AutomationId": T::Str, false, Def::Null;
+    AUTOMATION_HELP_TEXT = "AutomationProperties.HelpText": T::Str, false, Def::Null;
+    ACCESSIBILITY_VIEW = "AutomationProperties.AccessibilityView": T::Enum(&ACCESSIBILITY_VIEW), false, Def::Int(0);
+    IS_OFFSCREEN_BEHAVIOR = "AutomationProperties.IsOffscreenBehavior": T::Enum(&IS_OFFSCREEN_BEHAVIOR), false, Def::Int(0);
+    LIVE_SETTING = "AutomationProperties.LiveSetting": T::Enum(&AUTOMATION_LIVE_SETTING), false, Def::Int(0);
 }
 
 pub struct Registry {
