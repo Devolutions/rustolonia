@@ -60,7 +60,13 @@ pub fn render_window(
                 .and_then(|b| b.solid_color())
         })
         .unwrap_or(Color::WHITE);
-    pixmap.fill(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, 255));
+    // Only a transparent window lets its background's alpha through.
+    let alpha = if crate::window_style::is_transparent(window) {
+        bg.a
+    } else {
+        255
+    };
+    pixmap.fill(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, alpha));
     let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
     let mut r = Renderer {
         ui,

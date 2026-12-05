@@ -47,6 +47,7 @@ pub mod tray;
 pub mod tree;
 pub mod types;
 pub mod value;
+pub mod window_style;
 pub mod xaml;
 
 pub use geom::{CornerRadius, Point, Rect, Size, Thickness};

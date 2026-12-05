@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::num::NonZeroU32;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use web_time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -41,6 +42,8 @@ struct NativeWindow {
     title: String,
     can_resize: bool,
     topmost: bool,
+    /// Left out of the taskbar (`ShowInTaskbar` false).
+    skip_taskbar: bool,
     state: i64,
     min_size: (f64, f64),
     icon: usize,
@@ -50,6 +53,9 @@ struct NativeWindow {
     /// popup's origin in that window's coordinates.
     popup_owner: Option<NodeId>,
     popup_offset: Point,
+    /// Hidden by [`hide_window`]: the window stays open and can be shown
+    /// again.
+    hidden: bool,
     /// The AccessKit adapter (main windows).
     a11y: Option<accesskit_winit::Adapter>,
     /// GPU presentation, when available.
@@ -70,6 +76,8 @@ struct Platform {
     pending_show: Vec<NodeId>,
     pending_close: Vec<(NodeId, bool)>,
     pending_activate: Vec<NodeId>,
+    /// `Window.Position` set by the application, in desktop pixels.
+    positions: HashMap<NodeId, PhysicalPosition<i32>>,
     context: Option<softbuffer::Context<Rc<Window>>>,
     timers: BTreeMap<(Instant, u64), ()>,
     timer_tasks: HashMap<u64, Timer>,
@@ -95,6 +103,7 @@ thread_local! {
         pending_show: Vec::new(),
         pending_close: Vec::new(),
         pending_activate: Vec::new(),
+        positions: HashMap::new(),
         context: None,
         timers: BTreeMap::new(),
         timer_tasks: HashMap::new(),
@@ -300,7 +309,24 @@ pub fn post(task: SendTask) {
     wake();
 }
 
+/// Set while a wake-up event is queued, so that at most one is.
+static WAKE_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Makes the event loop run [`pump`] soon.
+///
+/// On the UI thread, inside an event loop callback, nothing needs posting:
+/// `about_to_wait` pumps once the queued messages are handled, and polls
+/// again while work is left. Posting there instead would chain wake-ups
+/// (each pump requests another) and the loop would never be idle, starving
+/// posted window messages such as `WM_CLOSE`. From elsewhere one wake-up
+/// event at a time is queued.
 fn wake() {
+    if check_access() && ACTIVE_LOOP.with(|a| !a.get().is_null()) {
+        return;
+    }
+    if WAKE_PENDING.swap(true, Ordering::AcqRel) {
+        return;
+    }
     if let Some(proxy) = PROXY.get() {
         if let Ok(p) = proxy.lock() {
             let _ = p.send_event(());
@@ -385,6 +411,21 @@ pub fn show_window(window: NodeId) {
             p.pending_show.push(window);
         }
     });
+    // Shown again after hide_window.
+    let unhidden = with_platform(|p| {
+        let w = p.windows.get_mut(p.by_node.get(&window)?)?;
+        if !std::mem::replace(&mut w.hidden, false) {
+            return None;
+        }
+        w.window.set_visible(true);
+        w.window.request_redraw();
+        Some(raw_handle(&w.window))
+    });
+    if let Some(handle) = unhidden {
+        crate::window_style::apply(window, handle);
+    }
+    // Create it now when the event loop is at hand.
+    with_active_loop(realize_windows);
     request_update();
 }
 
@@ -399,8 +440,52 @@ pub fn activate_window(window: NodeId) {
     request_update();
 }
 
+/// Hides a window without closing it (Avalonia's `Window.Hide`): no
+/// Closing or Closed event, and [`show_window`] shows it again.
+pub fn hide_window(window: NodeId) {
+    with_platform(|p| {
+        p.pending_show.retain(|n| *n != window);
+        if let Some(w) = p.by_node.get(&window).and_then(|id| p.windows.get_mut(id)) {
+            w.hidden = true;
+            w.window.set_visible(false);
+        }
+    });
+    request_update();
+}
+
+/// Moves the window's top-left corner to `(x, y)` in desktop pixels
+/// (Avalonia's `Window.Position`). A window without a native window yet is
+/// created there.
+pub fn set_window_position(window: NodeId, x: i32, y: i32) {
+    let position = PhysicalPosition::new(x, y);
+    let native = with_platform(|p| {
+        p.positions.insert(window, position);
+        let id = p.by_node.get(&window)?;
+        p.windows.get(id).map(|w| w.window.clone())
+    });
+    // Outside the borrow: the move reports back to the event loop.
+    if let Some(native) = native {
+        native.set_outer_position(position);
+    }
+}
+
+/// The window's top-left corner in desktop pixels.
+pub fn window_position(window: NodeId) -> (i32, i32) {
+    let live = with_native(window, |w| w.window.outer_position().ok()).flatten();
+    let position = live
+        .or_else(|| with_platform(|p| p.positions.get(&window).copied()))
+        .unwrap_or_default();
+    (position.x, position.y)
+}
+
 pub fn is_window_shown(window: NodeId) -> bool {
-    with_platform(|p| p.by_node.contains_key(&window) || p.pending_show.contains(&window))
+    with_platform(|p| {
+        p.pending_show.contains(&window)
+            || p.by_node
+                .get(&window)
+                .and_then(|id| p.windows.get(id))
+                .is_some_and(|w| !w.hidden)
+    })
 }
 
 fn with_native<R>(window: NodeId, f: impl FnOnce(&NativeWindow) -> R) -> Option<R> {
@@ -412,18 +497,37 @@ fn with_native<R>(window: NodeId, f: impl FnOnce(&NativeWindow) -> R) -> Option<
 
 /// The OS handle of a window (HWND, NSView, X11 window id).
 pub fn native_window_handle(window: NodeId) -> i64 {
+    with_native(window, |w| raw_handle(&w.window)).unwrap_or(0)
+}
+
+fn raw_handle(window: &Window) -> i64 {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match window.window_handle().map(|h| h.as_raw()) {
+        Ok(RawWindowHandle::Win32(h)) => h.hwnd.get() as i64,
+        Ok(RawWindowHandle::AppKit(h)) => h.ns_view.as_ptr() as i64,
+        Ok(RawWindowHandle::Xlib(h)) => h.window as i64,
+        Ok(RawWindowHandle::Xcb(h)) => h.window.get() as i64,
+        Ok(RawWindowHandle::Wayland(h)) => h.surface.as_ptr() as i64,
+        _ => 0,
+    }
+}
+
+/// Makes the window's background show what is behind it (Windows: a
+/// layered window), or opaque again.
+pub fn set_window_transparent(window: NodeId, transparent: bool) {
+    crate::window_style::set_transparent(window, transparent);
     with_native(window, |w| {
-        match w.window.window_handle().map(|h| h.as_raw()) {
-            Ok(RawWindowHandle::Win32(h)) => h.hwnd.get() as i64,
-            Ok(RawWindowHandle::AppKit(h)) => h.ns_view.as_ptr() as i64,
-            Ok(RawWindowHandle::Xlib(h)) => h.window as i64,
-            Ok(RawWindowHandle::Xcb(h)) => h.window.get() as i64,
-            Ok(RawWindowHandle::Wayland(h)) => h.surface.as_ptr() as i64,
-            _ => 0,
-        }
-    })
-    .unwrap_or(0)
+        crate::window_style::apply(window, raw_handle(&w.window));
+        w.window.request_redraw();
+    });
+}
+
+/// Leaves the window out of screen captures (Windows), or puts it back.
+pub fn set_window_excluded_from_capture(window: NodeId, excluded: bool) {
+    crate::window_style::set_excluded_from_capture(window, excluded);
+    with_native(window, |w| {
+        crate::window_style::apply(window, raw_handle(&w.window))
+    });
 }
 
 pub fn set_window_topmost(window: NodeId, topmost: bool) {
@@ -507,10 +611,40 @@ pub fn run(started: Box<dyn FnOnce()>) -> i32 {
 
 struct App;
 
+thread_local! {
+    /// The event loop of the winit callback running now, if any: lets
+    /// [`show_window`] create the native window at once, as Avalonia's
+    /// `Window.Show` does, so its handle is available to the caller.
+    static ACTIVE_LOOP: Cell<*const ActiveEventLoop> = const { Cell::new(std::ptr::null()) };
+}
+
+/// Makes `el` the active event loop until the guard drops.
+struct ActiveLoop(*const ActiveEventLoop);
+
+impl ActiveLoop {
+    fn enter(el: &ActiveEventLoop) -> ActiveLoop {
+        ActiveLoop(ACTIVE_LOOP.with(|a| a.replace(el)))
+    }
+}
+
+impl Drop for ActiveLoop {
+    fn drop(&mut self) {
+        ACTIVE_LOOP.with(|a| a.set(self.0));
+    }
+}
+
+fn with_active_loop<R>(f: impl FnOnce(&ActiveEventLoop) -> R) -> Option<R> {
+    let el = ACTIVE_LOOP.with(|a| a.get());
+    // SAFETY: set only while a winit callback borrowing the loop runs, and
+    // restored when it returns.
+    (!el.is_null()).then(|| f(unsafe { &*el }))
+}
+
 impl ApplicationHandler<()> for App {
     fn new_events(&mut self, _el: &ActiveEventLoop, _cause: StartCause) {}
 
     fn resumed(&mut self, el: &ActiveEventLoop) {
+        let _active = ActiveLoop::enter(el);
         if let Some(theme) = el.system_theme() {
             set_system_theme(theme);
         }
@@ -523,11 +657,14 @@ impl ApplicationHandler<()> for App {
     }
 
     fn user_event(&mut self, el: &ActiveEventLoop, _event: ()) {
+        let _active = ActiveLoop::enter(el);
+        WAKE_PENDING.store(false, Ordering::Release);
         run_posted();
         pump(el);
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let _active = ActiveLoop::enter(el);
         // A popup's window routes input to its owner window, in the owner's
         // coordinates.
         let Some((node, popup_offset)) = with_platform(|p| {
@@ -751,6 +888,7 @@ impl ApplicationHandler<()> for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        let _active = ActiveLoop::enter(el);
         run_posted();
         pump(el);
         if let Some(code) = with_platform(|p| p.exit) {
@@ -769,6 +907,14 @@ impl ApplicationHandler<()> for App {
             let frame = Instant::now() + Duration::from_millis(16);
             deadline = Some(deadline.map_or(frame, |d| d.min(frame)));
             request_redraw_all();
+        }
+        // Work requested while pumping runs on the next turn of the loop,
+        // after the messages that arrived meanwhile.
+        let pending = with_platform(|p| p.update_requested)
+            || !POSTED.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+        if pending {
+            el.set_control_flow(ControlFlow::Poll);
+            return;
         }
         match deadline {
             Some(d) => el.set_control_flow(ControlFlow::WaitUntil(d)),
@@ -930,6 +1076,8 @@ fn pump(el: &ActiveEventLoop) {
     if PUMPING.with(|p| p.replace(true)) {
         return;
     }
+    // Requests made from here on are for the next pump.
+    with_platform(|p| p.update_requested = false);
     run_due_timers();
     crate::tray::sync();
     if crate::anim::is_active() {
@@ -973,18 +1121,31 @@ fn pump(el: &ActiveEventLoop) {
     if redraw {
         request_redraw_all();
     }
-    with_platform(|p| p.update_requested = false);
     if with_platform(|p| p.exit.is_some()) {
         el.exit();
     }
     PUMPING.with(|p| p.set(false));
 }
 
+/// Whether Avalonia's `WindowDecorations` value draws the system title bar
+/// and border; `None` (0) and `BorderOnly` (1) leave them out.
+fn has_title_bar(decorations: i64) -> bool {
+    decorations >= 2
+}
+
+/// False for the client size Windows can report, as a negative number
+/// wrapped, for a window moved far off screen: there is nothing to lay out
+/// or draw then.
+fn plausible_size(size: PhysicalSize<u32>) -> bool {
+    const MAX_SIDE: u32 = 1 << 15;
+    size.width <= MAX_SIDE && size.height <= MAX_SIDE
+}
+
 fn layout_windows() {
     let windows: Vec<(NodeId, f64, Size, Option<Rect>)> = with_platform(|p| {
         p.windows
             .values()
-            .filter(|w| w.popup_owner.is_none())
+            .filter(|w| w.popup_owner.is_none() && plausible_size(w.window.inner_size()))
             .map(|w| {
                 let s = w.window.scale_factor();
                 let size: LogicalSize<f64> = w.window.inner_size().to_logical(s);
@@ -1077,7 +1238,19 @@ fn realize_windows(el: &ActiveEventLoop) {
 }
 
 fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
-    let (title, size, stc, location, can_resize, topmost, state, min) = tree::with_ui(|ui| {
+    let (
+        title,
+        size,
+        stc,
+        location,
+        can_resize,
+        topmost,
+        state,
+        min,
+        decorations,
+        skip_taskbar,
+        show_activated,
+    ) = tree::with_ui(|ui| {
         if !ui.exists(node) {
             return Err("window node was destroyed".to_string());
         }
@@ -1124,14 +1297,28 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
             ui.get_bool(node, p::TOPMOST),
             ui.get_i64(node, p::WINDOW_STATE),
             min,
+            ui.get_i64(node, p::WINDOW_DECORATIONS),
+            !ui.get_bool(node, p::SHOW_IN_TASKBAR),
+            ui.get_bool(node, p::SHOW_ACTIVATED),
         ))
     })?;
     tree::flush_effects();
+    // Handlers that just ran may have shown (and so created) it already.
+    if with_platform(|p| p.by_node.contains_key(&node)) {
+        return Ok(());
+    }
     let mut attrs = Window::default_attributes()
         .with_title(title.clone())
         .with_inner_size(LogicalSize::new(size.width, size.height))
         .with_resizable(can_resize)
+        .with_decorations(has_title_bar(decorations))
+        .with_active(show_activated)
         .with_visible(false);
+    #[cfg(windows)]
+    {
+        use winit::platform::windows::WindowAttributesExtWindows;
+        attrs = attrs.with_skip_taskbar(skip_taskbar);
+    }
     if min.0 > 0.0 || min.1 > 0.0 {
         attrs = attrs.with_min_inner_size(LogicalSize::new(min.0.max(1.0), min.1.max(1.0)));
     }
@@ -1141,7 +1328,10 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
     if state == 2 {
         attrs = attrs.with_maximized(true);
     }
-    if location == 1 || location == 2 {
+    let position = with_platform(|p| p.positions.get(&node).copied());
+    if let (0, Some(position)) = (location, position) {
+        attrs = attrs.with_position(position);
+    } else if location == 1 || location == 2 {
         if let Some(m) = el.primary_monitor() {
             let scale = m.scale_factor();
             let ms: LogicalSize<f64> = m.size().to_logical(scale);
@@ -1153,6 +1343,7 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
     }
     let window = Rc::new(el.create_window(attrs).map_err(|e| e.to_string())?);
     window.set_ime_allowed(true);
+    crate::window_style::apply(node, raw_handle(&window));
     if let Some(icon) = window_icon(node) {
         window.set_window_icon(Some(icon));
     }
@@ -1191,6 +1382,7 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
                 title,
                 can_resize,
                 topmost,
+                skip_taskbar,
                 state,
                 min_size: min,
                 icon: 0,
@@ -1198,6 +1390,7 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
                 last_desired: size,
                 popup_owner: None,
                 popup_offset: Point::default(),
+                hidden: false,
                 a11y: Some(adapter),
                 #[cfg(feature = "gpu")]
                 gpu: crate::gpu::enabled()
@@ -1213,6 +1406,8 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
         window.set_fullscreen(Some(winit::window::Fullscreen::Borderless(None)));
     }
     window.set_visible(true);
+    // Some styles (display affinity) only stick once the window is shown.
+    crate::window_style::apply(node, raw_handle(&window));
     window.request_redraw();
     tree::with_ui(|ui| {
         ui.set(node, p::CLIENT_SIZE, Value::Size(size));
@@ -1272,9 +1467,13 @@ fn sync_windows() {
                 ),
                 icon,
                 ui.get_i64(node, p::SIZE_TO_CONTENT),
+                ui.get_i64(node, p::WINDOW_DECORATIONS),
+                !ui.get_bool(node, p::SHOW_IN_TASKBAR),
             ))
         });
-        let Some((title, can_resize, topmost, state, min, icon, stc)) = props else {
+        let Some((title, can_resize, topmost, state, min, icon, stc, decorations, skip_taskbar)) =
+            props
+        else {
             continue;
         };
         let icon_changed = with_platform(|p| {
@@ -1286,6 +1485,18 @@ fn sync_windows() {
             if w.can_resize != can_resize {
                 w.window.set_resizable(can_resize);
                 w.can_resize = can_resize;
+            }
+            let decorated = has_title_bar(decorations);
+            if w.window.is_decorated() != decorated {
+                w.window.set_decorations(decorated);
+            }
+            if w.skip_taskbar != skip_taskbar {
+                #[cfg(windows)]
+                {
+                    use winit::platform::windows::WindowExtWindows;
+                    w.window.set_skip_taskbar(skip_taskbar);
+                }
+                w.skip_taskbar = skip_taskbar;
             }
             if w.topmost != topmost {
                 w.window.set_window_level(if topmost {
@@ -1379,11 +1590,18 @@ fn process_closes(el: &ActiveEventLoop) {
 }
 
 fn destroy_window(node: NodeId) {
+    crate::window_style::forget(node);
+    with_platform(|p| p.positions.remove(&node));
     let native = with_platform(|p| {
         let id = p.by_node.remove(&node)?;
         p.pending_show.retain(|n| *n != node);
         p.windows.remove(&id)
     });
+    // winit destroys the native window from a message it posts when the
+    // `Window` is dropped; hide it now so it is gone when Close returns.
+    if let Some(n) = &native {
+        n.window.set_visible(false);
+    }
     drop(native);
     tree::with_ui(|ui| {
         ui.windows.retain(|w| *w != node);
@@ -1454,6 +1672,10 @@ fn sync_popups(el: &ActiveEventLoop) {
     let wanted: Vec<(NodeId, NodeId, Rect)> = tree::with_ui(|ui| {
         let mut out = Vec::new();
         for w in ui.windows.clone() {
+            // A hidden window's popups go with it.
+            if !is_window_shown(w) {
+                continue;
+            }
             let Some(overlay) = crate::controls::overlay_of(ui, w) else {
                 continue;
             };
@@ -1562,6 +1784,7 @@ fn create_popup_window(
                 last_click: None,
                 title: String::new(),
                 can_resize: false,
+                skip_taskbar: true,
                 topmost: true,
                 state: 0,
                 min_size: (0.0, 0.0),
@@ -1570,6 +1793,7 @@ fn create_popup_window(
                 last_desired: bounds.size(),
                 popup_owner: Some(owner),
                 popup_offset: bounds.origin(),
+                hidden: false,
                 a11y: None,
                 #[cfg(feature = "gpu")]
                 gpu: None,
@@ -1671,6 +1895,9 @@ fn render(id: WindowId) {
     let Some((node, size, scale)) = info else {
         return;
     };
+    if !plausible_size(size) {
+        return;
+    }
     let popup = with_platform(|p| p.windows.get(&id).is_some_and(|w| w.popup_owner.is_some()));
     let (pw, ph) = (size.width.max(1), size.height.max(1));
     let pixmap = with_platform(|p| p.windows.get_mut(&id).and_then(|w| w.pixmap.take()))
@@ -1705,6 +1932,10 @@ fn render(id: WindowId) {
         let Some(w) = p.windows.get_mut(&id) else {
             return;
         };
+        if crate::window_style::present(w.node, raw_handle(&w.window), &pm) {
+            w.pixmap = Some(pm);
+            return;
+        }
         #[cfg(feature = "gpu")]
         if let Some(gpu) = w.gpu.as_mut() {
             if gpu.present(&pm) {

@@ -286,7 +286,9 @@ props! {
     IS_ACTIVE = "IsActive": T::Bool, false, Def::Bool(false);
     INDEX = "Index": T::Int, false, Def::Int(-1);
     DEPTH = "Depth": T::Int, false, Def::Int(0);
-    WINDOW_DECORATIONS = "SystemDecorations": T::Int, false, Def::Int(2);
+    // Avalonia's WindowDecorations: None (0), BorderOnly (1), Full (2).
+    WINDOW_DECORATIONS = "WindowDecorations": T::Int, false, Def::Int(2);
+    SHOW_ACTIVATED = "ShowActivated": T::Bool, false, Def::Bool(true);
     CLIENT_SIZE = "ClientSize": T::Size, false, Def::Null;
     STRING_FORMAT = "StringFormat": T::Str, false, Def::Null;
     INLINES = "Inlines": T::Object, false, Def::Null;

@@ -42,10 +42,16 @@ fn arrange_root(ui: &mut Ui, id: NodeId, rect: Rect) {
     if n.arrange_valid && n.last_final == rect {
         return;
     }
+    let old_size = n.bounds.size();
     n.bounds = rect;
     n.last_final = rect;
     n.arrange_valid = true;
     arrange_override(ui, id, rect.size());
+    // A window raises SizeChanged too, as when its client size changes.
+    if old_size != rect.size() {
+        ui.raise(id, "SizeChanged", EventArgs::None);
+        ui.render_dirty = true;
+    }
 }
 
 // ----- property helpers ---------------------------------------------------------

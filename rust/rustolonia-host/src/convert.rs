@@ -199,24 +199,115 @@ pub unsafe fn brush_of(p: *mut c_void) -> Option<Brush> {
 // ----- foreign commands ---------------------------------------------------------------
 
 /// An `IAvnCommand` implemented by the application.
-pub struct ForeignCommand(pub Foreign);
+///
+/// `CanExecute` answers are cached until the command raises
+/// `CanExecuteChanged`, as Avalonia only asks again then; a command that
+/// cannot report changes is asked every time.
+pub struct ForeignCommand {
+    command: Foreign,
+    /// The `CanExecuteChanged` subscription and the cache it clears.
+    subscription: Option<(i64, u64)>,
+}
+
+thread_local! {
+    /// `CanExecute` answers by command and parameter.
+    static CAN_EXECUTE: std::cell::RefCell<std::collections::HashMap<u64, Vec<(String, bool)>>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
+static NEXT_COMMAND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// The data of the `IAvnCommandCanExecuteChangedHandler` the host hands a
+/// command: which cache to clear.
+pub struct CanExecuteChanged(pub u64);
+
+/// `IAvnCommandCanExecuteChangedHandler::invoke`, from any thread.
+pub fn can_execute_changed(id: u64) {
+    rustolonia_core::platform::post(Box::new(move || {
+        CAN_EXECUTE.with(|c| c.borrow_mut().remove(&id));
+        rustolonia_core::platform::request_update();
+    }));
+}
+
+/// A cache key for simple parameters; other values are not cached.
+fn parameter_key(parameter: &Value) -> Option<String> {
+    Some(match parameter {
+        Value::Null => String::new(),
+        Value::Bool(b) => format!("b{b}"),
+        Value::Int(i) => format!("i{i}"),
+        Value::Double(d) => format!("d{d}"),
+        Value::Str(s) => format!("s{s}"),
+        _ => return None,
+    })
+}
+
+impl ForeignCommand {
+    pub fn new(command: Foreign) -> ForeignCommand {
+        let id = NEXT_COMMAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let handler = crate::com::new_obj(
+            "IAvnCommandCanExecuteChangedHandler",
+            Target::Other(Box::new(CanExecuteChanged(id))),
+        );
+        let mut token = 0i64;
+        let hr = command.call(
+            "advise_can_execute_changed",
+            &[
+                Arg::Iface(handler, "IAvnCommandCanExecuteChangedHandler"),
+                Arg::OutI64(&mut token),
+            ],
+        );
+        // The command keeps its own reference.
+        unsafe { release_raw(handler) };
+        ForeignCommand {
+            command,
+            subscription: (hr >= 0).then_some((token, id)),
+        }
+    }
+}
+
+impl Drop for ForeignCommand {
+    fn drop(&mut self) {
+        if let Some((token, id)) = self.subscription {
+            self.command
+                .call("unadvise_can_execute_changed", &[Arg::I64(token)]);
+            let _ = CAN_EXECUTE.try_with(|c| c.borrow_mut().remove(&id));
+        }
+    }
+}
 
 impl Command for ForeignCommand {
     fn can_execute(&self, parameter: &Value) -> bool {
+        let cached = self
+            .subscription
+            .zip(parameter_key(parameter))
+            .map(|((_, id), key)| (id, key));
+        if let Some((id, key)) = &cached {
+            let hit = CAN_EXECUTE.with(|c| {
+                c.borrow()
+                    .get(id)
+                    .and_then(|v| v.iter().find(|(k, _)| k == key).map(|(_, can)| *can))
+            });
+            if let Some(can) = hit {
+                return can;
+            }
+        }
         let mut can = 1i32;
+        // The command owns the variant's string, as with every call into an
+        // application command.
         let variant = value_to_variant(parameter);
-        self.0.call(
+        self.command.call(
             "can_execute",
             &[Arg::Variant(variant), Arg::OutI32(&mut can)],
         );
-        free_variant(variant);
+        if let Some((id, key)) = cached {
+            CAN_EXECUTE.with(|c| c.borrow_mut().entry(id).or_default().push((key, can != 0)));
+        }
         can != 0
     }
 
     fn execute(&self, parameter: Value) {
         let variant = value_to_variant(&parameter);
-        self.0.call("execute", &[Arg::Variant(variant)]);
-        free_variant(variant);
+        self.command.call("execute", &[Arg::Variant(variant)]);
     }
 }
 
@@ -356,7 +447,7 @@ pub unsafe fn iface_value(p: *mut c_void, iface: &'static str) -> Value {
     }
     match iface {
         "IAvnCommand" => Foreign::add_ref(p, "IAvnCommand")
-            .map(|f| Value::Command(Rc::new(ForeignCommand(f))))
+            .map(|f| Value::Command(Rc::new(ForeignCommand::new(f))))
             .unwrap_or(Value::Null),
         "IAvnDataTemplate" => Foreign::add_ref(p, "IAvnDataTemplate")
             .map(|f| Value::Template(foreign_template(f)))

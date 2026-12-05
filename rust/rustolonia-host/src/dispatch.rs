@@ -336,6 +336,37 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 out(args[0].ptr() as *mut i32, loaded as i32);
                 return S_OK;
             }
+            // A window is visible while it is shown, as in Avalonia.
+            "get_is_visible" | "set_is_visible"
+                if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>
+            {
+                if member == "set_is_visible" {
+                    if args[0].i32() != 0 {
+                        platform::show_window(n);
+                    } else {
+                        platform::hide_window(n);
+                    }
+                } else {
+                    out(
+                        args[0].ptr() as *mut i32,
+                        platform::is_window_shown(n) as i32,
+                    );
+                }
+                return S_OK;
+            }
+            // Avalonia's Window.Position, in desktop pixels.
+            "get_position" | "set_position"
+                if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>
+            {
+                if member == "set_position" {
+                    let p = args[0].pixel_point();
+                    platform::set_window_position(n, p.x, p.y);
+                } else {
+                    let (x, y) = platform::window_position(n);
+                    out(args[0].ptr() as *mut AvnPixelPoint, AvnPixelPoint { x, y });
+                }
+                return S_OK;
+            }
             "get_is_effectively_visible" => {
                 let visible = with_host_ui(|ui| {
                     std::iter::once(n)
@@ -438,7 +469,11 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
             platform::show_window(n);
             ok
         }
-        "hide" | "close" => {
+        "hide" => {
+            platform::hide_window(n);
+            ok
+        }
+        "close" => {
             platform::close_window(n, true);
             ok
         }
@@ -686,7 +721,6 @@ fn invoke_handler(handler: &Foreign, n: NodeId, e: &mut RoutedEvent) {
     let params = crate::abi::params(handler.iface, "invoke");
     let mut flags = [0i32; 4];
     let mut strings: Vec<Vec<u16>> = Vec::new();
-    let mut objects: Vec<*mut c_void> = Vec::new();
     let mut flag_index = 0;
     let mut call_args: Vec<Arg> = Vec::with_capacity(params.len());
     let (pointer, key) = match &e.args {
@@ -800,11 +834,12 @@ fn invoke_handler(handler: &Foreign, n: NodeId, e: &mut RoutedEvent) {
                         vec![added, Vec::new()]
                     }
                 };
+                // The handler owns this reference: event handler thunks
+                // take it (`ComPtr::from_raw`) and release it.
                 let obj = match iface_by_name(iface) {
                     Some(d) => new_obj(d.name, Target::Args(lists)),
                     None => ptr::null_mut(),
                 };
-                objects.push(obj);
                 Arg::Iface(obj, "IAvnUnknown")
             }
             (_, "int32_t") => Arg::I32(0),
@@ -822,9 +857,6 @@ fn invoke_handler(handler: &Foreign, n: NodeId, e: &mut RoutedEvent) {
         call_args.push(arg);
     }
     handler.call("invoke", &call_args);
-    for obj in objects {
-        unsafe { release_raw(obj) };
-    }
     if flags.iter().any(|f| *f != 0) {
         e.handled = true;
     }

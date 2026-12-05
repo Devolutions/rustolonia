@@ -58,6 +58,13 @@ pub(crate) fn dispatch_hand(
         "IAvnRustVmSink" => crate::vm::sink(data, member, args),
         // Applications may complete a population from a worker thread.
         "IAvnAsyncPopulatorCompletion" => crate::composite::completion(data, member, args),
+        // Commands may raise CanExecuteChanged from any thread.
+        "IAvnCommandCanExecuteChangedHandler" => {
+            if let Some(c) = data.downcast_ref::<crate::convert::CanExecuteChanged>() {
+                crate::convert::can_execute_changed(c.0);
+            }
+            S_OK
+        }
         _ if !platform::check_access() => {
             crate::set_last_error(&format!("{iface}::{member} called off the UI thread"));
             E_FAIL
@@ -307,9 +314,14 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 let Some(handler) = Foreign::add_ref(args[0].ptr(), "IAvnAppHandler") else {
                     return E_POINTER;
                 };
+                // Like the .NET host, Run fails with the startup callback's
+                // error.
+                let started = Rc::new(std::cell::Cell::new(S_OK));
+                let started_hr = started.clone();
                 platform::run(Box::new(move || {
                     let hr = handler.call("on_started", &[]);
                     if hr < 0 {
+                        started_hr.set(hr);
                         platform::shutdown(1);
                     }
                     if let Some(path) = std::env::var_os("RUSTOLONIA_SNAPSHOT") {
@@ -323,7 +335,7 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 // releases view-model adapters, which call back into the app.
                 crate::presentation::shutdown();
                 drop(rustolonia_core::tree::take_ui());
-                S_OK
+                started.get()
             }
             "shutdown" => {
                 platform::shutdown(0);
@@ -564,10 +576,11 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 S_OK
             }
             "start_show_dialog" => {
-                let Some(window) = window_of(&args[0]) else {
+                // (owner, dialog, completion, operation id)
+                let owner = window_of(&args[0]);
+                let Some(window) = window_of(&args[1]) else {
                     return E_INVALIDARG;
                 };
-                let owner = window_of(&args[1]);
                 let Some(completion) = Foreign::add_ref(args[2].ptr(), "IAvnAsyncCompletion")
                 else {
                     return E_POINTER;
@@ -624,11 +637,21 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 }
                 S_OK
             }
-            "set_window_transparent"
-            | "set_window_excluded_from_capture"
-            | "set_window_overlay_popups"
-            | "set_native_popup_gate"
-            | "acknowledge_native_popup" => S_OK,
+            "set_window_transparent" => {
+                if let Some(w) = window_of(&args[0]) {
+                    platform::set_window_transparent(w, args[1].i32() != 0);
+                }
+                S_OK
+            }
+            "set_window_excluded_from_capture" => {
+                if let Some(w) = window_of(&args[0]) {
+                    platform::set_window_excluded_from_capture(w, args[1].i32() != 0);
+                }
+                S_OK
+            }
+            "set_window_overlay_popups" | "set_native_popup_gate" | "acknowledge_native_popup" => {
+                S_OK
+            }
             "set_file_drag_handler" | "complete_file_drag" | "cancel_file_drag" => S_OK,
             "show_window" => {
                 let Some(w) = window_of(&args[0]) else {

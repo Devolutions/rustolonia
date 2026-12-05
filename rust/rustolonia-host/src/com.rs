@@ -399,12 +399,21 @@ pub fn new_obj(iface: &str, target: Target) -> *mut c_void {
 }
 
 /// The most derived generated interface for a core type.
+///
+/// Only control interfaces count: a hand-written interface can share a
+/// type's name (`IAvnPixelSurface` is the surface object, not its
+/// `PixelSurface` control), and handing it out as a control would send
+/// control calls past the end of its vtable.
 pub fn iface_for_type(type_name: &str) -> &'static str {
+    static CONTROL: OnceLock<Option<usize>> = OnceLock::new();
+    let Some(control) = *CONTROL.get_or_init(|| iface_index("IAvnControl")) else {
+        return "IAvnControl";
+    };
     let mut ty = Some(rustolonia_core::types::get(type_name));
     while let Some(t) = ty {
         let name = format!("IAvn{}", t.name);
-        if let Some(d) = iface_by_name(&name) {
-            return d.name;
+        if let Some(index) = iface_index(&name).filter(|&i| derives(i, control)) {
+            return IFACES[index].name;
         }
         ty = t.base.map(rustolonia_core::types::get);
     }
@@ -564,7 +573,7 @@ pub(crate) unsafe fn invoke(this: *mut ComObj, member: &'static str, args: &mut 
             E_FAIL
         }
     };
-    if hr < 0 && hr != E_NOTIMPL && trace() {
+    if hr < 0 && trace() {
         eprintln!(
             "[host] {}::{member} failed: 0x{:08X} {}",
             IFACES[(*this).iface].name,
