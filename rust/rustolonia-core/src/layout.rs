@@ -66,7 +66,7 @@ pub fn text_style(ui: &Ui, id: NodeId) -> TextStyle {
         .as_f64()
         .filter(|v| *v > 0.0)
         .unwrap_or(14.0);
-    TextStyle {
+    let mut style = TextStyle {
         family,
         size,
         weight: ui
@@ -75,9 +75,22 @@ pub fn text_style(ui: &Ui, id: NodeId) -> TextStyle {
             .unwrap_or(400)
             .clamp(1, 1000) as u16,
         italic: ui.get(id, p::FONT_STYLE).as_i64().unwrap_or(0) != 0,
+        stretch: ui
+            .get(id, p::FONT_STRETCH)
+            .as_i64()
+            .unwrap_or(5)
+            .clamp(1, 9) as u16,
+        features: match ui.get(id, p::FONT_FEATURES) {
+            Value::Str(s) => s,
+            _ => Rc::from(""),
+        },
         line_height: ui.get(id, p::LINE_HEIGHT).as_f64().unwrap_or(f64::NAN),
         letter_spacing: ui.get(id, p::LETTER_SPACING).as_f64().unwrap_or(0.0),
+    };
+    if let Value::Str(v) = ui.get(id, p::FONT_VARIATIONS) {
+        style.apply_variations(&v);
     }
+    style
 }
 
 fn trimming(ui: &Ui, id: NodeId) -> Trimming {

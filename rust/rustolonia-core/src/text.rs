@@ -3,8 +3,8 @@
 use crate::geom::{Point, Rect, Size};
 use crate::value::Color;
 use cosmic_text::{
-    Attrs, Buffer, Family, FontSystem, LayoutGlyph, Metrics, Shaping, Style, SwashCache,
-    SwashContent, Weight, Wrap,
+    Attrs, Buffer, Family, FeatureTag, FontFeatures, FontSystem, LayoutGlyph, Metrics, Shaping,
+    Stretch, Style, SwashCache, SwashContent, Weight, Wrap,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -80,6 +80,10 @@ pub struct TextStyle {
     pub size: f64,
     pub weight: u16,
     pub italic: bool,
+    /// Avalonia's `FontStretch`, UltraCondensed (1) to UltraExpanded (9).
+    pub stretch: u16,
+    /// Avalonia's `FontFeatures` string ("+liga, -kern, ss01=2").
+    pub features: Rc<str>,
     pub line_height: f64,
     pub letter_spacing: f64,
 }
@@ -91,10 +95,112 @@ impl Default for TextStyle {
             size: 14.0,
             weight: 400,
             italic: false,
+            stretch: 5,
+            features: Rc::from(""),
             line_height: f64::NAN,
             letter_spacing: 0.0,
         }
     }
+}
+
+impl TextStyle {
+    /// Applies a `FontVariations` string ("wght=700,wdth=85,slnt=-10"): the
+    /// registered axes select the nearest installed face, as the font system
+    /// has no variable-font instancing.
+    pub fn apply_variations(&mut self, variations: &str) {
+        for item in variations.split(',') {
+            let Some((tag, value)) = item.split_once('=') else {
+                continue;
+            };
+            let Ok(v) = value.trim().parse::<f64>() else {
+                continue;
+            };
+            if !v.is_finite() {
+                continue;
+            }
+            match tag.trim() {
+                "wght" => self.weight = v.round().clamp(1.0, 1000.0) as u16,
+                "wdth" => self.stretch = stretch_from_width(v),
+                "slnt" => self.italic = v != 0.0,
+                "ital" => self.italic = v >= 0.5,
+                _ => {}
+            }
+        }
+    }
+}
+
+/// The `FontStretch` (1 to 9) nearest a `wdth` axis percentage.
+fn stretch_from_width(percent: f64) -> u16 {
+    const WIDTHS: [f64; 9] = [50.0, 62.5, 75.0, 87.5, 100.0, 112.5, 125.0, 150.0, 200.0];
+    let mut best = 5;
+    let mut gap = f64::INFINITY;
+    for (i, w) in WIDTHS.iter().enumerate() {
+        let d = (percent - w).abs();
+        if d < gap {
+            gap = d;
+            best = i as u16 + 1;
+        }
+    }
+    best
+}
+
+fn stretch_of(value: u16) -> Stretch {
+    match value {
+        1 => Stretch::UltraCondensed,
+        2 => Stretch::ExtraCondensed,
+        3 => Stretch::Condensed,
+        4 => Stretch::SemiCondensed,
+        6 => Stretch::SemiExpanded,
+        7 => Stretch::Expanded,
+        8 => Stretch::ExtraExpanded,
+        9 => Stretch::UltraExpanded,
+        _ => Stretch::Normal,
+    }
+}
+
+/// Parses Avalonia's `FontFeatures` list: comma-separated items of
+/// `[+|-]tag[[start:end]][=value]`, where the value is a number, `on` or
+/// `off`. Ranges are ignored: the feature applies to the whole text.
+pub fn parse_font_features(list: &str) -> Vec<([u8; 4], u32)> {
+    let mut out = Vec::new();
+    for item in list.split(',') {
+        let mut s = item.trim();
+        let mut value = 1u32;
+        if let Some(rest) = s.strip_prefix('+') {
+            s = rest.trim_start();
+        } else if let Some(rest) = s.strip_prefix('-') {
+            s = rest.trim_start();
+            value = 0;
+        }
+        let (head, explicit) = match s.split_once('=') {
+            Some((h, v)) => (h.trim(), Some(v.trim())),
+            None => (s, None),
+        };
+        let head = match head.find('[') {
+            Some(i) => head[..i].trim(),
+            None => head,
+        };
+        let bytes = head.as_bytes();
+        if bytes.len() != 4
+            || !bytes
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        {
+            continue;
+        }
+        if let Some(v) = explicit {
+            value = match v {
+                "on" => 1,
+                "off" => 0,
+                n => match n.parse() {
+                    Ok(n) => n,
+                    Err(_) => continue,
+                },
+            };
+        }
+        out.push(([bytes[0], bytes[1], bytes[2], bytes[3]], value));
+    }
+    out
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -111,6 +217,8 @@ struct TextKey {
     size: u64,
     weight: u16,
     italic: bool,
+    stretch: u16,
+    features: Rc<str>,
     line_height: u64,
     wrap: bool,
     trimming: Trimming,
@@ -293,6 +401,18 @@ fn matched_weight(fs: &FontSystem, family: &FamilyChoice, weight: u16, italic: b
     w
 }
 
+/// The installed width of `family` nearest `want` (the font system only
+/// matches exact widths).
+fn matched_stretch(fs: &FontSystem, family: &FamilyChoice, want: Stretch) -> Stretch {
+    let name = fs.db().family_name(&family.family()).to_string();
+    fs.db()
+        .faces()
+        .filter(|f| f.families.iter().any(|(n, _)| *n == name))
+        .map(|f| f.stretch)
+        .min_by_key(|s| (s.to_number() as i32 - want.to_number() as i32).abs())
+        .unwrap_or(Stretch::Normal)
+}
+
 /// Resolves a `FontFamily` list ("Segoe UI Variable, Segoe UI") to the first
 /// entry that is a generic family or installed, as Avalonia does; sans-serif
 /// when none is.
@@ -360,6 +480,8 @@ pub fn layout(
         size: style.size.to_bits(),
         weight: style.weight,
         italic: style.italic,
+        stretch: style.stretch,
+        features: style.features.clone(),
         line_height: style.line_height.to_bits(),
         wrap,
         trimming,
@@ -415,7 +537,17 @@ fn shape(
     if style.italic {
         attrs = attrs.style(Style::Italic);
     }
-    buffer.set_text(fs, text, attrs, Shaping::Advanced);
+    if style.stretch != 5 {
+        attrs = attrs.stretch(matched_stretch(fs, &family, stretch_of(style.stretch)));
+    }
+    if !style.features.is_empty() {
+        let mut features = FontFeatures::new();
+        for (tag, value) in parse_font_features(&style.features) {
+            features.set(FeatureTag::new(&tag), value);
+        }
+        attrs = attrs.font_features(features);
+    }
+    buffer.set_text(fs, text, &attrs, Shaping::Advanced, None);
     buffer.shape_until_scroll(fs, false);
     buffer
 }
