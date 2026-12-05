@@ -217,7 +217,9 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
                    Watermark="{TemplateBinding Watermark}"
                    FontSize="{TemplateBinding FontSize}"
                    IsReadOnly="{TemplateBinding IsReadOnly}"
-                   MaxLength="{TemplateBinding MaxLength}"/>
+                   MaxLength="{TemplateBinding MaxLength}"
+                   InnerLeftContent="{TemplateBinding InnerLeftContent}"
+                   InnerRightContent="{TemplateBinding InnerRightContent}"/>
           <Popup Name="PART_Popup" Classes="dropdown" Placement="Bottom" IsLightDismissEnabled="True">
             <ListBox Name="PART_SelectingItemsControl" Classes="autoCompleteList"
                      ItemTemplate="{TemplateBinding ItemTemplate}"

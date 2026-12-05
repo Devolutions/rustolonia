@@ -144,10 +144,33 @@ pub fn strip_access_key(s: &str) -> String {
     out
 }
 
-/// Opens the context menu of `target` (or an ancestor) at `position`.
+/// Opens the context menu of `target` (or an ancestor) at `position`, or
+/// its `ContextFlyout` at the pointer (the menu wins when both are set).
 pub fn open_context_menu(ui: &mut Ui, target: NodeId, position: crate::geom::Point) -> bool {
     let mut cur = Some(target);
     while let Some(c) = cur {
+        let menu_set = ui
+            .get(c, p::CONTEXT_MENU)
+            .as_node()
+            .is_some_and(|m| ui.exists(m));
+        if !menu_set {
+            if let Value::Node(flyout) = ui.get(c, p::CONTEXT_FLYOUT) {
+                if ui.exists(flyout) {
+                    ui.set(flyout, p::PLACEMENT_TARGET, Value::Node(c));
+                    ui.node_mut(flyout).inheritance_parent = Some(c);
+                    let state = &mut ui.node_mut(flyout).state;
+                    state.at_pointer = true;
+                    state.offset = position;
+                    if ui.get_bool(flyout, p::IS_OPEN) {
+                        ui.set(flyout, p::IS_OPEN, Value::Bool(false));
+                        super::update_popup(ui, flyout);
+                    }
+                    ui.set(flyout, p::IS_OPEN, Value::Bool(true));
+                    super::update_popup(ui, flyout);
+                    return true;
+                }
+            }
+        }
         if let Value::Node(menu) = ui.get(c, p::CONTEXT_MENU) {
             if ui.exists(menu) {
                 ui.node_mut(menu).inheritance_parent = Some(c);

@@ -221,6 +221,14 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
             ui.node_mut(id).state.header_key = None;
             ui.invalidate_measure(id);
         }
+        p::INNER_LEFT_CONTENT if matches!(kind, Kind::TextBox | Kind::NumericUpDown) => {
+            ui.node_mut(id).state.content_key = None;
+            ui.invalidate_measure(id);
+        }
+        p::INNER_RIGHT_CONTENT if matches!(kind, Kind::TextBox | Kind::NumericUpDown) => {
+            ui.node_mut(id).state.header_key = None;
+            ui.invalidate_measure(id);
+        }
         p::PANE | p::PANE_TEMPLATE if kind == Kind::SplitView => {
             ui.node_mut(id).state.header_key = None;
             ui.invalidate_measure(id);
@@ -587,6 +595,14 @@ fn reconcile_node(ui: &mut Ui, id: NodeId) -> bool {
     }
     if kind == Kind::ToggleSwitch && !has_template {
         changed |= update_toggle_switch_state_content(ui, id);
+    }
+    if matches!(kind, Kind::TextBox | Kind::NumericUpDown) && !has_template {
+        // `InnerLeftContent` in the content slot, `InnerRightContent` in
+        // the header slot.
+        let left = ui.get(id, p::INNER_LEFT_CONTENT);
+        changed |= sync_generated(ui, id, left, Value::Null, false);
+        let right = ui.get(id, p::INNER_RIGHT_CONTENT);
+        changed |= sync_generated(ui, id, right, Value::Null, true);
     }
     if kind == Kind::Carousel {
         composite::reconcile(ui, id);
@@ -1015,24 +1031,45 @@ fn update_toggle_switch_state_content(ui: &mut Ui, id: NodeId) -> bool {
             ui.get(id, p::OFF_CONTENT_TEMPLATE),
         )
     };
+    sync_generated(ui, id, content, template, true)
+}
+
+/// Keeps one generated child of `id` showing `content` (with `template`,
+/// or a data template, or as text): in the header slot (`header_key` /
+/// `header_child`) or the content slot. True when it changed.
+fn sync_generated(ui: &mut Ui, id: NodeId, content: Value, template: Value, header: bool) -> bool {
     let st = &ui.node(id).state;
-    if st.header_key.as_ref().is_some_and(|k| k.same(&content))
-        && st
-            .header_child
-            .is_none_or(|c| ui.exists(c) && ui.parent(c) == Some(id))
+    let (key, child) = if header {
+        (&st.header_key, st.header_child)
+    } else {
+        (&st.content_key, st.content_child)
+    };
+    if key.as_ref().is_some_and(|k| k.same(&content))
+        && child.is_none_or(|c| ui.exists(c) && ui.parent(c) == Some(id))
     {
         return false;
     }
-    if let Some(old) = ui.node_mut(id).state.header_child.take() {
+    let st = &mut ui.node_mut(id).state;
+    let (old, old_key) = if header {
+        (st.header_child.take(), st.header_key.take())
+    } else {
+        (st.content_child.take(), st.content_key.take())
+    };
+    if let Some(old) = old {
         if ui.exists(old) {
-            let generated = !matches!(ui.node(id).state.header_key, Some(Value::Node(_)));
+            let generated = !matches!(old_key, Some(Value::Node(_)));
             ui.detach(old);
             if generated {
                 ui.destroy(old);
             }
         }
     }
-    ui.node_mut(id).state.header_key = Some(content.clone());
+    let st = &mut ui.node_mut(id).state;
+    if header {
+        st.header_key = Some(content.clone());
+    } else {
+        st.content_key = Some(content.clone());
+    }
     let tmpl = find_data_template(ui, id, &template, &content);
     let child = match &content {
         Value::Null => None,
@@ -1050,7 +1087,12 @@ fn update_toggle_switch_state_content(ui: &mut Ui, id: NodeId) -> bool {
         ui.node_mut(c).logical_parent = Some(id);
         let n = ui.children(id).len();
         ui.insert_child(id, n, c);
-        ui.node_mut(id).state.header_child = Some(c);
+        let st = &mut ui.node_mut(id).state;
+        if header {
+            st.header_child = Some(c);
+        } else {
+            st.content_child = Some(c);
+        }
     }
     true
 }

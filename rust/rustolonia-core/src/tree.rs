@@ -165,6 +165,9 @@ pub struct ControlState {
     /// A popup root shown in an operating-system window of its own (it
     /// does not fit its window); its owner window does not draw it.
     pub os_popup: bool,
+    /// A flyout shown as a `ContextFlyout`: placed at the pointer
+    /// (`offset`) whatever its `Placement`.
+    pub at_pointer: bool,
     pub scroll_x: f64,
     pub undo: Vec<(String, usize)>,
     pub redo: Vec<(String, usize)>,

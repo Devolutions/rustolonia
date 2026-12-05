@@ -212,6 +212,7 @@ pub fn toggle_flyout(ui: &mut Ui, owner: NodeId) {
         if ui.exists(flyout) {
             ui.set(flyout, p::PLACEMENT_TARGET, Value::Node(owner));
             ui.node_mut(flyout).inheritance_parent = Some(owner);
+            ui.node_mut(flyout).state.at_pointer = false;
             let open = ui.get_bool(flyout, p::IS_OPEN);
             ui.set(flyout, p::IS_OPEN, Value::Bool(!open));
             super::update_popup(ui, flyout);

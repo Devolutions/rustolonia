@@ -1642,6 +1642,7 @@ pub fn click(ui: &mut Ui, id: NodeId) {
         if ui.exists(flyout) {
             ui.set(flyout, p::PLACEMENT_TARGET, Value::Node(id));
             ui.node_mut(flyout).inheritance_parent = Some(id);
+            ui.node_mut(flyout).state.at_pointer = false;
             let open = ui.get_bool(flyout, p::IS_OPEN);
             ui.set(flyout, p::IS_OPEN, Value::Bool(!open));
             controls::update_popup(ui, flyout);

@@ -127,12 +127,32 @@ pub fn floating_placeholder_height(ui: &Ui, id: NodeId, width: f64) -> f64 {
 /// The area of a text box (of `size`) its text is laid out in, below any
 /// floating placeholder.
 pub fn text_box_text_area(ui: &Ui, id: NodeId, size: Size) -> Rect {
-    let inset = padding(ui, id).add(border(ui, id));
-    let mut inner = Rect::from_size(size).deflate(inset);
+    // Inside the border: `InnerLeftContent`, the padded text, then
+    // `InnerRightContent`, as the Fluent template's three columns.
+    let (lw, rw) = inner_content_widths(ui, id);
+    let mut inner = Rect::from_size(size).deflate(border(ui, id));
+    inner.x += lw;
+    inner.width = (inner.width - lw - rw).max(0.0);
+    let mut inner = inner.deflate(padding(ui, id));
     let floating = floating_placeholder_height(ui, id, inner.width);
     inner.y += floating;
     inner.height = (inner.height - floating).max(0.0);
     inner
+}
+
+/// A text box's (or numeric up-down's) `InnerLeftContent` and
+/// `InnerRightContent` children.
+fn inner_content(ui: &Ui, id: NodeId) -> (Option<NodeId>, Option<NodeId>) {
+    let st = &ui.node(id).state;
+    let mine = |c: Option<NodeId>| c.filter(|c| ui.exists(*c) && ui.parent(*c) == Some(id));
+    (mine(st.content_child), mine(st.header_child))
+}
+
+/// The widths the inner left and right content take.
+pub fn inner_content_widths(ui: &Ui, id: NodeId) -> (f64, f64) {
+    let (l, r) = inner_content(ui, id);
+    let w = |c: Option<NodeId>| c.map_or(0.0, |c| ui.node(c).desired.width);
+    (w(l), w(r))
 }
 
 /// The text shown by a `TextBlock` (or `TextBox`, with password masking).
@@ -378,8 +398,17 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             layout.size.inflate(pad)
         }
         Kind::TextBox => {
-            let inset = padding(ui, id).add(border(ui, id));
-            let inner = avail.deflate(inset);
+            let bt = border(ui, id);
+            let (left, right) = inner_content(ui, id);
+            let mut sides = Size::default();
+            for c in [left, right].into_iter().flatten() {
+                let d = measure(ui, c, Size::new(INF, avail.deflate(bt).height));
+                sides.width += d.width;
+                sides.height = sides.height.max(d.height);
+            }
+            let inset = padding(ui, id).add(bt);
+            let mut inner = avail.deflate(inset);
+            inner.width = (inner.width - sides.width).max(0.0);
             let layout = text_layout(ui, id, inner.width);
             let mut s = layout.size;
             let min_lines = ui.get_i64(id, p::MIN_LINES).max(1) as f64;
@@ -401,7 +430,10 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
                 }
             }
             s.width += 2.0;
-            s.inflate(inset)
+            let mut s = s.inflate(inset);
+            s.width += sides.width;
+            s.height = s.height.max(sides.height + bt.top + bt.bottom);
+            s
         }
         Kind::Image => measure_image(ui, id, avail),
         Kind::PixelSurface => crate::pixel::desired(id),
@@ -632,7 +664,22 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             } else {
                 0.0
             };
-            Size::new(l.size.width.max(40.0) + spinner, l.line_height).inflate(inset)
+            let mut sides = Size::default();
+            let (left, right) = inner_content(ui, id);
+            for c in [left, right].into_iter().flatten() {
+                let d = measure(ui, c, Size::new(INF, avail.deflate(border(ui, id)).height));
+                sides.width += d.width;
+                sides.height = sides.height.max(d.height);
+            }
+            let s = Size::new(
+                l.size.width.max(40.0) + spinner + sides.width,
+                l.line_height,
+            )
+            .inflate(inset);
+            Size::new(
+                s.width,
+                s.height.max(sides.height + inset.top + inset.bottom),
+            )
         }
         _ => measure_children_max(ui, id, avail),
     }
@@ -2496,6 +2543,25 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
         Kind::SplitView => {
             split_view(ui, id, size, true);
         }
+        Kind::TextBox | Kind::NumericUpDown => {
+            let mut r = Rect::from_size(size).deflate(border(ui, id));
+            if kind == Kind::NumericUpDown && ui.get_bool(id, p::SHOW_BUTTON_SPINNER) {
+                // The inner content sits between the text and the spinner.
+                if ui.get_i64(id, p::BUTTON_SPINNER_LOCATION) == 0 {
+                    r.x += 32.0;
+                }
+                r.width = (r.width - 32.0).max(0.0);
+            }
+            let (left, right) = inner_content(ui, id);
+            if let Some(c) = left {
+                let w = desired(ui, c).width.min(r.width);
+                arrange(ui, c, Rect::new(r.x, r.y, w, r.height));
+            }
+            if let Some(c) = right {
+                let w = desired(ui, c).width.min(r.width);
+                arrange(ui, c, Rect::new(r.right() - w, r.y, w, r.height));
+            }
+        }
         Kind::RelativePanel => {
             for (c, r) in relative_panel_rects(ui, id, size) {
                 arrange(ui, c, r);
@@ -3010,7 +3076,11 @@ fn place_popup(ui: &Ui, owner: NodeId, owner_bounds: Rect, size: Size, area: Rec
         ui.get_f64(owner, p::VERTICAL_OFFSET),
     );
     let mut constraint = ui.get_i64(owner, p::PLACEMENT_CONSTRAINT_ADJUSTMENT);
-    let placement = ui.get_i64(owner, p::PLACEMENT);
+    let placement = if ui.node(owner).state.at_pointer {
+        0
+    } else {
+        ui.get_i64(owner, p::PLACEMENT)
+    };
     let (mut anchor, mut gravity) = match placement {
         // Pointer: below and right of the pointer.
         0 => {

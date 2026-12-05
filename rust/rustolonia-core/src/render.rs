@@ -958,10 +958,11 @@ impl Renderer<'_> {
                 let spinner = ui.get_bool(id, p::SHOW_BUTTON_SPINNER);
                 // `ButtonSpinnerLocation`: Left (0) or Right (1).
                 let left = spinner && ui.get_i64(id, p::BUTTON_SPINNER_LOCATION) == 0;
+                let (inner_left, _) = layout::inner_content_widths(ui, id);
                 self.draw_text(
                     &l,
                     Point::new(
-                        pad.left + if left { 32.0 } else { 0.0 },
+                        pad.left + inner_left + if left { 32.0 } else { 0.0 },
                         (size.height - l.size.height) / 2.0,
                     ),
                     fg,
