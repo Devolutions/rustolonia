@@ -1867,6 +1867,26 @@ fn create_popup_window(
     let window = Rc::new(el.create_window(attrs).map_err(|e| e.to_string())?);
     #[cfg(windows)]
     no_activate(&window);
+    let (shadow, take_focus) = tree::with_ui(|ui| {
+        let owner = ui.node(root).state.popup.filter(|o| ui.exists(*o));
+        owner.map_or((false, true), |o| {
+            (
+                ui.get_bool(o, crate::props::p::WINDOW_MANAGER_ADD_SHADOW_HINT),
+                ui.get_bool(o, crate::props::p::TAKES_FOCUS_FROM_NATIVE_CONTROL),
+            )
+        })
+    });
+    #[cfg(windows)]
+    {
+        drop_shadow(&window, shadow);
+        if take_focus {
+            if let Some(o) = with_native(owner, |w| w.window.clone()) {
+                take_focus_from_native_control(&o);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (shadow, take_focus);
     let context = with_platform(|p| p.context.take());
     let context = match context {
         Some(c) => c,
@@ -1913,6 +1933,49 @@ fn create_popup_window(
 /// Keeps a popup's window from taking activation from its owner when
 /// clicked (`WS_EX_NOACTIVATE`).
 #[cfg(windows)]
+/// `WindowManagerAddShadowHint`: the system drop shadow under a popup
+/// window (`CS_DROPSHADOW`, as Avalonia's Win32 popups).
+#[cfg(windows)]
+fn drop_shadow(window: &Window, enabled: bool) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClassLongPtrW, SetClassLongPtrW, CS_DROPSHADOW, GCL_STYLE,
+    };
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(RawWindowHandle::Win32(h)) = window.window_handle().map(|h| h.as_raw()) {
+        let hwnd = h.hwnd.get() as _;
+        // SAFETY: `hwnd` is this live window's handle.
+        unsafe {
+            let style = GetClassLongPtrW(hwnd, GCL_STYLE);
+            let style = if enabled {
+                style | CS_DROPSHADOW as usize
+            } else {
+                style & !(CS_DROPSHADOW as usize)
+            };
+            SetClassLongPtrW(hwnd, GCL_STYLE, style as _);
+        }
+    }
+}
+
+/// `TakesFocusFromNativeControl`: when a native child of the owner window
+/// has the keyboard focus, the owner window takes it (Avalonia's Win32
+/// `PopupImpl.TakeFocus`).
+#[cfg(windows)]
+fn take_focus_from_native_control(owner: &Window) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetFocus, SetFocus};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GA_ROOT};
+    use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(RawWindowHandle::Win32(h)) = owner.window_handle().map(|h| h.as_raw()) {
+        let hwnd = h.hwnd.get() as windows_sys::Win32::Foundation::HWND;
+        // SAFETY: plain Win32 focus queries on this thread's windows.
+        unsafe {
+            let focus = GetFocus();
+            if !focus.is_null() && focus != hwnd && GetAncestor(focus, GA_ROOT) == hwnd {
+                SetFocus(hwnd);
+            }
+        }
+    }
+}
+
 fn no_activate(window: &Window) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,

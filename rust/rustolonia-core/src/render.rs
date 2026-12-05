@@ -632,12 +632,8 @@ impl Renderer<'_> {
             .transform
             .pre_translate(bounds.x as f32, bounds.y as f32);
         if let Value::Transform(t) = ui.get(id, p::RENDER_TRANSFORM) {
-            let origin = match ui.get(id, p::RENDER_TRANSFORM_ORIGIN) {
-                Value::Point(pt) => pt,
-                _ => Point::new(0.5, 0.5),
-            };
-            let ox = origin.x * bounds.width;
-            let oy = origin.y * bounds.height;
+            let origin = layout::render_origin(ui, id, bounds.size());
+            let (ox, oy) = (origin.x, origin.y);
             let m = t.matrix();
             let skm = SkTransform::from_row(
                 m.m11 as f32,

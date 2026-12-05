@@ -1368,6 +1368,90 @@ fn positions(sizes: &[f64], spacing: f64) -> Vec<f64> {
 
 // ----- wrap / uniform ---------------------------------------------------------------
 
+/// `id`'s `RenderTransform` about its `RenderTransformOrigin`, mapping its
+/// own space to its parent's (before the offset of its bounds), as drawn.
+pub fn render_transform(ui: &Ui, id: NodeId) -> Option<crate::geom::Matrix> {
+    use crate::geom::Matrix;
+    let Value::Transform(t) = ui.get(id, p::RENDER_TRANSFORM) else {
+        return None;
+    };
+    let o = render_origin(ui, id, ui.node(id).bounds.size());
+    let (ox, oy) = (o.x, o.y);
+    Some(
+        Matrix::translation(-ox, -oy)
+            .then(&t.matrix())
+            .then(&Matrix::translation(ox, oy)),
+    )
+}
+
+/// `RenderTransformOrigin` in pixels for a control of `size`: Avalonia's
+/// `RelativePoint` ("50%,50%" is relative, "10,10" absolute; the centre
+/// when unset). Points set by the core itself are relative.
+pub fn render_origin(ui: &Ui, id: NodeId, size: Size) -> Point {
+    match ui.get(id, p::RENDER_TRANSFORM_ORIGIN) {
+        Value::Point(pt) => Point::new(pt.x * size.width, pt.y * size.height),
+        Value::Str(s) => {
+            let parts: Vec<&str> = s
+                .split(|c: char| c == ',' || c.is_whitespace())
+                .filter(|t| !t.is_empty())
+                .collect();
+            let parse = |t: &str| t.trim_end_matches('%').trim().parse::<f64>().ok();
+            match parts.as_slice() {
+                [x, y] if x.ends_with('%') && y.ends_with('%') => match (parse(x), parse(y)) {
+                    (Some(a), Some(b)) => {
+                        Point::new(a / 100.0 * size.width, b / 100.0 * size.height)
+                    }
+                    _ => Point::new(size.width / 2.0, size.height / 2.0),
+                },
+                [x, y] => match (parse(x), parse(y)) {
+                    (Some(a), Some(b)) => Point::new(a, b),
+                    _ => Point::new(size.width / 2.0, size.height / 2.0),
+                },
+                _ => Point::new(size.width / 2.0, size.height / 2.0),
+            }
+        }
+        _ => Point::new(size.width / 2.0, size.height / 2.0),
+    }
+}
+
+/// How a `LayoutTransformControl` maps its child's space to its own: the
+/// transform, its transformed bounds moved to the origin.
+pub fn layout_transform_children(ui: &Ui, id: NodeId) -> Option<crate::geom::Matrix> {
+    let m = layout_transform(ui, id);
+    if m.is_identity() {
+        return None;
+    }
+    let child = ui
+        .children(id)
+        .first()
+        .map(|c| ui.node(*c).bounds)
+        .unwrap_or_default();
+    let bb = m.transform_rect(&Rect::from_size(child.size()));
+    Some(m.then(&crate::geom::Matrix::translation(-bb.x, -bb.y)))
+}
+
+/// The scale `id` is drawn at in its window (Avalonia's popup
+/// `InheritsTransform` uses the X scale for both axes).
+pub fn accumulated_scale(ui: &Ui, id: NodeId) -> f64 {
+    let mut m = crate::geom::Matrix::IDENTITY;
+    let mut cur = Some(id);
+    while let Some(n) = cur {
+        if ui.node(n).is_root {
+            break;
+        }
+        if let Some(r) = render_transform(ui, n) {
+            m = m.then(&r);
+        }
+        if let Some(parent) = ui.parent(n) {
+            if ui.kind(parent) == Kind::LayoutTransform {
+                m = m.then(&layout_transform(ui, parent));
+            }
+        }
+        cur = ui.parent(n);
+    }
+    (m.m11 * m.m11 + m.m12 * m.m12).sqrt()
+}
+
 /// `LayoutTransformControl.LayoutTransform` as a matrix (identity if unset).
 pub fn layout_transform(ui: &Ui, id: NodeId) -> crate::geom::Matrix {
     match ui.get(id, p::LAYOUT_TRANSFORM) {
@@ -3011,16 +3095,41 @@ fn arrange_overlay(ui: &mut Ui, overlay: NodeId, size: Size) {
             } else {
                 d.width
             };
-            let size = Size::new(w, d.height.min(area.height));
+            // `InheritsTransform`: the popup takes its target's scale.
+            let scale = popup_inherited_scale(ui, owner);
+            let size = Size::new(w * scale, d.height.min(area.height) * scale);
             let r = place_popup(ui, owner, anchor, size, area);
             let inside = r.x >= window_rect.x - 0.5
                 && r.y >= window_rect.y - 0.5
                 && r.right() <= window_rect.right() + 0.5
                 && r.bottom() <= window_rect.bottom() + 0.5;
-            ui.node_mut(root).state.os_popup = screen.is_some() && !inside;
+            // `ShouldUseOverlayLayer` keeps it inside its window.
+            let overlay_only = ui.get_bool(owner, p::SHOULD_USE_OVERLAY_LAYER);
+            ui.node_mut(root).state.os_popup = screen.is_some() && !inside && !overlay_only;
             ui.node_mut(root).measure_valid = false;
-            measure(ui, root, r.size());
-            arrange(ui, root, r);
+            let unscaled = Size::new(r.width / scale, r.height / scale);
+            measure(ui, root, unscaled);
+            arrange(
+                ui,
+                root,
+                Rect::new(r.x, r.y, unscaled.width, unscaled.height),
+            );
+            let transform = if (scale - 1.0).abs() > 1e-9 {
+                Value::Transform(std::rc::Rc::new(crate::value::Transform::Scale {
+                    x: scale,
+                    y: scale,
+                }))
+            } else {
+                Value::Null
+            };
+            if !ui.get(root, p::RENDER_TRANSFORM).same(&transform) {
+                ui.set(
+                    root,
+                    p::RENDER_TRANSFORM_ORIGIN,
+                    Value::Point(Point::new(0.0, 0.0)),
+                );
+                ui.set(root, p::RENDER_TRANSFORM, transform);
+            }
             continue;
         }
         let (mut x, mut y, w) = match kind {
@@ -3083,6 +3192,27 @@ fn arrange_overlay(ui: &mut Ui, overlay: NodeId, size: Size) {
         ui.node_mut(root).measure_valid = false;
         measure(ui, root, r.size());
         arrange(ui, root, r);
+    }
+}
+
+/// The scale a popup with `InheritsTransform` takes from its target.
+fn popup_inherited_scale(ui: &Ui, owner: NodeId) -> f64 {
+    if !ui.get_bool(owner, p::INHERITS_TRANSFORM) {
+        return 1.0;
+    }
+    let target = ui
+        .get(owner, p::PLACEMENT_TARGET)
+        .as_node()
+        .filter(|t| ui.exists(*t) && ui.window_of(*t).is_some())
+        .or_else(|| {
+            ui.logical_parent(owner)
+                .filter(|t| ui.window_of(*t).is_some())
+        });
+    let s = target.map_or(1.0, |t| accumulated_scale(ui, t));
+    if s.is_finite() && s > 1e-6 {
+        s
+    } else {
+        1.0
     }
 }
 

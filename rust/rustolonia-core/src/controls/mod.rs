@@ -501,8 +501,24 @@ pub fn invalidate_dynamic_resources() {
 
 // ----- reconcile -----------------------------------------------------------------
 
+thread_local! {
+    /// Popup roots whose content takes focus once built (flyouts shown in
+    /// `ShowMode` Standard).
+    static FOCUS_ON_OPEN: RefCell<Vec<NodeId>> = const { RefCell::new(Vec::new()) };
+}
+
 /// Realizes templates, presenters, items and popups for every window.
 pub fn reconcile(ui: &mut Ui) {
+    reconcile_windows(ui);
+    let pending: Vec<NodeId> = FOCUS_ON_OPEN.with(|f| std::mem::take(&mut *f.borrow_mut()));
+    for root in pending {
+        if ui.exists(root) && ui.parent(root).is_some() {
+            crate::input::focus_first_in(ui, root);
+        }
+    }
+}
+
+fn reconcile_windows(ui: &mut Ui) {
     crate::theme::ensure_installed(ui);
     if DYNAMIC_DIRTY.with(|d| std::mem::take(&mut *d.borrow_mut())) {
         refresh_dynamic_resources(ui);
@@ -1214,6 +1230,10 @@ pub fn update_popup(ui: &mut Ui, id: NodeId) -> bool {
             ui.mark_subtree_style_dirty(root);
             ui.bindings_dirty = true;
         }
+        // `ShowMode` Standard: the flyout's content takes focus.
+        if kind == Kind::Flyout && ui.get_i64(id, p::SHOW_MODE) == 0 {
+            FOCUS_ON_OPEN.with(|f| f.borrow_mut().push(root));
+        }
     } else if let Some(p) = popup {
         ui.detach(p);
         ui.node_mut(p).inheritance_parent = Some(id);
@@ -1320,7 +1340,14 @@ pub fn close_popups(ui: &mut Ui, window: NodeId, keep: Option<NodeId>) -> bool {
                 match ui.kind(owner) {
                     Kind::Popup if !ui.get_bool(owner, p::IS_LIGHT_DISMISS_ENABLED) => continue,
                     Kind::Popup | Kind::Flyout => {
+                        // `OverlayInputPassThroughElement` gets the press
+                        // that closes the popup.
+                        let pass_through = ui
+                            .get(owner, p::OVERLAY_INPUT_PASS_THROUGH_ELEMENT)
+                            .as_node()
+                            .is_some_and(|e| ui.exists(e) && ui.is_ancestor_or_self(e, k));
                         consumed |= !ui.get_bool(owner, p::OVERLAY_DISMISS_EVENT_PASS_THROUGH)
+                            && !pass_through;
                     }
                     // A combo box's drop-down consumes the press; context
                     // menus, menus and tool tips pass it on.

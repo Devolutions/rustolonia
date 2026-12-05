@@ -329,24 +329,13 @@ fn hit_node(ui: &Ui, id: NodeId, pos: Point) -> Option<NodeId> {
         return None;
     }
     let b = node.bounds;
-    let local = Point::new(pos.x - b.x, pos.y - b.y);
+    let local = into_node(ui, id, pos);
     let inside = local.x >= 0.0 && local.y >= 0.0 && local.x < b.width && local.y < b.height;
     let clips = ui.get_bool(id, p::CLIP_TO_BOUNDS) || node.kind == Kind::OverlayLayer && false;
     if clips && !inside {
         return None;
     }
-    let local = if node.kind == Kind::Viewbox {
-        let s = node.state.offset;
-        let vp = node.state.viewport;
-        let ox = (b.width - vp.width) / 2.0;
-        let oy = (b.height - vp.height) / 2.0;
-        Point::new(
-            (local.x - ox) / s.x.max(1e-9),
-            (local.y - oy) / s.y.max(1e-9),
-        )
-    } else {
-        local
-    };
+    let local = into_children(ui, id, local);
     let mut children: Vec<NodeId> = node.children.clone();
     if children
         .iter()
@@ -367,8 +356,60 @@ fn hit_node(ui: &Ui, id: NodeId, pos: Point) -> Option<NodeId> {
 
 /// Position of window point `pos` relative to `id`.
 pub fn to_local(ui: &Ui, id: NodeId, pos: Point) -> Point {
-    let b = absolute_bounds(ui, id);
-    Point::new(pos.x - b.x, pos.y - b.y)
+    let mut chain = vec![id];
+    let mut cur = ui.parent(id);
+    while let Some(c) = cur {
+        if ui.node(c).is_root {
+            break;
+        }
+        chain.push(c);
+        cur = ui.parent(c);
+    }
+    let mut p = pos;
+    for n in chain.iter().rev() {
+        p = into_node(ui, *n, p);
+        if *n != id {
+            p = into_children(ui, *n, p);
+        }
+    }
+    p
+}
+
+/// A point in `id`'s parent's space, in `id`'s own space: less its
+/// offset, through the inverse of its `RenderTransform`.
+fn into_node(ui: &Ui, id: NodeId, p: Point) -> Point {
+    let b = ui.node(id).bounds;
+    let local = Point::new(p.x - b.x, p.y - b.y);
+    match layout::render_transform(ui, id).and_then(|m| m.invert()) {
+        Some(inv) => inv.transform(local),
+        None => local,
+    }
+}
+
+/// A point in `id`'s own space, in its children's: through a Viewbox's
+/// scale or a `LayoutTransformControl`'s transform.
+fn into_children(ui: &Ui, id: NodeId, local: Point) -> Point {
+    let node = ui.node(id);
+    match node.kind {
+        Kind::Viewbox => {
+            let b = node.bounds;
+            let s = node.state.offset;
+            let vp = node.state.viewport;
+            let ox = (b.width - vp.width) / 2.0;
+            let oy = (b.height - vp.height) / 2.0;
+            Point::new(
+                (local.x - ox) / s.x.max(1e-9),
+                (local.y - oy) / s.y.max(1e-9),
+            )
+        }
+        Kind::LayoutTransform => {
+            match layout::layout_transform_children(ui, id).and_then(|m| m.invert()) {
+                Some(inv) => inv.transform(local),
+                None => local,
+            }
+        }
+        _ => local,
+    }
 }
 
 /// `id` and its ancestors up to the window (through popup owners).
@@ -510,6 +551,40 @@ fn focus_target_from(ui: &Ui, id: NodeId) -> Option<NodeId> {
     route(ui, id).into_iter().find(|n| focusable(ui, *n))
 }
 
+/// Focuses `root` if it can take focus, else the first tab stop in it.
+pub fn focus_first_in(ui: &mut Ui, root: NodeId) {
+    let target = if focusable(ui, root) {
+        Some(root)
+    } else {
+        tab_order(ui, root).into_iter().next()
+    };
+    if let Some(t) = target {
+        set_focus(ui, Some(t));
+    }
+}
+
+/// `ShowMode` TransientWithDismissOnPointerMoveAway: a flyout closes once
+/// the pointer is more than 100px from it.
+fn dismiss_far_flyouts(ui: &mut Ui, window: NodeId, pos: Point) {
+    let Some(overlay) = controls::overlay_of(ui, window) else {
+        return;
+    };
+    for root in ui.children(overlay).to_vec() {
+        let Some(owner) = ui.node(root).state.popup.filter(|o| ui.exists(*o)) else {
+            continue;
+        };
+        if ui.kind(owner) != Kind::Flyout || ui.get_i64(owner, p::SHOW_MODE) != 2 {
+            continue;
+        }
+        let b = ui.node(root).bounds;
+        let near = Rect::new(b.x - 100.0, b.y - 100.0, b.width + 200.0, b.height + 200.0);
+        if !near.contains(pos) {
+            ui.set_from_ui(owner, p::IS_OPEN, Value::Bool(false));
+            controls::update_popup(ui, owner);
+        }
+    }
+}
+
 fn tab_order(ui: &Ui, window: NodeId) -> Vec<NodeId> {
     let mut out = Vec::new();
     let mut stack = vec![window];
@@ -569,6 +644,7 @@ fn move_focus(ui: &mut Ui, window: NodeId, backwards: bool) {
 // ----- pointer -----------------------------------------------------------------------
 
 pub fn pointer_moved(ui: &mut Ui, window: NodeId, pos: Point, mods: u32) {
+    dismiss_far_flyouts(ui, window, pos);
     with_state(|s| s.pointer = pos);
     if crate::dnd::pointer_moved(ui, window, pos, mods) {
         return;
