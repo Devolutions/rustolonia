@@ -94,6 +94,7 @@ one line that names the classes. Categories, most severe first:
 | `not-implemented` | Rust returns `E_NOTIMPL` where .NET succeeds |
 | `fails` | Rust fails where .NET succeeds |
 | `silent` | Rust accepts the setter, but the core has no such property |
+| `unread` | the core declares the property in `props.rs`, but no core or host code reads it (by constant or by `prop("Name")`): stored, never acted on |
 | `readback` | after the same set, the value read back differs (often coercion: Avalonia clamps `CaretIndex` to the text, normalises `1*`) |
 | `default` | a fresh object reports a different value |
 | `effects` | the set changes other properties differently (setting `SelectedText` inserts text and moves the caret) |
@@ -169,6 +170,11 @@ implemented, fail, or are silent. Fix those first.
 - Events are subscribed to but not raised. A route of `advise` does not prove
   the core raises the event; `explain` lists where the core raises it, if
   anywhere.
-- Methods that take arguments are not called.
+- Methods are called with probe arguments (a string, a fresh button, the
+  first enum value, `1.0`) and the same arguments on both hosts, except those
+  that open windows or popups (`show`, `open`, `close`, `run`, ...).
+- `unread` is a static check: a property counts as read when its constant
+  appears anywhere outside `props.rs`, even if that code only handles it
+  partly. `explain` lists those places.
 - Event probing assumes the caller cleans the stack, as on 64-bit targets.
   It is skipped on 32-bit x86.

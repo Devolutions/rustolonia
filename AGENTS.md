@@ -51,7 +51,8 @@ same on either. [rust/PARITY.md](rust/PARITY.md) describes the tooling.
   - where the Rust host and core handle it, and where Avalonia declares it.
 - A member whose Rust route is `prop-dynamic` (category `silent`) is not
   implemented: the core stores the value but nothing reads it. Declaring the
-  property in `props.rs` without acting on it does not fix the gap.
+  property in `props.rs` without acting on it does not fix the gap: the
+  report then lists it as `unread`.
 - After changing the Rust core or host, re-run the probe for the affected
   interfaces and check that you closed findings without adding new ones.
 

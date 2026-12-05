@@ -26,6 +26,10 @@ pub const CATEGORIES: &[(&str, &str)] = &[
         "silent",
         "the candidate accepts the member but its core declares no such property: stored, never acted on",
     ),
+    (
+        "unread",
+        "the core declares the property but no core or host code reads it: stored, never acted on",
+    ),
     ("readback", "after setting the same value, reading it back differs"),
     ("default", "a fresh object reports a different value"),
     ("effects", "setting the member changes other properties differently"),
@@ -89,7 +93,82 @@ fn short(v: &Value) -> String {
     }
 }
 
-fn compare_member(iface: &str, member: &str, r: &Value, c: &Value, out: &mut Vec<Finding>) {
+/// Core properties (`props.rs` name to constant) that are declared but
+/// that no code in `rustolonia-core/src` or `rustolonia-host/src` names
+/// outside `props.rs`, by constant (`p::X`, `props::X`) or by name
+/// (`prop("Name")`).
+pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
+    fn sources(dir: &Path, out: &mut String) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                sources(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs")
+                && p.file_name().is_some_and(|f| f != "props.rs")
+            {
+                if let Ok(t) = std::fs::read_to_string(&p) {
+                    out.push_str(&t);
+                    out.push('\n');
+                }
+            }
+        }
+    }
+    fn names_ident(text: &str, needle: &str) -> bool {
+        text.match_indices(needle).any(|(i, _)| {
+            !text[i + needle.len()..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+        })
+    }
+    let mut text = String::new();
+    sources(&rust.join("rustolonia-core").join("src"), &mut text);
+    sources(&rust.join("rustolonia-host").join("src"), &mut text);
+    let Ok(props) =
+        std::fs::read_to_string(rust.join("rustolonia-core").join("src").join("props.rs"))
+    else {
+        return BTreeMap::new();
+    };
+    let mut out = BTreeMap::new();
+    for line in props.lines() {
+        let Some((constant, rest)) = line.trim().split_once(" = \"") else {
+            continue;
+        };
+        let constant = constant.trim();
+        if constant.is_empty()
+            || !constant
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        {
+            continue;
+        }
+        let Some(name) = rest.split('"').next() else {
+            continue;
+        };
+        let read = names_ident(&text, &format!("p::{constant}"))
+            || names_ident(&text, &format!("props::{constant}"))
+            || text.contains(&format!("prop(\"{name}\")"));
+        if !read {
+            out.insert(name.to_string(), constant.to_string());
+        }
+    }
+    out
+}
+
+/// The core property a member sets when it is declared but unread.
+type Unread<'a> = &'a dyn Fn(&str, &str) -> Option<String>;
+
+fn compare_member(
+    iface: &str,
+    member: &str,
+    r: &Value,
+    c: &Value,
+    unread: Unread,
+    out: &mut Vec<Finding>,
+) {
     let mut push = |category, reference: Value, candidate: Value, note: String| {
         out.push(Finding {
             category,
@@ -131,6 +210,19 @@ fn compare_member(iface: &str, member: &str, r: &Value, c: &Value, out: &mut Vec
         }
         (true, true) => return,
         (false, false) => {}
+    }
+    if kind == "set" && route == "prop-declared" {
+        if let Some(constant) = unread(iface, member) {
+            push(
+                "unread",
+                r.get("readback")
+                    .and_then(|v| v.get("value"))
+                    .cloned()
+                    .unwrap_or(Value::Null),
+                json!(route),
+                format!("props::p::{constant} is never read"),
+            );
+        }
     }
     if kind == "set" && route == "prop-dynamic" {
         push(
@@ -227,7 +319,12 @@ fn compare_member(iface: &str, member: &str, r: &Value, c: &Value, out: &mut Vec
     }
 }
 
-fn compare(reference: &Value, candidate: &Value, opts: &Options) -> (Vec<Finding>, usize) {
+fn compare(
+    reference: &Value,
+    candidate: &Value,
+    opts: &Options,
+    unread: Unread,
+) -> (Vec<Finding>, usize) {
     let mut out = Vec::new();
     let mut compared = 0;
     for section in ["types", "statics"] {
@@ -268,7 +365,7 @@ fn compare(reference: &Value, candidate: &Value, opts: &Options) -> (Vec<Finding
                 match cm.get(member) {
                     Some(cv) => {
                         compared += 1;
-                        compare_member(iface, member, rv, cv, &mut out);
+                        compare_member(iface, member, rv, cv, unread, &mut out);
                     }
                     None => out.push(Finding {
                         category: "unprobed",
@@ -345,7 +442,23 @@ pub fn diff(reference: &Path, candidate: &Path, opts: &Options) -> Result<(), St
         );
     }
     let ir = Ir::load(&crate::repo_root().join("rust").join("projection.ir.json")).ok();
-    let (findings, compared) = compare(&r, &c, opts);
+    let unread_props = unread_properties(&crate::repo_root().join("rust"));
+    let unread = |iface: &str, member: &str| -> Option<String> {
+        let m = ir.as_ref()?.member(iface, member)?;
+        let name = m.json["name"].as_str()?;
+        if m.what == "attached" {
+            let owner = match ir.as_ref()?.managed(&m.declared_by) {
+                Some(t) => t.rsplit('.').next().unwrap_or(t),
+                None => iface.strip_prefix("IAvn").unwrap_or(iface),
+            };
+            let owner = owner.strip_suffix("Statics").unwrap_or(owner);
+            if let Some(c) = unread_props.get(&format!("{owner}.{name}")) {
+                return Some(c.clone());
+            }
+        }
+        unread_props.get(name).cloned()
+    };
+    let (findings, compared) = compare(&r, &c, opts, &unread);
     let groups = group(&findings, ir.as_ref());
     let (rl, cl) = (label(&r["host"]), label(&c["host"]));
 
