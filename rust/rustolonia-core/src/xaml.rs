@@ -106,13 +106,18 @@ fn convert(node: roxmltree::Node) -> Rc<XElement> {
         .map(|ns| (ns.name().unwrap_or("").to_string(), ns.uri().to_string()))
         .collect();
     let prefixes = Rc::new(prefixes);
+    // White space between inlines is a space in the text, as Avalonia's
+    // white-space-significant `InlineCollection` keeps it.
+    let inline_content = node
+        .children()
+        .any(|c| c.is_element() && is_inline(c.tag_name().name()));
     let mut children = Vec::new();
     for child in node.children() {
         if child.is_element() {
             children.push(XChild::Element(convert(child)));
         } else if child.is_text() {
             let t = child.text().unwrap_or("");
-            if !t.trim().is_empty() {
+            if !t.trim().is_empty() || inline_content && !t.is_empty() {
                 children.push(XChild::Text(Rc::from(t)));
             }
         }
@@ -898,6 +903,9 @@ impl<'a> Loader<'a> {
         }
         self.apply_attributes(node, el)?;
         let kind = self.ui.kind(node);
+        if self.build_inline_content(node, el)? {
+            return Ok(());
+        }
         let mut content_children: Vec<Value> = Vec::new();
         let mut text = String::new();
         for child in &el.children {
@@ -909,8 +917,6 @@ impl<'a> Loader<'a> {
                             continue;
                         }
                         self.apply_property_element(node, owner, prop_name, c)?;
-                    } else if kind == crate::types::Kind::TextBlock && is_inline(&c.name) {
-                        text.push_str(&inline_text(c));
                     } else {
                         let v = self.build_object(c, Some(node))?;
                         if !v.is_null() {
@@ -2027,23 +2033,112 @@ fn is_inline(name: &str) -> bool {
     )
 }
 
-fn inline_text(el: &XElement) -> String {
-    match &*el.name {
-        "LineBreak" => "\n".into(),
-        "Run" => el
-            .attr("Text")
-            .map(str::to_string)
-            .unwrap_or_else(|| el.text()),
-        _ => {
-            let mut s = String::new();
-            for c in &el.children {
-                match c {
-                    XChild::Text(t) => s.push_str(t),
-                    XChild::Element(e) => s.push_str(&inline_text(e)),
+/// Inline text with each run of white space collapsed to one space, as
+/// XAML reads text between inline elements.
+fn collapse_white_space(t: &str) -> String {
+    let mut out = String::with_capacity(t.len());
+    let mut space = false;
+    for c in t.chars() {
+        if c.is_whitespace() {
+            if !space {
+                out.push(' ');
+            }
+            space = true;
+        } else {
+            out.push(c);
+            space = false;
+        }
+    }
+    out
+}
+
+impl Loader<'_> {
+    /// Content of inline elements and of text blocks that hold them: text
+    /// becomes `Run`s, elements inlines, in the owner's `Inlines`. Returns
+    /// whether `el`'s content was inline content.
+    fn build_inline_content(&mut self, node: NodeId, el: &Rc<XElement>) -> Result<bool, String> {
+        use crate::types::Kind;
+        let kind = self.ui.kind(node);
+        let ty = self.ui.type_name(node);
+        let holds_inlines = match kind {
+            Kind::Inline => matches!(ty, "Span" | "Bold" | "Italic" | "Underline"),
+            Kind::TextBlock => el
+                .children
+                .iter()
+                .any(|c| matches!(c, XChild::Element(e) if is_inline(&e.name))),
+            _ => false,
+        };
+        if kind == Kind::Inline && !holds_inlines {
+            match ty {
+                "Run" => {
+                    let text = collapse_white_space(&el.text());
+                    if !text.trim().is_empty() {
+                        self.ui.set(node, p::TEXT, Value::from(text.trim()));
+                    }
+                }
+                "InlineUIContainer" => {
+                    for c in &el.children {
+                        if let XChild::Element(c) = c {
+                            if c.name.contains('.') {
+                                continue;
+                            }
+                            if let Value::Node(child) = self.build_object(c, Some(node))? {
+                                self.ui.set(node, p::CHILD, Value::Node(child));
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            return Ok(true);
+        }
+        if !holds_inlines {
+            return Ok(false);
+        }
+        let mut items = Vec::new();
+        let last = el.children.len().saturating_sub(1);
+        for (i, child) in el.children.iter().enumerate() {
+            match child {
+                XChild::Text(t) => {
+                    let mut text = collapse_white_space(t);
+                    if i == 0 {
+                        text = text.trim_start().to_string();
+                    }
+                    if i == last {
+                        text = text.trim_end().to_string();
+                    }
+                    if !text.is_empty() {
+                        let run = self.ui.create("Run");
+                        self.ui.set(run, p::TEXT, Value::from(text));
+                        items.push(run);
+                    }
+                }
+                XChild::Element(c) => {
+                    if let Some((owner, prop_name)) = c.name.split_once('.') {
+                        if prop_name != "Resources" && prop_name != "Styles" {
+                            self.apply_property_element(node, owner, prop_name, c)?;
+                        }
+                        continue;
+                    }
+                    match self.build_object(c, Some(node))? {
+                        Value::Node(n) if self.ui.kind(n) == Kind::Inline => items.push(n),
+                        // A control in inline content is embedded.
+                        Value::Node(n) => {
+                            let host = self.ui.create("InlineUIContainer");
+                            self.ui.set(host, p::CHILD, Value::Node(n));
+                            items.push(host);
+                        }
+                        _ => {}
+                    }
                 }
             }
-            s
         }
+        for &n in &items {
+            self.ui.node_mut(n).logical_parent = Some(node);
+        }
+        let list = crate::data::VecList::from_vec(items.into_iter().map(Value::Node).collect());
+        self.ui.set(node, p::INLINES, Value::List(list));
+        Ok(true)
     }
 }
 

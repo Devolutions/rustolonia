@@ -1315,6 +1315,13 @@ impl Ui {
     pub fn invalidate_measure(&mut self, id: NodeId) {
         self.layout_dirty = true;
         self.render_dirty = true;
+        // An inline is laid out by the text block that holds it.
+        if self.try_node(id).is_some_and(|n| n.kind == Kind::Inline) {
+            if let Some(host) = crate::controls::inlines::host_of(self, id) {
+                self.invalidate_measure(host);
+            }
+            return;
+        }
         let mut cur = Some(id);
         while let Some(c) = cur {
             let Some(node) = self.try_node_mut(c) else {

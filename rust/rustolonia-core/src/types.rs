@@ -88,6 +88,9 @@ pub enum Kind {
     FlexPanel,
     Arc,
     Sector,
+    /// A document inline (`Run`, `Span`, `LineBreak`, ...): not a visual,
+    /// it lives in a `TextBlock`'s `Inlines`.
+    Inline,
 }
 
 #[derive(Debug)]
@@ -128,6 +131,15 @@ types! {
     "ContentControl": Some("TemplatedControl") => ContentControl,
     "ContentPresenter": Some("Control") => ContentPresenter,
     "ItemsPresenter": Some("Control") => ItemsPresenter,
+    "TextElement": Some("StyledElement") => Inline,
+    "Inline": Some("TextElement") => Inline,
+    "Span": Some("Inline") => Inline,
+    "Bold": Some("Span") => Inline,
+    "Italic": Some("Span") => Inline,
+    "Underline": Some("Span") => Inline,
+    "Run": Some("Inline") => Inline,
+    "LineBreak": Some("Inline") => Inline,
+    "InlineUIContainer": Some("Inline") => Inline,
     "TextBlock": Some("Control") => TextBlock,
     "SelectableTextBlock": Some("TextBlock") => TextBlock,
     "AccessText": Some("TextBlock") => TextBlock,

@@ -121,7 +121,18 @@ public static class AvaloniaProjectionProfiles
             "Avalonia.Controls.CommandBarSeparator",
             "Avalonia.Controls.PipsPager",
             "Avalonia.Controls.ThemeVariantScope",
-            // Wave K. Icons and TableView. Inlines stay a gap. Column Width is a GridLength
+            // The document inlines a TextBlock's Inlines hold. TextElement is a
+            // StyledElement, not a Control, so IAvnTextElement hangs off IAvnStyledElement.
+            "Avalonia.Controls.Documents.TextElement",
+            "Avalonia.Controls.Documents.Inline",
+            "Avalonia.Controls.Documents.Span",
+            "Avalonia.Controls.Documents.Bold",
+            "Avalonia.Controls.Documents.Italic",
+            "Avalonia.Controls.Documents.Underline",
+            "Avalonia.Controls.Documents.Run",
+            "Avalonia.Controls.Documents.LineBreak",
+            "Avalonia.Controls.Documents.InlineUIContainer",
+            // Wave K. Icons and TableView. Column Width is a GridLength
             // string. Columns is a projected collection of TableViewColumn.
             "Avalonia.Controls.IconElement",
             "Avalonia.Controls.PathIcon",
@@ -205,8 +216,21 @@ public static class AvaloniaProjectionProfiles
                 "Text", "FontSize", "FontWeight", "FontFamily", "FontStyle", "FontStretch",
                 "Foreground", "Background", "Padding", "TextAlignment", "LetterSpacing",
                 "LineSpacing", "LineHeight", "BaselineOffset", "MaxLines", "TextWrapping",
-                "TextTrimming", "FontFeatures", "FontVariations",
+                "TextTrimming", "FontFeatures", "FontVariations", "TextDecorations", "Inlines",
             ],
+            ["Avalonia.Controls.Documents.TextElement"] =
+            [
+                "Background", "FontFamily", "FontFeatures", "FontSize", "FontStyle", "FontWeight",
+                "FontStretch", "FontVariations", "Foreground", "LetterSpacing",
+            ],
+            ["Avalonia.Controls.Documents.Inline"] = ["TextDecorations", "BaselineAlignment"],
+            ["Avalonia.Controls.Documents.Span"] = ["Inlines"],
+            ["Avalonia.Controls.Documents.Bold"] = [],
+            ["Avalonia.Controls.Documents.Italic"] = [],
+            ["Avalonia.Controls.Documents.Underline"] = [],
+            ["Avalonia.Controls.Documents.Run"] = ["Text"],
+            ["Avalonia.Controls.Documents.LineBreak"] = [],
+            ["Avalonia.Controls.Documents.InlineUIContainer"] = ["Child"],
             ["Avalonia.Controls.Primitives.AccessText"] = ["AccessKey", "ShowAccessKey"],
             ["Avalonia.Controls.Image"] =
                 ["Source", "Stretch", "StretchDirection", "BlendMode"],
@@ -609,6 +633,55 @@ public static class AvaloniaProjectionProfiles
             {
                 Kind = MarshallingKind.StringUtf16,
                 StringConverterTypeName = "Avalonia.Host.Com.AvnDoubleList",
+                IsNullable = true,
+            },
+            // Inlines cross as a live list of inline objects, as Panel.Children does
+            // for controls. A TextBlock's list can be replaced or cleared to null.
+            ["Avalonia.Controls.TextBlock.Inlines"] = new()
+            {
+                Kind = MarshallingKind.ComCollection,
+                InterfaceName = "Avalonia.Host.Com.IAvnInlineList",
+                ElementInterfaceName = "Avalonia.Host.Com.IAvnInline",
+                ElementKind = MarshallingKind.ComInterface,
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.Span.Inlines"] = new()
+            {
+                Kind = MarshallingKind.ComCollection,
+                InterfaceName = "Avalonia.Host.Com.IAvnInlineList",
+                ElementInterfaceName = "Avalonia.Host.Com.IAvnInline",
+                ElementKind = MarshallingKind.ComInterface,
+                IsNullable = false,
+            },
+            // A decoration collection crosses as the comma-separated locations
+            // TextDecorationCollection.Parse reads ("Underline, Strikethrough").
+            ["Avalonia.Controls.TextBlock.TextDecorations"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnTextDecorations",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.Inline.TextDecorations"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnTextDecorations",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.TextElement.FontFamily"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                IsNullable = false,
+            },
+            ["Avalonia.Controls.Documents.TextElement.FontFeatures"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnFontFeatures",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.TextElement.FontVariations"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnFontVariations",
                 IsNullable = true,
             },
             ["Avalonia.Controls.TextBlock.FontFeatures"] = new()
@@ -1221,7 +1294,6 @@ public static class AvaloniaProjectionProfiles
                         ["RenderedGeometry"] = "geometry internals are owned by the host",
                         ["Render"] = "custom drawing is not part of the projected model",
                         ["TextLayout"] = "the text layout engine is not part of the projected model",
-                        ["Inlines"] = "the inline text object model is not part of the projected model",
                         ["DataTemplates"] = "the default-template list is owned by the host",
                         ["Styles"] = "the style system is not projected; use the imperative surface",
                         ["Resources"] = "the resource dictionary is not part of the projected model",
@@ -1255,7 +1327,6 @@ public static class AvaloniaProjectionProfiles
                         ["Watermark"] = "obsolete alias of PlaceholderText",
                         ["WatermarkForeground"] = "obsolete alias of PlaceholderForeground",
                         ["UseFloatingWatermark"] = "obsolete alias of UseFloatingPlaceholder",
-                        ["TextDecorations"] = "the text decoration model is not part of the projected surface",
                         ["PreparingContainer"] = "container lifecycle is owned by the host",
                         ["ContainerPrepared"] = "container lifecycle is owned by the host",
                         ["ContainerIndexChanged"] = "container lifecycle is owned by the host",

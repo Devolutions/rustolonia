@@ -2712,6 +2712,251 @@
       "events": []
     },
     {
+      "name": "IAvnBold",
+      "fullName": "Avalonia.Host.Com.IAvnBold",
+      "kind": "Class",
+      "iid": "FD56C465-39E5-56FA-9F3F-2261FCD297A7",
+      "baseFullName": "Avalonia.Host.Com.IAvnSpan",
+      "managedFullName": "Avalonia.Controls.Documents.Bold",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "IAvnInline",
+      "fullName": "Avalonia.Host.Com.IAvnInline",
+      "kind": "Class",
+      "iid": "6BC5E744-9A7B-53AB-A67E-5F0039F1D409",
+      "baseFullName": "Avalonia.Host.Com.IAvnTextElement",
+      "managedFullName": "Avalonia.Controls.Documents.Inline",
+      "isConstructible": false,
+      "methods": [],
+      "properties": [
+        {
+          "name": "TextDecorations",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.TextDecorationCollection",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnTextDecorations"
+        },
+        {
+          "name": "BaselineAlignment",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.BaselineAlignment",
+          "isNullable": false
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "IAvnInlineUIContainer",
+      "fullName": "Avalonia.Host.Com.IAvnInlineUIContainer",
+      "kind": "Class",
+      "iid": "9AC012EF-DCB6-5BA2-B817-91CB2BF6FB60",
+      "baseFullName": "Avalonia.Host.Com.IAvnInline",
+      "managedFullName": "Avalonia.Controls.Documents.InlineUIContainer",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [
+        {
+          "name": "Child",
+          "kind": "ComInterface",
+          "canRead": true,
+          "canWrite": true,
+          "interfaceName": "Avalonia.Host.Com.IAvnControl",
+          "managedTypeName": "Avalonia.Controls.Control",
+          "isNullable": false
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "IAvnItalic",
+      "fullName": "Avalonia.Host.Com.IAvnItalic",
+      "kind": "Class",
+      "iid": "06B323A4-B9C4-556B-B53F-77EB5FEDD754",
+      "baseFullName": "Avalonia.Host.Com.IAvnSpan",
+      "managedFullName": "Avalonia.Controls.Documents.Italic",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "IAvnLineBreak",
+      "fullName": "Avalonia.Host.Com.IAvnLineBreak",
+      "kind": "Class",
+      "iid": "3422BBC1-EAC8-521E-9CD6-91BEF2EC75C8",
+      "baseFullName": "Avalonia.Host.Com.IAvnInline",
+      "managedFullName": "Avalonia.Controls.Documents.LineBreak",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [],
+      "events": []
+    },
+    {
+      "name": "IAvnRun",
+      "fullName": "Avalonia.Host.Com.IAvnRun",
+      "kind": "Class",
+      "iid": "2C40280A-59C1-5784-A205-E02C257E8042",
+      "baseFullName": "Avalonia.Host.Com.IAvnInline",
+      "managedFullName": "Avalonia.Controls.Documents.Run",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [
+        {
+          "name": "Text",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.String",
+          "isNullable": true
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "IAvnSpan",
+      "fullName": "Avalonia.Host.Com.IAvnSpan",
+      "kind": "Class",
+      "iid": "D13C5A7F-40EE-5A53-9348-3C6176E3F9FF",
+      "baseFullName": "Avalonia.Host.Com.IAvnInline",
+      "managedFullName": "Avalonia.Controls.Documents.Span",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [
+        {
+          "name": "Inlines",
+          "kind": "ComCollection",
+          "canRead": true,
+          "canWrite": true,
+          "interfaceName": "Avalonia.Host.Com.IAvnInlineList",
+          "interfaceIid": "6D180AEE-F02A-5B3F-9B74-BE82C888973C",
+          "elementInterfaceName": "Avalonia.Host.Com.IAvnInline",
+          "elementKind": "ComInterface",
+          "managedTypeName": "Avalonia.Controls.Documents.InlineCollection",
+          "isNullable": false
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "IAvnTextElement",
+      "fullName": "Avalonia.Host.Com.IAvnTextElement",
+      "kind": "Class",
+      "iid": "45058844-3D33-5ECE-A9CB-7DD408BEC8D7",
+      "baseFullName": "Avalonia.Host.Com.IAvnStyledElement",
+      "managedFullName": "Avalonia.Controls.Documents.TextElement",
+      "isConstructible": false,
+      "methods": [],
+      "properties": [
+        {
+          "name": "Background",
+          "kind": "Brush",
+          "canRead": true,
+          "canWrite": true,
+          "interfaceName": "Avalonia.Host.Com.IAvnBrush",
+          "interfaceIid": "54D19EA0-D69C-5DD0-A4E9-963A49F63CB5",
+          "managedTypeName": "Avalonia.Media.IBrush",
+          "isNullable": true
+        },
+        {
+          "name": "FontFamily",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FontFamily",
+          "isNullable": false
+        },
+        {
+          "name": "FontFeatures",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FontFeatureCollection",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnFontFeatures"
+        },
+        {
+          "name": "FontSize",
+          "kind": "F64",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Double",
+          "isNullable": false
+        },
+        {
+          "name": "FontStyle",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FontStyle",
+          "isNullable": false
+        },
+        {
+          "name": "FontWeight",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FontWeight",
+          "isNullable": false
+        },
+        {
+          "name": "FontStretch",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FontStretch",
+          "isNullable": false
+        },
+        {
+          "name": "FontVariations",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.FontVariationSettings",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnFontVariations"
+        },
+        {
+          "name": "Foreground",
+          "kind": "Brush",
+          "canRead": true,
+          "canWrite": true,
+          "interfaceName": "Avalonia.Host.Com.IAvnBrush",
+          "interfaceIid": "54D19EA0-D69C-5DD0-A4E9-963A49F63CB5",
+          "managedTypeName": "Avalonia.Media.IBrush",
+          "isNullable": true
+        },
+        {
+          "name": "LetterSpacing",
+          "kind": "F64",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Double",
+          "isNullable": false
+        }
+      ],
+      "events": []
+    },
+    {
+      "name": "IAvnUnderline",
+      "fullName": "Avalonia.Host.Com.IAvnUnderline",
+      "kind": "Class",
+      "iid": "A6B3571E-B643-5104-8211-703EEE753A1F",
+      "baseFullName": "Avalonia.Host.Com.IAvnSpan",
+      "managedFullName": "Avalonia.Controls.Documents.Underline",
+      "isConstructible": true,
+      "methods": [],
+      "properties": [],
+      "events": []
+    },
+    {
       "name": "IAvnDropDownButton",
       "fullName": "Avalonia.Host.Com.IAvnDropDownButton",
       "kind": "Class",
@@ -6877,6 +7122,15 @@
           "isNullable": false
         },
         {
+          "name": "TextDecorations",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.TextDecorationCollection",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnTextDecorations"
+        },
+        {
           "name": "FontFeatures",
           "kind": "StringUtf16",
           "canRead": true,
@@ -6884,6 +7138,18 @@
           "managedTypeName": "Avalonia.Media.FontFeatureCollection",
           "isNullable": true,
           "stringConverterTypeName": "Avalonia.Host.Com.AvnFontFeatures"
+        },
+        {
+          "name": "Inlines",
+          "kind": "ComCollection",
+          "canRead": true,
+          "canWrite": true,
+          "interfaceName": "Avalonia.Host.Com.IAvnInlineList",
+          "interfaceIid": "6D180AEE-F02A-5B3F-9B74-BE82C888973C",
+          "elementInterfaceName": "Avalonia.Host.Com.IAvnInline",
+          "elementKind": "ComInterface",
+          "managedTypeName": "Avalonia.Controls.Documents.InlineCollection",
+          "isNullable": true
         },
         {
           "name": "BaselineOffset",
@@ -11429,6 +11695,45 @@
       ]
     },
     {
+      "name": "BaselineAlignment",
+      "fullName": "Avalonia.Media.BaselineAlignment",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "Top",
+          "value": 0
+        },
+        {
+          "name": "Center",
+          "value": 1
+        },
+        {
+          "name": "Bottom",
+          "value": 2
+        },
+        {
+          "name": "Baseline",
+          "value": 3
+        },
+        {
+          "name": "TextTop",
+          "value": 4
+        },
+        {
+          "name": "TextBottom",
+          "value": 5
+        },
+        {
+          "name": "Subscript",
+          "value": 6
+        },
+        {
+          "name": "Superscript",
+          "value": 7
+        }
+      ]
+    },
+    {
       "name": "FillRule",
       "fullName": "Avalonia.Media.FillRule",
       "isFlags": false,
@@ -13073,16 +13378,6 @@
     },
     {
       "owner": "Avalonia.Controls.TextBlock",
-      "member": "TextDecorations",
-      "reason": "By design: the text decoration model is not part of the projected surface"
-    },
-    {
-      "owner": "Avalonia.Controls.TextBlock",
-      "member": "Inlines",
-      "reason": "By design: the inline text object model is not part of the projected model"
-    },
-    {
-      "owner": "Avalonia.Controls.TextBlock",
       "member": "Render(DrawingContext)",
       "reason": "By design: custom drawing is not part of the projected model"
     },
@@ -13368,51 +13663,6 @@
     },
     {
       "owner": "Avalonia.Controls.DatePickerPresenter",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.Bold",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.Inline",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.InlineUIContainer",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.Italic",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.LineBreak",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.Run",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.Span",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.TextElement",
-      "member": "(type)",
-      "reason": "Type not projected"
-    },
-    {
-      "owner": "Avalonia.Controls.Documents.Underline",
       "member": "(type)",
       "reason": "Type not projected"
     },

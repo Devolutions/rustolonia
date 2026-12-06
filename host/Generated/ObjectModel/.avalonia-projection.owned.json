@@ -19,7 +19,7 @@
     },
     {
       "path": "IAvnAccessText.g.cs",
-      "sha256": "5181cdf16d24f9ac2a3903d9a52555480fe75c9d051b06b930ca4c103e255e27"
+      "sha256": "8c8a8960e5e78feb1b153301ef9dbb23c4d3a9526885256ffdf15425b4b5bf27"
     },
     {
       "path": "IAvnArc.g.cs",
@@ -68,6 +68,10 @@
     {
       "path": "IAvnAvaloniaObject.g.cs",
       "sha256": "fb0cf100681ca1e5291f127b67107b9a0f6054aef9e698d3141ca374fe2877fb"
+    },
+    {
+      "path": "IAvnBold.g.cs",
+      "sha256": "b36f4e3bd762e0b54bd82f7ff30505741f65f2ef5ead60d027afff7aa3eb292d"
     },
     {
       "path": "IAvnBorder.g.cs",
@@ -227,7 +231,7 @@
     },
     {
       "path": "IAvnControlFactory.g.cs",
-      "sha256": "4269ec6fb53124c880b3ea832be7252e8b3e81b273188809c199de3bd7275ca4"
+      "sha256": "265c4cb67b5f039f4b39c02272e6e2f1da6051135498bafabadd6943f3163491"
     },
     {
       "path": "IAvnControlGotFocusHandler.g.cs",
@@ -434,6 +438,22 @@
       "sha256": "29cd99927ffc0c66abdaebfc38322bd5f521fd700b65621bb3090b874c4b41e5"
     },
     {
+      "path": "IAvnInline.g.cs",
+      "sha256": "7332e5bb12788d838d6f88f640294340653607d6ce83bfaae268099f5aae11c3"
+    },
+    {
+      "path": "IAvnInlineList.g.cs",
+      "sha256": "b29b6192276af6de5aeba22c07cbf54d403494c49fdd9fb07fcc4b9ef3614fd3"
+    },
+    {
+      "path": "IAvnInlineUIContainer.g.cs",
+      "sha256": "0bff6eabadfafb0fba0b8b9a3ae1579e4362958a3db49bc21965a30bd62b167b"
+    },
+    {
+      "path": "IAvnItalic.g.cs",
+      "sha256": "d9af6101a42b9dfcc04707d4ed5d3f1f326dad44f24f3c7d6e756c2c0254e073"
+    },
+    {
       "path": "IAvnItemList.g.cs",
       "sha256": "efc9932adaa42d3a468e42ab9200116ef0d1b9436557d083df6193bbfb05cc00"
     },
@@ -452,6 +472,10 @@
     {
       "path": "IAvnLine.g.cs",
       "sha256": "6effa9e96ce5ecf4ff4a7a2d44409c10ba54d3d6065251988b6364d3ae19f2ce"
+    },
+    {
+      "path": "IAvnLineBreak.g.cs",
+      "sha256": "1f747b9859e717ca4afe94133369cf1c7449b9276f69b1bce7a9eec9e006af3e"
     },
     {
       "path": "IAvnListBox.g.cs",
@@ -614,6 +638,10 @@
       "sha256": "a7d32f355921f04cf8dd791ef4655943423143b8b032530f7082b9588682099b"
     },
     {
+      "path": "IAvnRun.g.cs",
+      "sha256": "a0c1a51f4eb941a9d572e11f70f49ee8e2276ac7005aafc1634f1c880f144471"
+    },
+    {
       "path": "IAvnScrollViewer.g.cs",
       "sha256": "ae56328cc1452f2150660338e268726a8a1b545a6c0dfa8ca2e9ec7d6cebb7ee"
     },
@@ -631,7 +659,7 @@
     },
     {
       "path": "IAvnSelectableTextBlock.g.cs",
-      "sha256": "9c5caf2eb70f16db571d1651f0872f9f2490ff79842ed427083201d7168e23fb"
+      "sha256": "72c40324fd4f146591fb72ae62c80c94bfb3defe2415c3720b88e48d0528102f"
     },
     {
       "path": "IAvnSelectableTextBlockCopyingToClipboardHandler.g.cs",
@@ -660,6 +688,10 @@
     {
       "path": "IAvnSlider.g.cs",
       "sha256": "9b10381611acc49b9d07d4b2b8b2a85544a5cca8191a7d7586587cfb54221f04"
+    },
+    {
+      "path": "IAvnSpan.g.cs",
+      "sha256": "ee2af04dedde61f0d4ddf5f8ea4172a2245aec7e28e193ede6c493e61c6ee7c1"
     },
     {
       "path": "IAvnSpinner.g.cs",
@@ -763,7 +795,7 @@
     },
     {
       "path": "IAvnTextBlock.g.cs",
-      "sha256": "f4c3f9596cac57173f55092531fd93b29254fa65a7bf86f725f5e4d571f096b8"
+      "sha256": "c08d910f80d1b03f0125119719d7899a3c14f913af2d6b6dd060a0b0e68174c0"
     },
     {
       "path": "IAvnTextBox.g.cs",
@@ -788,6 +820,10 @@
     {
       "path": "IAvnTextBoxTextChangingHandler.g.cs",
       "sha256": "e3976ec5c6878786dc4d0427eaede8d4c46385a2e20ed07bbb4876b0a47a7ace"
+    },
+    {
+      "path": "IAvnTextElement.g.cs",
+      "sha256": "4c53e796bcfbdaae0f8d9fd4aac9da7848f6233f653413223ec8adc793e74383"
     },
     {
       "path": "IAvnThemeVariantScope.g.cs",
@@ -882,6 +918,10 @@
       "sha256": "4879acb11895810b8504580ac51dbc65f481f45d20808a7349295d436cff21b9"
     },
     {
+      "path": "IAvnUnderline.g.cs",
+      "sha256": "925d2d1a3a85fb36d93f0af2eecabe501cced9c327cf3220728b5eab21dd6a22"
+    },
+    {
       "path": "IAvnUniformGrid.g.cs",
       "sha256": "82fd33c853b60a97d1242b0b13fe64f9146e227c83852ed98ea433661380b36a"
     },
@@ -939,11 +979,11 @@
     },
     {
       "path": "ProjectionAotRoots.g.cs",
-      "sha256": "ff3bd5bd9f15f41549b0a59bf436b896053a75284a86f50f68475b58077c1041"
+      "sha256": "04f92bdb979deb3ef9d15df602c09a993654095d288df6440308dcc3e86033c0"
     },
     {
       "path": "ProjectionRuntime.g.cs",
-      "sha256": "fdcc4b46b43f74d783fd6389c1948a5d6df7e5040b1af9f81acb6d3eb9413d62"
+      "sha256": "e25a32d8e4f59e8b3d9b659318295841f810b33f0349b4a3f3da2fdb5787078d"
     },
     {
       "path": "ProjectionStructs.g.cs",

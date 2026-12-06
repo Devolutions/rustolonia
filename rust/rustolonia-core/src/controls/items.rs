@@ -1222,25 +1222,9 @@ pub fn update_tab_content(ui: &mut Ui, tabs: NodeId) -> bool {
     true
 }
 
-/// Text of a `TextBlock`'s `Inlines` (runs and line breaks).
+/// Text of a `TextBlock`'s `Inlines` (runs, spans and line breaks).
 pub fn text_of_inlines(ui: &Ui, id: NodeId) -> String {
-    let mut out = String::new();
-    if let Value::List(l) = ui.get(id, p::INLINES) {
-        for i in 0..l.len() {
-            match l.get(i) {
-                Value::Node(n) if ui.exists(n) => {
-                    if ui.type_name(n) == "LineBreak" {
-                        out.push('\n');
-                    } else {
-                        out.push_str(&ui.get_string(n, p::TEXT));
-                    }
-                }
-                Value::Str(s) => out.push_str(&s),
-                _ => {}
-            }
-        }
-    }
-    out
+    super::inlines::text_of(ui, id)
 }
 
 /// The tree view item showing `item` anywhere under `tree`, if realized.

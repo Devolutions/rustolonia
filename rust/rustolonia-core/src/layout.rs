@@ -203,11 +203,10 @@ pub fn text_layout(ui: &Ui, id: NodeId, width: f64) -> Rc<TextLayout> {
         trimming(ui, id)
     };
     let max_lines = ui.get_i64(id, p::MAX_LINES).max(0) as u32;
-    let text = if kind == Kind::TextBlock && ui.get(id, p::TEXT).is_null() {
-        crate::controls::items::text_of_inlines(ui, id)
-    } else {
-        text
-    };
+    if crate::controls::inlines::has_complex_content(ui, id) {
+        let runs = crate::controls::inlines::rich_runs(ui, id);
+        return text::layout_rich(&runs, &style, width, wrap, trim, max_lines);
+    }
     text::layout(&text, &style, width, wrap, trim, max_lines)
 }
 
@@ -415,6 +414,11 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         Kind::TextBlock => {
             let pad = padding(ui, id);
             let inner = avail.deflate(pad);
+            // Embedded controls measure first: their runs keep their room.
+            crate::controls::inlines::sync_embedded(ui, id);
+            for c in ui.children(id).to_vec() {
+                measure(ui, c, Size::new(INF, INF));
+            }
             let layout = text_layout(ui, id, inner.width);
             layout.size.inflate(pad)
         }
@@ -2862,6 +2866,42 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
         Kind::RelativePanel => {
             for (c, r) in relative_panel_rects(ui, id, size) {
                 arrange(ui, c, r);
+            }
+        }
+        // Embedded controls sit on the baseline where their runs fall.
+        Kind::TextBlock => {
+            let inner = Rect::from_size(size).deflate(padding(ui, id));
+            let layout = text_layout(ui, id, inner.width);
+            let align = text_alignment(ui, id, &layout.text);
+            let mut placed = Vec::new();
+            for (run, li, x) in layout.object_positions() {
+                let Some(c) = crate::controls::inlines::control_of_run(ui, id, run) else {
+                    continue;
+                };
+                let line = &layout.lines[li];
+                let x0 = match align {
+                    1 => inner.x + (inner.width - line.width) / 2.0,
+                    2 => inner.x + inner.width - line.width,
+                    _ => inner.x,
+                };
+                let d = desired(ui, c);
+                // Its baseline is its bottom, unless `TextBlock.BaselineOffset`
+                // says how far down it is (Avalonia's `EmbeddedControlRun`).
+                let offset = ui.get_f64(c, p::BASELINE_OFFSET);
+                let baseline = if offset.is_finite() && offset != 0.0 {
+                    offset
+                } else {
+                    d.height
+                };
+                let y = (inner.y + line.baseline - baseline).max(inner.y + line.top);
+                arrange(ui, c, Rect::new(x0 + x, y, d.width, d.height));
+                placed.push(c);
+            }
+            // A control whose run is cut off (trimmed, beyond MaxLines).
+            for c in ui.children(id).to_vec() {
+                if !placed.contains(&c) {
+                    arrange(ui, c, Rect::new(inner.x, inner.y, 0.0, 0.0));
+                }
             }
         }
         Kind::StackPanel => {

@@ -7292,6 +7292,71 @@ impl ComPtr<IAvnControlList> {
     }
 }
 
+pub const I_AVN_INLINE_LIST_IID: Guid = Guid { data1: 0x6D180AEE, data2: 0xF02A, data3: 0x5B3F, data4: [0x9B, 0x74, 0xBE, 0x82, 0xC8, 0x88, 0x97, 0x3C] };
+
+#[repr(C)]
+struct IAvnInlineListVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_count: unsafe extern "system" fn(*mut IAvnInlineList, *mut i32) -> i32,
+    get_at: unsafe extern "system" fn(*mut IAvnInlineList, i32, *mut *mut IAvnInline) -> i32,
+    add: unsafe extern "system" fn(*mut IAvnInlineList, *mut IAvnInline) -> i32,
+    index_of: unsafe extern "system" fn(*mut IAvnInlineList, *mut IAvnInline, *mut i32) -> i32,
+    remove_at: unsafe extern "system" fn(*mut IAvnInlineList, i32) -> i32,
+    clear: unsafe extern "system" fn(*mut IAvnInlineList) -> i32,
+    insert: unsafe extern "system" fn(*mut IAvnInlineList, i32, *mut IAvnInline) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnInlineList {
+    vtbl: *const IAvnInlineListVtbl,
+}
+
+unsafe impl ComInterface for IAvnInlineList {
+    const IID: Guid = I_AVN_INLINE_LIST_IID;
+}
+
+impl ComPtr<IAvnInlineList> {
+    pub fn len(&self) -> Result<usize> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_count)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize)
+        }
+    }
+    pub fn is_empty(&self) -> Result<bool> {
+        Ok(self.len()? == 0)
+    }
+    pub fn get(&self, index: usize) -> Result<ComPtr<IAvnInline>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_at)(self.as_raw(), index as i32, &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn add(&self, value: &ComPtr<IAvnInline>) -> Result<()> {
+        unsafe { hresult::check(((*self.as_raw()).vtbl.as_ref().unwrap().add)(self.as_raw(), value.as_raw())) }
+    }
+    pub fn insert(&self, index: usize, value: &ComPtr<IAvnInline>) -> Result<()> {
+        unsafe { hresult::check(((*self.as_raw()).vtbl.as_ref().unwrap().insert)(self.as_raw(), index as i32, value.as_raw())) }
+    }
+    pub fn index_of(&self, value: &ComPtr<IAvnInline>) -> Result<Option<usize>> {
+        unsafe {
+            let mut index = -1;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().index_of)(self.as_raw(), value.as_raw(), &mut index);
+            hresult::check(hr).map(|_| (index >= 0).then_some(index as usize))
+        }
+    }
+    pub fn remove(&self, index: usize) -> Result<()> {
+        unsafe { hresult::check(((*self.as_raw()).vtbl.as_ref().unwrap().remove_at)(self.as_raw(), index as i32)) }
+    }
+    pub fn clear(&self) -> Result<()> {
+        unsafe { hresult::check(((*self.as_raw()).vtbl.as_ref().unwrap().clear)(self.as_raw())) }
+    }
+}
+
 pub const I_AVN_ITEM_LIST_IID: Guid = Guid { data1: 0x3EF79620, data2: 0xCFAD, data3: 0x585D, data4: [0x80, 0x08, 0xBA, 0xEE, 0x83, 0xBA, 0x13, 0xF3] };
 
 #[repr(C)]
@@ -37719,6 +37784,3679 @@ impl ComPtr<IAvnDockPanel> {
     pub fn set_vertical_spacing(&self, value: f64) -> Result<()> {
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_vertical_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_BOLD_IID: Guid = Guid { data1: 0xFD56C465, data2: 0x39E5, data3: 0x56FA, data4: [0x9F, 0x3F, 0x22, 0x61, 0xFC, 0xD2, 0x97, 0xA7] };
+
+#[repr(C)]
+struct IAvnBoldVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnBold, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnBold, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnBold, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnBold, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnBold, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnBold, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnBold, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnBold, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnBold, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnBold, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnBold, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnBold, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnBold, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnBold, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnBold, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnBold, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnBold, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnBold, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnBold, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnBold, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnBold, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnBold, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnBold, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnBold, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnBold, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnBold, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnBold, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnBold, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnBold, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnBold, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnBold, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnBold, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnBold, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnBold, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnBold, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnBold, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnBold, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnBold, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnBold, i32) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnBold, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnBold, *mut IAvnInlineList) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnBold {
+    vtbl: *const IAvnBoldVtbl,
+}
+
+unsafe impl ComInterface for IAvnBold {
+    const IID: Guid = I_AVN_BOLD_IID;
+}
+
+impl ComPtr<IAvnBold> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<ComPtr<IAvnInlineList>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn set_inlines(&self, value: &ComPtr<IAvnInlineList>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.as_raw());
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_INLINE_IID: Guid = Guid { data1: 0x6BC5E744, data2: 0x9A7B, data3: 0x53AB, data4: [0xA6, 0x7E, 0x5F, 0x00, 0x39, 0xF1, 0xD4, 0x09] };
+
+#[repr(C)]
+struct IAvnInlineVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnInline, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnInline, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnInline, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnInline, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnInline, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnInline, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnInline, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnInline, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnInline, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnInline, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnInline, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnInline, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnInline, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnInline, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnInline, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnInline, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnInline, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnInline, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnInline, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnInline, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnInline, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnInline, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnInline, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnInline, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnInline, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnInline, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnInline, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnInline, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnInline, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnInline, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnInline, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnInline, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnInline, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnInline, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnInline, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnInline, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnInline, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnInline, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnInline, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnInline, i32) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnInline {
+    vtbl: *const IAvnInlineVtbl,
+}
+
+unsafe impl ComInterface for IAvnInline {
+    const IID: Guid = I_AVN_INLINE_IID;
+}
+
+impl ComPtr<IAvnInline> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_INLINE_UI_CONTAINER_IID: Guid = Guid { data1: 0x9AC012EF, data2: 0xDCB6, data3: 0x5BA2, data4: [0xB8, 0x17, 0x91, 0xCB, 0x2B, 0xF6, 0xFB, 0x60] };
+
+#[repr(C)]
+struct IAvnInlineUIContainerVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnInlineUIContainer, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnInlineUIContainer, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnInlineUIContainer, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnInlineUIContainer, i32) -> i32,
+    get_child: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut *mut IAvnControl) -> i32,
+    set_child: unsafe extern "system" fn(*mut IAvnInlineUIContainer, *mut IAvnControl) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnInlineUIContainer {
+    vtbl: *const IAvnInlineUIContainerVtbl,
+}
+
+unsafe impl ComInterface for IAvnInlineUIContainer {
+    const IID: Guid = I_AVN_INLINE_UI_CONTAINER_IID;
+}
+
+impl ComPtr<IAvnInlineUIContainer> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_child(&self) -> Result<ComPtr<IAvnControl>> {
+        unsafe {
+            let mut value: *mut IAvnControl = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_child)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn set_child(&self, value: &ComPtr<IAvnControl>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_child)(self.as_raw(), value.as_raw());
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_ITALIC_IID: Guid = Guid { data1: 0x06B323A4, data2: 0xB9C4, data3: 0x556B, data4: [0xB5, 0x3F, 0x77, 0xEB, 0x5F, 0xED, 0xD7, 0x54] };
+
+#[repr(C)]
+struct IAvnItalicVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnItalic, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnItalic, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnItalic, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnItalic, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnItalic, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnItalic, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnItalic, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnItalic, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnItalic, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnItalic, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnItalic, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnItalic, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnItalic, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnItalic, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnItalic, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnItalic, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnItalic, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnItalic, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnItalic, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnItalic, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnItalic, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnItalic, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnItalic, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnItalic, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnItalic, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnItalic, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnItalic, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnItalic, i32) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnItalic, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnItalic, *mut IAvnInlineList) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnItalic {
+    vtbl: *const IAvnItalicVtbl,
+}
+
+unsafe impl ComInterface for IAvnItalic {
+    const IID: Guid = I_AVN_ITALIC_IID;
+}
+
+impl ComPtr<IAvnItalic> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<ComPtr<IAvnInlineList>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn set_inlines(&self, value: &ComPtr<IAvnInlineList>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.as_raw());
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_LINE_BREAK_IID: Guid = Guid { data1: 0x3422BBC1, data2: 0xEAC8, data3: 0x521E, data4: [0x9C, 0xD6, 0x91, 0xBE, 0xF2, 0xEC, 0x75, 0xC8] };
+
+#[repr(C)]
+struct IAvnLineBreakVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnLineBreak, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnLineBreak, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnLineBreak, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnLineBreak, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnLineBreak, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnLineBreak, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnLineBreak, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnLineBreak, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnLineBreak, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnLineBreak, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnLineBreak, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnLineBreak, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnLineBreak, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnLineBreak, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnLineBreak, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnLineBreak, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnLineBreak, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnLineBreak, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnLineBreak, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnLineBreak, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnLineBreak, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnLineBreak, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnLineBreak, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnLineBreak, i32) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnLineBreak {
+    vtbl: *const IAvnLineBreakVtbl,
+}
+
+unsafe impl ComInterface for IAvnLineBreak {
+    const IID: Guid = I_AVN_LINE_BREAK_IID;
+}
+
+impl ComPtr<IAvnLineBreak> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_RUN_IID: Guid = Guid { data1: 0x2C40280A, data2: 0x59C1, data3: 0x5784, data4: [0xA2, 0x05, 0xE0, 0x2C, 0x25, 0x7E, 0x80, 0x42] };
+
+#[repr(C)]
+struct IAvnRunVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnRun, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnRun, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnRun, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnRun, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnRun, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnRun, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnRun, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnRun, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnRun, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnRun, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnRun, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnRun, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnRun, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnRun, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnRun, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnRun, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnRun, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnRun, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnRun, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnRun, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnRun, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnRun, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnRun, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnRun, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnRun, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnRun, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnRun, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnRun, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnRun, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnRun, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnRun, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnRun, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnRun, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnRun, i32) -> i32,
+    get_text: unsafe extern "system" fn(*mut IAvnRun, *mut *mut u16) -> i32,
+    set_text: unsafe extern "system" fn(*mut IAvnRun, *mut u16) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnRun {
+    vtbl: *const IAvnRunVtbl,
+}
+
+unsafe impl ComInterface for IAvnRun {
+    const IID: Guid = I_AVN_RUN_IID;
+}
+
+impl ComPtr<IAvnRun> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_SPAN_IID: Guid = Guid { data1: 0xD13C5A7F, data2: 0x40EE, data3: 0x5A53, data4: [0x93, 0x48, 0x3C, 0x61, 0x76, 0xE3, 0xF9, 0xFF] };
+
+#[repr(C)]
+struct IAvnSpanVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnSpan, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnSpan, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnSpan, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnSpan, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnSpan, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnSpan, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnSpan, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnSpan, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnSpan, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnSpan, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnSpan, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnSpan, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnSpan, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnSpan, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnSpan, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnSpan, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnSpan, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnSpan, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnSpan, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnSpan, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnSpan, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnSpan, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnSpan, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnSpan, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnSpan, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnSpan, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnSpan, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnSpan, i32) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnSpan, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnSpan, *mut IAvnInlineList) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnSpan {
+    vtbl: *const IAvnSpanVtbl,
+}
+
+unsafe impl ComInterface for IAvnSpan {
+    const IID: Guid = I_AVN_SPAN_IID;
+}
+
+impl ComPtr<IAvnSpan> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<ComPtr<IAvnInlineList>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn set_inlines(&self, value: &ComPtr<IAvnInlineList>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.as_raw());
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_TEXT_ELEMENT_IID: Guid = Guid { data1: 0x45058844, data2: 0x3D33, data3: 0x5ECE, data4: [0xA9, 0xCB, 0x7D, 0xD4, 0x08, 0xBE, 0xC8, 0xD7] };
+
+#[repr(C)]
+struct IAvnTextElementVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnTextElement, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnTextElement, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnTextElement, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnTextElement, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnTextElement, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnTextElement, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnTextElement, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnTextElement, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnTextElement, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnTextElement, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnTextElement, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnTextElement, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnTextElement, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnTextElement, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnTextElement, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnTextElement, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnTextElement, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnTextElement, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnTextElement, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnTextElement, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnTextElement, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnTextElement, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnTextElement, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnTextElement, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnTextElement, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnTextElement, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnTextElement, f64) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnTextElement {
+    vtbl: *const IAvnTextElementVtbl,
+}
+
+unsafe impl ComInterface for IAvnTextElement {
+    const IID: Guid = I_AVN_TEXT_ELEMENT_IID;
+}
+
+impl ComPtr<IAvnTextElement> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+}
+
+pub const I_AVN_UNDERLINE_IID: Guid = Guid { data1: 0xA6B3571E, data2: 0xB643, data3: 0x5104, data4: [0x82, 0x11, 0x70, 0x3E, 0xEE, 0x75, 0x3A, 0x1F] };
+
+#[repr(C)]
+struct IAvnUnderlineVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_object_id: unsafe extern "system" fn(*mut IAvnUnderline, *mut i64) -> i32,
+    get_lifetime_token: unsafe extern "system" fn(*mut IAvnUnderline, *mut i64) -> i32,
+    get_name: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut u16) -> i32,
+    set_name: unsafe extern "system" fn(*mut IAvnUnderline, *mut u16) -> i32,
+    get_classes: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut IAvnStringList) -> i32,
+    get_data_context: unsafe extern "system" fn(*mut IAvnUnderline, *mut AvnVariant) -> i32,
+    set_data_context: unsafe extern "system" fn(*mut IAvnUnderline, AvnVariant) -> i32,
+    get_is_initialized: unsafe extern "system" fn(*mut IAvnUnderline, *mut i32) -> i32,
+    get_templated_parent: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut IAvnAvaloniaObject) -> i32,
+    get_parent: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut IAvnStyledElement) -> i32,
+    get_actual_theme_variant: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut u16) -> i32,
+    advise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnStyledElementAttachedToLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_attached_to_logical_tree: unsafe extern "system" fn(*mut IAvnUnderline, i64) -> i32,
+    advise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnStyledElementDetachedFromLogicalTreeHandler, *mut i64) -> i32,
+    unadvise_detached_from_logical_tree: unsafe extern "system" fn(*mut IAvnUnderline, i64) -> i32,
+    advise_data_context_changed: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnStyledElementDataContextChangedHandler, *mut i64) -> i32,
+    unadvise_data_context_changed: unsafe extern "system" fn(*mut IAvnUnderline, i64) -> i32,
+    advise_initialized: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnStyledElementInitializedHandler, *mut i64) -> i32,
+    unadvise_initialized: unsafe extern "system" fn(*mut IAvnUnderline, i64) -> i32,
+    advise_resources_changed: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnStyledElementResourcesChangedHandler, *mut i64) -> i32,
+    unadvise_resources_changed: unsafe extern "system" fn(*mut IAvnUnderline, i64) -> i32,
+    advise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnStyledElementActualThemeVariantChangedHandler, *mut i64) -> i32,
+    unadvise_actual_theme_variant_changed: unsafe extern "system" fn(*mut IAvnUnderline, i64) -> i32,
+    get_background: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut IAvnBrush) -> i32,
+    set_background: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnBrush) -> i32,
+    get_font_family: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut u16) -> i32,
+    set_font_family: unsafe extern "system" fn(*mut IAvnUnderline, *mut u16) -> i32,
+    get_font_features: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut u16) -> i32,
+    set_font_features: unsafe extern "system" fn(*mut IAvnUnderline, *mut u16) -> i32,
+    get_font_size: unsafe extern "system" fn(*mut IAvnUnderline, *mut f64) -> i32,
+    set_font_size: unsafe extern "system" fn(*mut IAvnUnderline, f64) -> i32,
+    get_font_style: unsafe extern "system" fn(*mut IAvnUnderline, *mut i32) -> i32,
+    set_font_style: unsafe extern "system" fn(*mut IAvnUnderline, i32) -> i32,
+    get_font_weight: unsafe extern "system" fn(*mut IAvnUnderline, *mut i32) -> i32,
+    set_font_weight: unsafe extern "system" fn(*mut IAvnUnderline, i32) -> i32,
+    get_font_stretch: unsafe extern "system" fn(*mut IAvnUnderline, *mut i32) -> i32,
+    set_font_stretch: unsafe extern "system" fn(*mut IAvnUnderline, i32) -> i32,
+    get_font_variations: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut u16) -> i32,
+    set_font_variations: unsafe extern "system" fn(*mut IAvnUnderline, *mut u16) -> i32,
+    get_foreground: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut IAvnBrush) -> i32,
+    set_foreground: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnBrush) -> i32,
+    get_letter_spacing: unsafe extern "system" fn(*mut IAvnUnderline, *mut f64) -> i32,
+    set_letter_spacing: unsafe extern "system" fn(*mut IAvnUnderline, f64) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnUnderline, *mut u16) -> i32,
+    get_baseline_alignment: unsafe extern "system" fn(*mut IAvnUnderline, *mut i32) -> i32,
+    set_baseline_alignment: unsafe extern "system" fn(*mut IAvnUnderline, i32) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnUnderline, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnUnderline, *mut IAvnInlineList) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnUnderline {
+    vtbl: *const IAvnUnderlineVtbl,
+}
+
+unsafe impl ComInterface for IAvnUnderline {
+    const IID: Guid = I_AVN_UNDERLINE_IID;
+}
+
+impl ComPtr<IAvnUnderline> {
+    pub fn object_id(&self) -> Result<i64> {
+        unsafe {
+            let mut value = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_object_id)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn lifetime_token(&self) -> Result<*mut IUnknown> {
+        unsafe {
+            let mut value = 0i64;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_lifetime_token)(self.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value as usize as *mut IUnknown)
+        }
+    }
+    pub fn get_name(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_name)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_name(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_name)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_classes(&self) -> Result<ComPtr<IAvnStringList>> {
+        unsafe {
+            let mut value: *mut IAvnStringList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_classes)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_data_context(&self) -> Result<AvnVariant> {
+        unsafe {
+            let mut value: AvnVariant = AvnVariant::default();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_data_context)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_data_context(&self, value: &AvnVariant) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_data_context)(self.as_raw(), *value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_is_initialized(&self) -> Result<bool> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_is_initialized)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value != 0)
+        }
+    }
+    pub fn get_templated_parent(&self) -> Result<Option<ComPtr<IAvnAvaloniaObject>>> {
+        unsafe {
+            let mut value: *mut IAvnAvaloniaObject = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_templated_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_parent(&self) -> Result<Option<ComPtr<IAvnStyledElement>>> {
+        unsafe {
+            let mut value: *mut IAvnStyledElement = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_parent)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            if value.is_null() { Ok(None) } else { Ok(Some(ComPtr::from_projected_raw(value)?)) }
+        }
+    }
+    pub fn get_actual_theme_variant(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_actual_theme_variant)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn advise_attached_to_logical_tree(&self, handler: &ComPtr<IAvnStyledElementAttachedToLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_attached_to_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_attached_to_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_attached_to_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_detached_from_logical_tree(&self, handler: &ComPtr<IAvnStyledElementDetachedFromLogicalTreeHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_detached_from_logical_tree)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_detached_from_logical_tree(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_detached_from_logical_tree)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_data_context_changed(&self, handler: &ComPtr<IAvnStyledElementDataContextChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_data_context_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_data_context_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_data_context_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_initialized(&self, handler: &ComPtr<IAvnStyledElementInitializedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_initialized)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_initialized(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_initialized)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_resources_changed(&self, handler: &ComPtr<IAvnStyledElementResourcesChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_resources_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_resources_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_resources_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn advise_actual_theme_variant_changed(&self, handler: &ComPtr<IAvnStyledElementActualThemeVariantChangedHandler>) -> Result<i64> {
+        unsafe {
+            let mut subscription_id = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().advise_actual_theme_variant_changed)(self.as_raw(), handler.as_raw(), &mut subscription_id);
+            hresult::check(hr).map(|_| subscription_id)
+        }
+    }
+    pub fn unadvise_actual_theme_variant_changed(&self, subscription_id: i64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().unadvise_actual_theme_variant_changed)(self.as_raw(), subscription_id);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_background(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_background)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_background(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_background)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_family(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_family)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_family(&self, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_family)(self.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_features(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_features)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_features(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_size(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_size)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_size)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_style(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_style)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_style(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_style)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_weight(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_weight)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_weight(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_weight)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_stretch(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_stretch)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_stretch(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_stretch)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_font_variations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_font_variations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_font_variations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_variations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_foreground(&self) -> Result<Option<ComPtr<IAvnBrush>>> {
+        unsafe {
+            let mut value: *mut IAvnBrush = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_foreground)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_foreground(&self, value: Option<&ComPtr<IAvnBrush>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_foreground)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_letter_spacing(&self) -> Result<f64> {
+        unsafe {
+            let mut value: f64 = 0.0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_letter_spacing)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_letter_spacing)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_baseline_alignment(&self) -> Result<i32> {
+        unsafe {
+            let mut value: i32 = 0;
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_baseline_alignment)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_baseline_alignment(&self, value: i32) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_baseline_alignment)(self.as_raw(), value);
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<ComPtr<IAvnInlineList>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn set_inlines(&self, value: &ComPtr<IAvnInlineList>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.as_raw());
             hresult::check(hr)
         }
     }
@@ -72516,8 +76254,12 @@ struct IAvnAccessTextVtbl {
     set_text_trimming: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
     get_text_alignment: unsafe extern "system" fn(*mut IAvnAccessText, *mut i32) -> i32,
     set_text_alignment: unsafe extern "system" fn(*mut IAvnAccessText, i32) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
     get_font_features: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
     set_font_features: unsafe extern "system" fn(*mut IAvnAccessText, *mut u16) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnAccessText, *mut IAvnInlineList) -> i32,
     get_baseline_offset: unsafe extern "system" fn(*mut IAvnAccessText, *mut f64) -> i32,
     set_baseline_offset: unsafe extern "system" fn(*mut IAvnAccessText, f64) -> i32,
     get_access_key: unsafe extern "system" fn(*mut IAvnAccessText, *mut *mut u16) -> i32,
@@ -73672,6 +77414,21 @@ impl ComPtr<IAvnAccessText> {
             hresult::check(hr)
         }
     }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
     pub fn get_font_features(&self) -> Result<*mut u16> {
         unsafe {
             let mut value: *mut u16 = ptr::null_mut();
@@ -73684,6 +77441,20 @@ impl ComPtr<IAvnAccessText> {
         let value = value.map(crate::terminated_utf16);
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<Option<ComPtr<IAvnInlineList>>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_inlines(&self, value: Option<&ComPtr<IAvnInlineList>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
             hresult::check(hr)
         }
     }
@@ -96966,8 +100737,12 @@ struct IAvnSelectableTextBlockVtbl {
     set_text_trimming: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut u16) -> i32,
     get_text_alignment: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut i32) -> i32,
     set_text_alignment: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, i32) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut u16) -> i32,
     get_font_features: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut *mut u16) -> i32,
     set_font_features: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut u16) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut IAvnInlineList) -> i32,
     get_baseline_offset: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut f64) -> i32,
     set_baseline_offset: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, f64) -> i32,
     get_selection_brush: unsafe extern "system" fn(*mut IAvnSelectableTextBlock, *mut *mut IAvnBrush) -> i32,
@@ -98134,6 +101909,21 @@ impl ComPtr<IAvnSelectableTextBlock> {
             hresult::check(hr)
         }
     }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
     pub fn get_font_features(&self) -> Result<*mut u16> {
         unsafe {
             let mut value: *mut u16 = ptr::null_mut();
@@ -98146,6 +101936,20 @@ impl ComPtr<IAvnSelectableTextBlock> {
         let value = value.map(crate::terminated_utf16);
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<Option<ComPtr<IAvnInlineList>>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_inlines(&self, value: Option<&ComPtr<IAvnInlineList>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
             hresult::check(hr)
         }
     }
@@ -125332,8 +129136,12 @@ struct IAvnTextBlockVtbl {
     set_text_trimming: unsafe extern "system" fn(*mut IAvnTextBlock, *mut u16) -> i32,
     get_text_alignment: unsafe extern "system" fn(*mut IAvnTextBlock, *mut i32) -> i32,
     set_text_alignment: unsafe extern "system" fn(*mut IAvnTextBlock, i32) -> i32,
+    get_text_decorations: unsafe extern "system" fn(*mut IAvnTextBlock, *mut *mut u16) -> i32,
+    set_text_decorations: unsafe extern "system" fn(*mut IAvnTextBlock, *mut u16) -> i32,
     get_font_features: unsafe extern "system" fn(*mut IAvnTextBlock, *mut *mut u16) -> i32,
     set_font_features: unsafe extern "system" fn(*mut IAvnTextBlock, *mut u16) -> i32,
+    get_inlines: unsafe extern "system" fn(*mut IAvnTextBlock, *mut *mut IAvnInlineList) -> i32,
+    set_inlines: unsafe extern "system" fn(*mut IAvnTextBlock, *mut IAvnInlineList) -> i32,
     get_baseline_offset: unsafe extern "system" fn(*mut IAvnTextBlock, *mut f64) -> i32,
     set_baseline_offset: unsafe extern "system" fn(*mut IAvnTextBlock, f64) -> i32,
 }
@@ -126485,6 +130293,21 @@ impl ComPtr<IAvnTextBlock> {
             hresult::check(hr)
         }
     }
+    pub fn get_text_decorations(&self) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_decorations)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(value)
+        }
+    }
+    pub fn set_text_decorations(&self, value: Option<&[u16]>) -> Result<()> {
+        let value = value.map(crate::terminated_utf16);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text_decorations)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
     pub fn get_font_features(&self) -> Result<*mut u16> {
         unsafe {
             let mut value: *mut u16 = ptr::null_mut();
@@ -126497,6 +130320,20 @@ impl ComPtr<IAvnTextBlock> {
         let value = value.map(crate::terminated_utf16);
         unsafe {
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_font_features)(self.as_raw(), value.as_ref().map_or(ptr::null_mut(), |v| v.as_ptr().cast_mut()));
+            hresult::check(hr)
+        }
+    }
+    pub fn get_inlines(&self) -> Result<Option<ComPtr<IAvnInlineList>>> {
+        unsafe {
+            let mut value: *mut IAvnInlineList = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_inlines)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            Ok(ComPtr::from_raw(value))
+        }
+    }
+    pub fn set_inlines(&self, value: Option<&ComPtr<IAvnInlineList>>) -> Result<()> {
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_inlines)(self.as_raw(), value.map_or(ptr::null_mut(), ComPtr::as_raw));
             hresult::check(hr)
         }
     }
@@ -146281,6 +150118,7 @@ struct IAvnControlFactoryVtbl {
     create_arc: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnArc) -> i32,
     create_auto_complete_box: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnAutoCompleteBox) -> i32,
     create_avalonia_object: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnAvaloniaObject) -> i32,
+    create_bold: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnBold) -> i32,
     create_border: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnBorder) -> i32,
     create_button: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnButton) -> i32,
     create_button_spinner: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnButtonSpinner) -> i32,
@@ -146314,10 +150152,13 @@ struct IAvnControlFactoryVtbl {
     create_headered_selecting_items_control: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnHeaderedSelectingItemsControl) -> i32,
     create_hyperlink_button: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnHyperlinkButton) -> i32,
     create_image: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnImage) -> i32,
+    create_inline_ui_container: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnInlineUIContainer) -> i32,
+    create_italic: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnItalic) -> i32,
     create_items_control: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnItemsControl) -> i32,
     create_label: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnLabel) -> i32,
     create_layout_transform_control: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnLayoutTransformControl) -> i32,
     create_line: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnLine) -> i32,
+    create_line_break: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnLineBreak) -> i32,
     create_list_box: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnListBox) -> i32,
     create_list_box_item: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnListBoxItem) -> i32,
     create_masked_text_box: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnMaskedTextBox) -> i32,
@@ -146339,12 +150180,14 @@ struct IAvnControlFactoryVtbl {
     create_refresh_container: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnRefreshContainer) -> i32,
     create_relative_panel: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnRelativePanel) -> i32,
     create_repeat_button: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnRepeatButton) -> i32,
+    create_run: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnRun) -> i32,
     create_scroll_viewer: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnScrollViewer) -> i32,
     create_sector: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSector) -> i32,
     create_selectable_text_block: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSelectableTextBlock) -> i32,
     create_selecting_items_control: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSelectingItemsControl) -> i32,
     create_separator: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSeparator) -> i32,
     create_slider: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSlider) -> i32,
+    create_span: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSpan) -> i32,
     create_split_button: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSplitButton) -> i32,
     create_split_view: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnSplitView) -> i32,
     create_stack_panel: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnStackPanel) -> i32,
@@ -146369,6 +150212,7 @@ struct IAvnControlFactoryVtbl {
     create_tray_icon: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnTrayIcon) -> i32,
     create_tree_view: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnTreeView) -> i32,
     create_tree_view_item: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnTreeViewItem) -> i32,
+    create_underline: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnUnderline) -> i32,
     create_uniform_grid: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnUniformGrid) -> i32,
     create_user_control: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnUserControl) -> i32,
     create_viewbox: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnViewbox) -> i32,
@@ -146425,6 +150269,14 @@ impl ComPtr<IAvnControlFactory> {
         unsafe {
             let mut value = ptr::null_mut();
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_avalonia_object)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn create_bold(&self) -> Result<ComPtr<IAvnBold>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_bold)(self.as_raw(), &mut value);
             hresult::check(hr)?;
             ComPtr::from_projected_raw(value)
         }
@@ -146693,6 +150545,22 @@ impl ComPtr<IAvnControlFactory> {
             ComPtr::from_projected_raw(value)
         }
     }
+    pub fn create_inline_ui_container(&self) -> Result<ComPtr<IAvnInlineUIContainer>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_inline_ui_container)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn create_italic(&self) -> Result<ComPtr<IAvnItalic>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_italic)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
     pub fn create_items_control(&self) -> Result<ComPtr<IAvnItemsControl>> {
         unsafe {
             let mut value = ptr::null_mut();
@@ -146721,6 +150589,14 @@ impl ComPtr<IAvnControlFactory> {
         unsafe {
             let mut value = ptr::null_mut();
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_line)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn create_line_break(&self) -> Result<ComPtr<IAvnLineBreak>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_line_break)(self.as_raw(), &mut value);
             hresult::check(hr)?;
             ComPtr::from_projected_raw(value)
         }
@@ -146893,6 +150769,14 @@ impl ComPtr<IAvnControlFactory> {
             ComPtr::from_projected_raw(value)
         }
     }
+    pub fn create_run(&self) -> Result<ComPtr<IAvnRun>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_run)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
     pub fn create_scroll_viewer(&self) -> Result<ComPtr<IAvnScrollViewer>> {
         unsafe {
             let mut value = ptr::null_mut();
@@ -146937,6 +150821,14 @@ impl ComPtr<IAvnControlFactory> {
         unsafe {
             let mut value = ptr::null_mut();
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_slider)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn create_span(&self) -> Result<ComPtr<IAvnSpan>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_span)(self.as_raw(), &mut value);
             hresult::check(hr)?;
             ComPtr::from_projected_raw(value)
         }
@@ -147129,6 +151021,14 @@ impl ComPtr<IAvnControlFactory> {
         unsafe {
             let mut value = ptr::null_mut();
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_tree_view_item)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_projected_raw(value)
+        }
+    }
+    pub fn create_underline(&self) -> Result<ComPtr<IAvnUnderline>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().create_underline)(self.as_raw(), &mut value);
             hresult::check(hr)?;
             ComPtr::from_projected_raw(value)
         }

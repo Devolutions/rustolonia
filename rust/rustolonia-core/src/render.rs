@@ -1216,6 +1216,28 @@ impl Renderer<'_> {
                 selected_rects.push(r);
             }
         }
+        // Where line `li` starts, as the text below is drawn.
+        let line_x = |li: usize| {
+            let w = if layout.lines.len() <= 1 {
+                layout.size.width
+            } else {
+                layout.lines[li].width
+            };
+            match align {
+                1 => inner.x + (inner.width - w) / 2.0,
+                2 => inner.x + inner.width - w,
+                _ => inner.x,
+            }
+        };
+        let spans = layout.run_spans();
+        // Run backgrounds go under the text.
+        for &(li, run, x, w) in &spans {
+            if let Some(bg) = layout.runs[run].background {
+                let line = &layout.lines[li];
+                let r = Rect::new(line_x(li) + x, inner.y + line.top, w, line.height);
+                self.fill_rect(r, bg, state);
+            }
+        }
         if layout.lines.len() <= 1 {
             let x = match align {
                 1 => inner.x + (inner.width - layout.size.width) / 2.0,
@@ -1261,15 +1283,45 @@ impl Renderer<'_> {
                         end: line.end,
                     }],
                     line_height: layout.line_height,
+                    runs: layout.runs.clone(),
                 };
                 self.draw_text(&single, Point::new(x, inner.y), fg, state);
             }
         }
-        let deco = ui.get(id, p::TEXT_DECORATIONS);
-        if deco.as_i64() == Some(1) || deco.as_str().is_some_and(|s| s.contains("Underline")) {
-            for line in &layout.lines {
-                let y = inner.y + line.baseline + 2.0;
-                self.fill_rect(Rect::new(inner.x, y, line.width, 1.0), fg, state);
+        // Decorations: a rich text's runs carry their own (inherited from
+        // the block), plain text the block's.
+        let mut decorated: Vec<(usize, f64, f64, u8, f64, Color)> = Vec::new();
+        if layout.runs.is_empty() {
+            let bits = crate::controls::inlines::decoration_bits(&ui.get(id, p::TEXT_DECORATIONS));
+            if bits != 0 {
+                let size = layout::text_style(ui, id).size;
+                for (li, line) in layout.lines.iter().enumerate() {
+                    decorated.push((li, 0.0, line.width, bits, size, fg));
+                }
+            }
+        } else {
+            for &(li, run, x, w) in &spans {
+                let r = &layout.runs[run];
+                if r.decorations != 0 && r.object.is_none() {
+                    let size = r.style.size;
+                    decorated.push((li, x, w, r.decorations, size, r.foreground.unwrap_or(fg)));
+                }
+            }
+        }
+        for (li, x, w, bits, size, color) in decorated {
+            let line = &layout.lines[li];
+            let base = inner.y + line.baseline;
+            let thickness = (size / 14.0).max(1.0).round();
+            let x = line_x(li) + x;
+            for (bit, y) in [
+                (text::DECORATION_UNDERLINE, base + (size * 0.12).max(1.0)),
+                (text::DECORATION_STRIKETHROUGH, base - size * 0.3),
+                (text::DECORATION_OVERLINE, base - size * 0.8),
+                (text::DECORATION_BASELINE, base),
+            ] {
+                if bits & bit != 0 {
+                    self.fill_rect(Rect::new(x, y.round(), w, thickness), color, state);
+                }
             }
         }
         // Selected text in `SelectionForegroundBrush`, clipped to the selection.

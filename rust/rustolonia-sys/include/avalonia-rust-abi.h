@@ -190,6 +190,8 @@ typedef struct IAvnAutomationPropertiesStatics IAvnAutomationPropertiesStatics;
 typedef struct IAvnAutomationPropertiesStaticsVtbl IAvnAutomationPropertiesStaticsVtbl;
 typedef struct IAvnAvaloniaObject IAvnAvaloniaObject;
 typedef struct IAvnAvaloniaObjectVtbl IAvnAvaloniaObjectVtbl;
+typedef struct IAvnBold IAvnBold;
+typedef struct IAvnBoldVtbl IAvnBoldVtbl;
 typedef struct IAvnBorder IAvnBorder;
 typedef struct IAvnBorderVtbl IAvnBorderVtbl;
 typedef struct IAvnBrush IAvnBrush;
@@ -376,6 +378,14 @@ typedef struct IAvnIconElement IAvnIconElement;
 typedef struct IAvnIconElementVtbl IAvnIconElementVtbl;
 typedef struct IAvnImage IAvnImage;
 typedef struct IAvnImageVtbl IAvnImageVtbl;
+typedef struct IAvnInline IAvnInline;
+typedef struct IAvnInlineVtbl IAvnInlineVtbl;
+typedef struct IAvnInlineList IAvnInlineList;
+typedef struct IAvnInlineListVtbl IAvnInlineListVtbl;
+typedef struct IAvnInlineUIContainer IAvnInlineUIContainer;
+typedef struct IAvnInlineUIContainerVtbl IAvnInlineUIContainerVtbl;
+typedef struct IAvnItalic IAvnItalic;
+typedef struct IAvnItalicVtbl IAvnItalicVtbl;
 typedef struct IAvnItemList IAvnItemList;
 typedef struct IAvnItemListVtbl IAvnItemListVtbl;
 typedef struct IAvnItemsControl IAvnItemsControl;
@@ -386,6 +396,8 @@ typedef struct IAvnLayoutTransformControl IAvnLayoutTransformControl;
 typedef struct IAvnLayoutTransformControlVtbl IAvnLayoutTransformControlVtbl;
 typedef struct IAvnLine IAvnLine;
 typedef struct IAvnLineVtbl IAvnLineVtbl;
+typedef struct IAvnLineBreak IAvnLineBreak;
+typedef struct IAvnLineBreakVtbl IAvnLineBreakVtbl;
 typedef struct IAvnLinearGradientBrush IAvnLinearGradientBrush;
 typedef struct IAvnLinearGradientBrushVtbl IAvnLinearGradientBrushVtbl;
 typedef struct IAvnListBox IAvnListBox;
@@ -468,6 +480,8 @@ typedef struct IAvnRelativePanelStatics IAvnRelativePanelStatics;
 typedef struct IAvnRelativePanelStaticsVtbl IAvnRelativePanelStaticsVtbl;
 typedef struct IAvnRepeatButton IAvnRepeatButton;
 typedef struct IAvnRepeatButtonVtbl IAvnRepeatButtonVtbl;
+typedef struct IAvnRun IAvnRun;
+typedef struct IAvnRunVtbl IAvnRunVtbl;
 typedef struct IAvnScrollViewer IAvnScrollViewer;
 typedef struct IAvnScrollViewerVtbl IAvnScrollViewerVtbl;
 typedef struct IAvnScrollViewerScrollChangedHandler IAvnScrollViewerScrollChangedHandler;
@@ -494,6 +508,8 @@ typedef struct IAvnShape IAvnShape;
 typedef struct IAvnShapeVtbl IAvnShapeVtbl;
 typedef struct IAvnSlider IAvnSlider;
 typedef struct IAvnSliderVtbl IAvnSliderVtbl;
+typedef struct IAvnSpan IAvnSpan;
+typedef struct IAvnSpanVtbl IAvnSpanVtbl;
 typedef struct IAvnSpinner IAvnSpinner;
 typedef struct IAvnSpinnerVtbl IAvnSpinnerVtbl;
 typedef struct IAvnSpinnerSpinHandler IAvnSpinnerSpinHandler;
@@ -558,6 +574,8 @@ typedef struct IAvnTextBoxTextChangedHandler IAvnTextBoxTextChangedHandler;
 typedef struct IAvnTextBoxTextChangedHandlerVtbl IAvnTextBoxTextChangedHandlerVtbl;
 typedef struct IAvnTextBoxTextChangingHandler IAvnTextBoxTextChangingHandler;
 typedef struct IAvnTextBoxTextChangingHandlerVtbl IAvnTextBoxTextChangingHandlerVtbl;
+typedef struct IAvnTextElement IAvnTextElement;
+typedef struct IAvnTextElementVtbl IAvnTextElementVtbl;
 typedef struct IAvnThemeVariantScope IAvnThemeVariantScope;
 typedef struct IAvnThemeVariantScopeVtbl IAvnThemeVariantScopeVtbl;
 typedef struct IAvnThumb IAvnThumb;
@@ -606,6 +624,8 @@ typedef struct IAvnTreeViewSelectionChangedArgs IAvnTreeViewSelectionChangedArgs
 typedef struct IAvnTreeViewSelectionChangedArgsVtbl IAvnTreeViewSelectionChangedArgsVtbl;
 typedef struct IAvnTreeViewSelectionChangedHandler IAvnTreeViewSelectionChangedHandler;
 typedef struct IAvnTreeViewSelectionChangedHandlerVtbl IAvnTreeViewSelectionChangedHandlerVtbl;
+typedef struct IAvnUnderline IAvnUnderline;
+typedef struct IAvnUnderlineVtbl IAvnUnderlineVtbl;
 typedef struct IAvnUniformGrid IAvnUniformGrid;
 typedef struct IAvnUniformGridVtbl IAvnUniformGridVtbl;
 typedef struct IAvnUserControl IAvnUserControl;
@@ -2638,6 +2658,27 @@ struct IAvnDateTimeListVtbl {
 struct IAvnDateTimeList { const IAvnDateTimeListVtbl* vtbl; };
 #define I_AVN_DATE_TIME_LIST_VTABLE_SLOTS 10
 
+static const AvnGuid I_AVN_INLINE_LIST_IID = {
+    0x6D180AEE,
+    0xF02A,
+    0x5B3F,
+    { 0x9B, 0x74, 0xBE, 0x82, 0xC8, 0x88, 0x97, 0x3C }
+};
+struct IAvnInlineListVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnInlineList* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnInlineList* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnInlineList* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_count)(IAvnInlineList* self, int32_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_at)(IAvnInlineList* self, int32_t index, IAvnInline** value); /* slot 4 */
+    AvnHResult (AVN_CALL *add)(IAvnInlineList* self, IAvnInline* value); /* slot 5 */
+    AvnHResult (AVN_CALL *index_of)(IAvnInlineList* self, IAvnInline* value, int32_t* index); /* slot 6 */
+    AvnHResult (AVN_CALL *remove_at)(IAvnInlineList* self, int32_t index); /* slot 7 */
+    AvnHResult (AVN_CALL *clear)(IAvnInlineList* self); /* slot 8 */
+    AvnHResult (AVN_CALL *insert)(IAvnInlineList* self, int32_t index, IAvnInline* value); /* slot 9 */
+};
+struct IAvnInlineList { const IAvnInlineListVtbl* vtbl; };
+#define I_AVN_INLINE_LIST_VTABLE_SLOTS 10
+
 static const AvnGuid I_AVN_ITEM_LIST_IID = {
     0x3EF79620,
     0xCFAD,
@@ -2896,16 +2937,20 @@ struct IAvnAccessTextVtbl {
     AvnHResult (AVN_CALL *set_text_trimming)(IAvnAccessText* self, const uint16_t* value); /* slot 164 */
     AvnHResult (AVN_CALL *get_text_alignment)(IAvnAccessText* self, int32_t* value); /* slot 165 */
     AvnHResult (AVN_CALL *set_text_alignment)(IAvnAccessText* self, int32_t value); /* slot 166 */
-    AvnHResult (AVN_CALL *get_font_features)(IAvnAccessText* self, uint16_t** value); /* slot 167 */
-    AvnHResult (AVN_CALL *set_font_features)(IAvnAccessText* self, const uint16_t* value); /* slot 168 */
-    AvnHResult (AVN_CALL *get_baseline_offset)(IAvnAccessText* self, double* value); /* slot 169 */
-    AvnHResult (AVN_CALL *set_baseline_offset)(IAvnAccessText* self, double value); /* slot 170 */
-    AvnHResult (AVN_CALL *get_access_key)(IAvnAccessText* self, uint16_t** value); /* slot 171 */
-    AvnHResult (AVN_CALL *get_show_access_key)(IAvnAccessText* self, int32_t* value); /* slot 172 */
-    AvnHResult (AVN_CALL *set_show_access_key)(IAvnAccessText* self, int32_t value); /* slot 173 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnAccessText* self, uint16_t** value); /* slot 167 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnAccessText* self, const uint16_t* value); /* slot 168 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnAccessText* self, uint16_t** value); /* slot 169 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnAccessText* self, const uint16_t* value); /* slot 170 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnAccessText* self, IAvnInlineList** value); /* slot 171 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnAccessText* self, IAvnInlineList* value); /* slot 172 */
+    AvnHResult (AVN_CALL *get_baseline_offset)(IAvnAccessText* self, double* value); /* slot 173 */
+    AvnHResult (AVN_CALL *set_baseline_offset)(IAvnAccessText* self, double value); /* slot 174 */
+    AvnHResult (AVN_CALL *get_access_key)(IAvnAccessText* self, uint16_t** value); /* slot 175 */
+    AvnHResult (AVN_CALL *get_show_access_key)(IAvnAccessText* self, int32_t* value); /* slot 176 */
+    AvnHResult (AVN_CALL *set_show_access_key)(IAvnAccessText* self, int32_t value); /* slot 177 */
 };
 struct IAvnAccessText { const IAvnAccessTextVtbl* vtbl; };
-#define I_AVN_ACCESS_TEXT_VTABLE_SLOTS 174
+#define I_AVN_ACCESS_TEXT_VTABLE_SLOTS 178
 
 static const AvnGuid I_AVN_ARC_IID = {
     0x043F157A,
@@ -3326,6 +3371,69 @@ struct IAvnAvaloniaObjectVtbl {
 };
 struct IAvnAvaloniaObject { const IAvnAvaloniaObjectVtbl* vtbl; };
 #define I_AVN_AVALONIA_OBJECT_VTABLE_SLOTS 5
+
+static const AvnGuid I_AVN_BOLD_IID = {
+    0xFD56C465,
+    0x39E5,
+    0x56FA,
+    { 0x9F, 0x3F, 0x22, 0x61, 0xFC, 0xD2, 0x97, 0xA7 }
+};
+struct IAvnBoldVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnBold* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnBold* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnBold* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnBold* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnBold* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnBold* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnBold* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnBold* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnBold* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnBold* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnBold* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnBold* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnBold* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnBold* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnBold* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnBold* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnBold* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnBold* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnBold* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnBold* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnBold* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnBold* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnBold* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnBold* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnBold* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnBold* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnBold* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnBold* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnBold* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnBold* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnBold* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnBold* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnBold* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnBold* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnBold* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnBold* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnBold* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnBold* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnBold* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnBold* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnBold* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnBold* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnBold* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnBold* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnBold* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnBold* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnBold* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnBold* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnBold* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnBold* self, int32_t value); /* slot 49 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnBold* self, IAvnInlineList** value); /* slot 50 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnBold* self, IAvnInlineList* value); /* slot 51 */
+};
+struct IAvnBold { const IAvnBoldVtbl* vtbl; };
+#define I_AVN_BOLD_VTABLE_SLOTS 52
 
 static const AvnGuid I_AVN_BORDER_IID = {
     0x6B6BEE3A,
@@ -9580,6 +9688,193 @@ struct IAvnImageVtbl {
 struct IAvnImage { const IAvnImageVtbl* vtbl; };
 #define I_AVN_IMAGE_VTABLE_SLOTS 141
 
+static const AvnGuid I_AVN_INLINE_IID = {
+    0x6BC5E744,
+    0x9A7B,
+    0x53AB,
+    { 0xA6, 0x7E, 0x5F, 0x00, 0x39, 0xF1, 0xD4, 0x09 }
+};
+struct IAvnInlineVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnInline* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnInline* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnInline* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnInline* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnInline* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnInline* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnInline* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnInline* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnInline* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnInline* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnInline* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnInline* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnInline* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnInline* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnInline* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnInline* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnInline* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnInline* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnInline* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnInline* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnInline* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnInline* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnInline* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnInline* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnInline* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnInline* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnInline* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnInline* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnInline* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnInline* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnInline* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnInline* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnInline* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnInline* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnInline* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnInline* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnInline* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnInline* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnInline* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnInline* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnInline* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnInline* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnInline* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnInline* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnInline* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnInline* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnInline* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnInline* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnInline* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnInline* self, int32_t value); /* slot 49 */
+};
+struct IAvnInline { const IAvnInlineVtbl* vtbl; };
+#define I_AVN_INLINE_VTABLE_SLOTS 50
+
+static const AvnGuid I_AVN_INLINE_UI_CONTAINER_IID = {
+    0x9AC012EF,
+    0xDCB6,
+    0x5BA2,
+    { 0xB8, 0x17, 0x91, 0xCB, 0x2B, 0xF6, 0xFB, 0x60 }
+};
+struct IAvnInlineUIContainerVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnInlineUIContainer* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnInlineUIContainer* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnInlineUIContainer* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnInlineUIContainer* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnInlineUIContainer* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnInlineUIContainer* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnInlineUIContainer* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnInlineUIContainer* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnInlineUIContainer* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnInlineUIContainer* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnInlineUIContainer* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnInlineUIContainer* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnInlineUIContainer* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnInlineUIContainer* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnInlineUIContainer* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnInlineUIContainer* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnInlineUIContainer* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnInlineUIContainer* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnInlineUIContainer* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnInlineUIContainer* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnInlineUIContainer* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnInlineUIContainer* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnInlineUIContainer* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnInlineUIContainer* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnInlineUIContainer* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnInlineUIContainer* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnInlineUIContainer* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnInlineUIContainer* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnInlineUIContainer* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnInlineUIContainer* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnInlineUIContainer* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnInlineUIContainer* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnInlineUIContainer* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnInlineUIContainer* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnInlineUIContainer* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnInlineUIContainer* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnInlineUIContainer* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnInlineUIContainer* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnInlineUIContainer* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnInlineUIContainer* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnInlineUIContainer* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnInlineUIContainer* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnInlineUIContainer* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnInlineUIContainer* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnInlineUIContainer* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnInlineUIContainer* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnInlineUIContainer* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnInlineUIContainer* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnInlineUIContainer* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnInlineUIContainer* self, int32_t value); /* slot 49 */
+    AvnHResult (AVN_CALL *get_child)(IAvnInlineUIContainer* self, IAvnControl** value); /* slot 50 */
+    AvnHResult (AVN_CALL *set_child)(IAvnInlineUIContainer* self, IAvnControl* value); /* slot 51 */
+};
+struct IAvnInlineUIContainer { const IAvnInlineUIContainerVtbl* vtbl; };
+#define I_AVN_INLINE_UI_CONTAINER_VTABLE_SLOTS 52
+
+static const AvnGuid I_AVN_ITALIC_IID = {
+    0x06B323A4,
+    0xB9C4,
+    0x556B,
+    { 0xB5, 0x3F, 0x77, 0xEB, 0x5F, 0xED, 0xD7, 0x54 }
+};
+struct IAvnItalicVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnItalic* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnItalic* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnItalic* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnItalic* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnItalic* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnItalic* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnItalic* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnItalic* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnItalic* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnItalic* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnItalic* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnItalic* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnItalic* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnItalic* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnItalic* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnItalic* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnItalic* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnItalic* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnItalic* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnItalic* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnItalic* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnItalic* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnItalic* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnItalic* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnItalic* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnItalic* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnItalic* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnItalic* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnItalic* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnItalic* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnItalic* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnItalic* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnItalic* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnItalic* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnItalic* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnItalic* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnItalic* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnItalic* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnItalic* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnItalic* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnItalic* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnItalic* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnItalic* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnItalic* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnItalic* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnItalic* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnItalic* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnItalic* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnItalic* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnItalic* self, int32_t value); /* slot 49 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnItalic* self, IAvnInlineList** value); /* slot 50 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnItalic* self, IAvnInlineList* value); /* slot 51 */
+};
+struct IAvnItalic { const IAvnItalicVtbl* vtbl; };
+#define I_AVN_ITALIC_VTABLE_SLOTS 52
+
 static const AvnGuid I_AVN_ITEMS_CONTROL_IID = {
     0xE7D128A4,
     0xDB26,
@@ -10265,6 +10560,67 @@ struct IAvnLineVtbl {
 };
 struct IAvnLine { const IAvnLineVtbl* vtbl; };
 #define I_AVN_LINE_VTABLE_SLOTS 155
+
+static const AvnGuid I_AVN_LINE_BREAK_IID = {
+    0x3422BBC1,
+    0xEAC8,
+    0x521E,
+    { 0x9C, 0xD6, 0x91, 0xBE, 0xF2, 0xEC, 0x75, 0xC8 }
+};
+struct IAvnLineBreakVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnLineBreak* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnLineBreak* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnLineBreak* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnLineBreak* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnLineBreak* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnLineBreak* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnLineBreak* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnLineBreak* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnLineBreak* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnLineBreak* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnLineBreak* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnLineBreak* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnLineBreak* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnLineBreak* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnLineBreak* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnLineBreak* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnLineBreak* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnLineBreak* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnLineBreak* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnLineBreak* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnLineBreak* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnLineBreak* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnLineBreak* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnLineBreak* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnLineBreak* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnLineBreak* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnLineBreak* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnLineBreak* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnLineBreak* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnLineBreak* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnLineBreak* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnLineBreak* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnLineBreak* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnLineBreak* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnLineBreak* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnLineBreak* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnLineBreak* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnLineBreak* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnLineBreak* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnLineBreak* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnLineBreak* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnLineBreak* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnLineBreak* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnLineBreak* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnLineBreak* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnLineBreak* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnLineBreak* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnLineBreak* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnLineBreak* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnLineBreak* self, int32_t value); /* slot 49 */
+};
+struct IAvnLineBreak { const IAvnLineBreakVtbl* vtbl; };
+#define I_AVN_LINE_BREAK_VTABLE_SLOTS 50
 
 static const AvnGuid I_AVN_LIST_BOX_IID = {
     0x4A6FB3BF,
@@ -14580,6 +14936,69 @@ struct IAvnRepeatButtonVtbl {
 struct IAvnRepeatButton { const IAvnRepeatButtonVtbl* vtbl; };
 #define I_AVN_REPEAT_BUTTON_VTABLE_SLOTS 192
 
+static const AvnGuid I_AVN_RUN_IID = {
+    0x2C40280A,
+    0x59C1,
+    0x5784,
+    { 0xA2, 0x05, 0xE0, 0x2C, 0x25, 0x7E, 0x80, 0x42 }
+};
+struct IAvnRunVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnRun* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnRun* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnRun* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnRun* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnRun* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnRun* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnRun* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnRun* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnRun* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnRun* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnRun* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnRun* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnRun* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnRun* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnRun* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnRun* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnRun* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnRun* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnRun* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnRun* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnRun* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnRun* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnRun* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnRun* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnRun* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnRun* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnRun* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnRun* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnRun* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnRun* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnRun* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnRun* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnRun* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnRun* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnRun* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnRun* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnRun* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnRun* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnRun* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnRun* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnRun* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnRun* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnRun* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnRun* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnRun* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnRun* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnRun* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnRun* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnRun* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnRun* self, int32_t value); /* slot 49 */
+    AvnHResult (AVN_CALL *get_text)(IAvnRun* self, uint16_t** value); /* slot 50 */
+    AvnHResult (AVN_CALL *set_text)(IAvnRun* self, const uint16_t* value); /* slot 51 */
+};
+struct IAvnRun { const IAvnRunVtbl* vtbl; };
+#define I_AVN_RUN_VTABLE_SLOTS 52
+
 static const AvnGuid I_AVN_SCROLL_VIEWER_IID = {
     0xECAE3359,
     0x6FBB,
@@ -15147,28 +15566,32 @@ struct IAvnSelectableTextBlockVtbl {
     AvnHResult (AVN_CALL *set_text_trimming)(IAvnSelectableTextBlock* self, const uint16_t* value); /* slot 164 */
     AvnHResult (AVN_CALL *get_text_alignment)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 165 */
     AvnHResult (AVN_CALL *set_text_alignment)(IAvnSelectableTextBlock* self, int32_t value); /* slot 166 */
-    AvnHResult (AVN_CALL *get_font_features)(IAvnSelectableTextBlock* self, uint16_t** value); /* slot 167 */
-    AvnHResult (AVN_CALL *set_font_features)(IAvnSelectableTextBlock* self, const uint16_t* value); /* slot 168 */
-    AvnHResult (AVN_CALL *get_baseline_offset)(IAvnSelectableTextBlock* self, double* value); /* slot 169 */
-    AvnHResult (AVN_CALL *set_baseline_offset)(IAvnSelectableTextBlock* self, double value); /* slot 170 */
-    AvnHResult (AVN_CALL *get_selection_brush)(IAvnSelectableTextBlock* self, IAvnBrush** value); /* slot 171 */
-    AvnHResult (AVN_CALL *set_selection_brush)(IAvnSelectableTextBlock* self, IAvnBrush* value); /* slot 172 */
-    AvnHResult (AVN_CALL *get_selection_foreground_brush)(IAvnSelectableTextBlock* self, IAvnBrush** value); /* slot 173 */
-    AvnHResult (AVN_CALL *set_selection_foreground_brush)(IAvnSelectableTextBlock* self, IAvnBrush* value); /* slot 174 */
-    AvnHResult (AVN_CALL *get_selection_start)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 175 */
-    AvnHResult (AVN_CALL *set_selection_start)(IAvnSelectableTextBlock* self, int32_t value); /* slot 176 */
-    AvnHResult (AVN_CALL *get_selection_end)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 177 */
-    AvnHResult (AVN_CALL *set_selection_end)(IAvnSelectableTextBlock* self, int32_t value); /* slot 178 */
-    AvnHResult (AVN_CALL *get_selected_text)(IAvnSelectableTextBlock* self, uint16_t** value); /* slot 179 */
-    AvnHResult (AVN_CALL *get_can_copy)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 180 */
-    AvnHResult (AVN_CALL *copy)(IAvnSelectableTextBlock* self); /* slot 181 */
-    AvnHResult (AVN_CALL *select_all)(IAvnSelectableTextBlock* self); /* slot 182 */
-    AvnHResult (AVN_CALL *clear_selection)(IAvnSelectableTextBlock* self); /* slot 183 */
-    AvnHResult (AVN_CALL *advise_copying_to_clipboard)(IAvnSelectableTextBlock* self, IAvnSelectableTextBlockCopyingToClipboardHandler* handler, int64_t* subscription_id); /* slot 184 */
-    AvnHResult (AVN_CALL *unadvise_copying_to_clipboard)(IAvnSelectableTextBlock* self, int64_t subscription_id); /* slot 185 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnSelectableTextBlock* self, uint16_t** value); /* slot 167 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnSelectableTextBlock* self, const uint16_t* value); /* slot 168 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnSelectableTextBlock* self, uint16_t** value); /* slot 169 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnSelectableTextBlock* self, const uint16_t* value); /* slot 170 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnSelectableTextBlock* self, IAvnInlineList** value); /* slot 171 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnSelectableTextBlock* self, IAvnInlineList* value); /* slot 172 */
+    AvnHResult (AVN_CALL *get_baseline_offset)(IAvnSelectableTextBlock* self, double* value); /* slot 173 */
+    AvnHResult (AVN_CALL *set_baseline_offset)(IAvnSelectableTextBlock* self, double value); /* slot 174 */
+    AvnHResult (AVN_CALL *get_selection_brush)(IAvnSelectableTextBlock* self, IAvnBrush** value); /* slot 175 */
+    AvnHResult (AVN_CALL *set_selection_brush)(IAvnSelectableTextBlock* self, IAvnBrush* value); /* slot 176 */
+    AvnHResult (AVN_CALL *get_selection_foreground_brush)(IAvnSelectableTextBlock* self, IAvnBrush** value); /* slot 177 */
+    AvnHResult (AVN_CALL *set_selection_foreground_brush)(IAvnSelectableTextBlock* self, IAvnBrush* value); /* slot 178 */
+    AvnHResult (AVN_CALL *get_selection_start)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 179 */
+    AvnHResult (AVN_CALL *set_selection_start)(IAvnSelectableTextBlock* self, int32_t value); /* slot 180 */
+    AvnHResult (AVN_CALL *get_selection_end)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 181 */
+    AvnHResult (AVN_CALL *set_selection_end)(IAvnSelectableTextBlock* self, int32_t value); /* slot 182 */
+    AvnHResult (AVN_CALL *get_selected_text)(IAvnSelectableTextBlock* self, uint16_t** value); /* slot 183 */
+    AvnHResult (AVN_CALL *get_can_copy)(IAvnSelectableTextBlock* self, int32_t* value); /* slot 184 */
+    AvnHResult (AVN_CALL *copy)(IAvnSelectableTextBlock* self); /* slot 185 */
+    AvnHResult (AVN_CALL *select_all)(IAvnSelectableTextBlock* self); /* slot 186 */
+    AvnHResult (AVN_CALL *clear_selection)(IAvnSelectableTextBlock* self); /* slot 187 */
+    AvnHResult (AVN_CALL *advise_copying_to_clipboard)(IAvnSelectableTextBlock* self, IAvnSelectableTextBlockCopyingToClipboardHandler* handler, int64_t* subscription_id); /* slot 188 */
+    AvnHResult (AVN_CALL *unadvise_copying_to_clipboard)(IAvnSelectableTextBlock* self, int64_t subscription_id); /* slot 189 */
 };
 struct IAvnSelectableTextBlock { const IAvnSelectableTextBlockVtbl* vtbl; };
-#define I_AVN_SELECTABLE_TEXT_BLOCK_VTABLE_SLOTS 186
+#define I_AVN_SELECTABLE_TEXT_BLOCK_VTABLE_SLOTS 190
 
 static const AvnGuid I_AVN_SELECTING_ITEMS_CONTROL_IID = {
     0xA38CD390,
@@ -15903,6 +16326,69 @@ struct IAvnSliderVtbl {
 };
 struct IAvnSlider { const IAvnSliderVtbl* vtbl; };
 #define I_AVN_SLIDER_VTABLE_SLOTS 187
+
+static const AvnGuid I_AVN_SPAN_IID = {
+    0xD13C5A7F,
+    0x40EE,
+    0x5A53,
+    { 0x93, 0x48, 0x3C, 0x61, 0x76, 0xE3, 0xF9, 0xFF }
+};
+struct IAvnSpanVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnSpan* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnSpan* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnSpan* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnSpan* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnSpan* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnSpan* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnSpan* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnSpan* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnSpan* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnSpan* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnSpan* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnSpan* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnSpan* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnSpan* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnSpan* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnSpan* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnSpan* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnSpan* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnSpan* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnSpan* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnSpan* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnSpan* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnSpan* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnSpan* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnSpan* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnSpan* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnSpan* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnSpan* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnSpan* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnSpan* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnSpan* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnSpan* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnSpan* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnSpan* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnSpan* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnSpan* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnSpan* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnSpan* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnSpan* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnSpan* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnSpan* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnSpan* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnSpan* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnSpan* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnSpan* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnSpan* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnSpan* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnSpan* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnSpan* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnSpan* self, int32_t value); /* slot 49 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnSpan* self, IAvnInlineList** value); /* slot 50 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnSpan* self, IAvnInlineList* value); /* slot 51 */
+};
+struct IAvnSpan { const IAvnSpanVtbl* vtbl; };
+#define I_AVN_SPAN_VTABLE_SLOTS 52
 
 static const AvnGuid I_AVN_SPINNER_IID = {
     0xA1A97BC8,
@@ -18066,13 +18552,17 @@ struct IAvnTextBlockVtbl {
     AvnHResult (AVN_CALL *set_text_trimming)(IAvnTextBlock* self, const uint16_t* value); /* slot 164 */
     AvnHResult (AVN_CALL *get_text_alignment)(IAvnTextBlock* self, int32_t* value); /* slot 165 */
     AvnHResult (AVN_CALL *set_text_alignment)(IAvnTextBlock* self, int32_t value); /* slot 166 */
-    AvnHResult (AVN_CALL *get_font_features)(IAvnTextBlock* self, uint16_t** value); /* slot 167 */
-    AvnHResult (AVN_CALL *set_font_features)(IAvnTextBlock* self, const uint16_t* value); /* slot 168 */
-    AvnHResult (AVN_CALL *get_baseline_offset)(IAvnTextBlock* self, double* value); /* slot 169 */
-    AvnHResult (AVN_CALL *set_baseline_offset)(IAvnTextBlock* self, double value); /* slot 170 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnTextBlock* self, uint16_t** value); /* slot 167 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnTextBlock* self, const uint16_t* value); /* slot 168 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnTextBlock* self, uint16_t** value); /* slot 169 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnTextBlock* self, const uint16_t* value); /* slot 170 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnTextBlock* self, IAvnInlineList** value); /* slot 171 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnTextBlock* self, IAvnInlineList* value); /* slot 172 */
+    AvnHResult (AVN_CALL *get_baseline_offset)(IAvnTextBlock* self, double* value); /* slot 173 */
+    AvnHResult (AVN_CALL *set_baseline_offset)(IAvnTextBlock* self, double value); /* slot 174 */
 };
 struct IAvnTextBlock { const IAvnTextBlockVtbl* vtbl; };
-#define I_AVN_TEXT_BLOCK_VTABLE_SLOTS 171
+#define I_AVN_TEXT_BLOCK_VTABLE_SLOTS 175
 
 static const AvnGuid I_AVN_TEXT_BOX_IID = {
     0x554D073D,
@@ -18336,6 +18826,63 @@ struct IAvnTextBoxVtbl {
 };
 struct IAvnTextBox { const IAvnTextBoxVtbl* vtbl; };
 #define I_AVN_TEXT_BOX_VTABLE_SLOTS 252
+
+static const AvnGuid I_AVN_TEXT_ELEMENT_IID = {
+    0x45058844,
+    0x3D33,
+    0x5ECE,
+    { 0xA9, 0xCB, 0x7D, 0xD4, 0x08, 0xBE, 0xC8, 0xD7 }
+};
+struct IAvnTextElementVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnTextElement* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnTextElement* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnTextElement* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnTextElement* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnTextElement* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnTextElement* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnTextElement* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnTextElement* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnTextElement* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnTextElement* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnTextElement* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnTextElement* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnTextElement* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnTextElement* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnTextElement* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnTextElement* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnTextElement* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnTextElement* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnTextElement* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnTextElement* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnTextElement* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnTextElement* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnTextElement* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnTextElement* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnTextElement* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnTextElement* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnTextElement* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnTextElement* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnTextElement* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnTextElement* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnTextElement* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnTextElement* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnTextElement* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnTextElement* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnTextElement* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnTextElement* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnTextElement* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnTextElement* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnTextElement* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnTextElement* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnTextElement* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnTextElement* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnTextElement* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnTextElement* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnTextElement* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnTextElement* self, double value); /* slot 45 */
+};
+struct IAvnTextElement { const IAvnTextElementVtbl* vtbl; };
+#define I_AVN_TEXT_ELEMENT_VTABLE_SLOTS 46
 
 static const AvnGuid I_AVN_THEME_VARIANT_SCOPE_IID = {
     0x915A0FC3,
@@ -20267,6 +20814,69 @@ struct IAvnTreeViewItemVtbl {
 struct IAvnTreeViewItem { const IAvnTreeViewItemVtbl* vtbl; };
 #define I_AVN_TREE_VIEW_ITEM_VTABLE_SLOTS 188
 
+static const AvnGuid I_AVN_UNDERLINE_IID = {
+    0xA6B3571E,
+    0xB643,
+    0x5104,
+    { 0x82, 0x11, 0x70, 0x3E, 0xEE, 0x75, 0x3A, 0x1F }
+};
+struct IAvnUnderlineVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnUnderline* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnUnderline* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnUnderline* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_object_id)(IAvnUnderline* self, int64_t* value); /* slot 3 */
+    AvnHResult (AVN_CALL *get_lifetime_token)(IAvnUnderline* self, int64_t* value); /* slot 4 */
+    AvnHResult (AVN_CALL *get_name)(IAvnUnderline* self, uint16_t** value); /* slot 5 */
+    AvnHResult (AVN_CALL *set_name)(IAvnUnderline* self, const uint16_t* value); /* slot 6 */
+    AvnHResult (AVN_CALL *get_classes)(IAvnUnderline* self, IAvnStringList** value); /* slot 7 */
+    AvnHResult (AVN_CALL *get_data_context)(IAvnUnderline* self, AvnVariant* value); /* slot 8 */
+    AvnHResult (AVN_CALL *set_data_context)(IAvnUnderline* self, AvnVariant value); /* slot 9 */
+    AvnHResult (AVN_CALL *get_is_initialized)(IAvnUnderline* self, int32_t* value); /* slot 10 */
+    AvnHResult (AVN_CALL *get_templated_parent)(IAvnUnderline* self, IAvnAvaloniaObject** value); /* slot 11 */
+    AvnHResult (AVN_CALL *get_parent)(IAvnUnderline* self, IAvnStyledElement** value); /* slot 12 */
+    AvnHResult (AVN_CALL *get_actual_theme_variant)(IAvnUnderline* self, uint16_t** value); /* slot 13 */
+    AvnHResult (AVN_CALL *advise_attached_to_logical_tree)(IAvnUnderline* self, IAvnStyledElementAttachedToLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 14 */
+    AvnHResult (AVN_CALL *unadvise_attached_to_logical_tree)(IAvnUnderline* self, int64_t subscription_id); /* slot 15 */
+    AvnHResult (AVN_CALL *advise_detached_from_logical_tree)(IAvnUnderline* self, IAvnStyledElementDetachedFromLogicalTreeHandler* handler, int64_t* subscription_id); /* slot 16 */
+    AvnHResult (AVN_CALL *unadvise_detached_from_logical_tree)(IAvnUnderline* self, int64_t subscription_id); /* slot 17 */
+    AvnHResult (AVN_CALL *advise_data_context_changed)(IAvnUnderline* self, IAvnStyledElementDataContextChangedHandler* handler, int64_t* subscription_id); /* slot 18 */
+    AvnHResult (AVN_CALL *unadvise_data_context_changed)(IAvnUnderline* self, int64_t subscription_id); /* slot 19 */
+    AvnHResult (AVN_CALL *advise_initialized)(IAvnUnderline* self, IAvnStyledElementInitializedHandler* handler, int64_t* subscription_id); /* slot 20 */
+    AvnHResult (AVN_CALL *unadvise_initialized)(IAvnUnderline* self, int64_t subscription_id); /* slot 21 */
+    AvnHResult (AVN_CALL *advise_resources_changed)(IAvnUnderline* self, IAvnStyledElementResourcesChangedHandler* handler, int64_t* subscription_id); /* slot 22 */
+    AvnHResult (AVN_CALL *unadvise_resources_changed)(IAvnUnderline* self, int64_t subscription_id); /* slot 23 */
+    AvnHResult (AVN_CALL *advise_actual_theme_variant_changed)(IAvnUnderline* self, IAvnStyledElementActualThemeVariantChangedHandler* handler, int64_t* subscription_id); /* slot 24 */
+    AvnHResult (AVN_CALL *unadvise_actual_theme_variant_changed)(IAvnUnderline* self, int64_t subscription_id); /* slot 25 */
+    AvnHResult (AVN_CALL *get_background)(IAvnUnderline* self, IAvnBrush** value); /* slot 26 */
+    AvnHResult (AVN_CALL *set_background)(IAvnUnderline* self, IAvnBrush* value); /* slot 27 */
+    AvnHResult (AVN_CALL *get_font_family)(IAvnUnderline* self, uint16_t** value); /* slot 28 */
+    AvnHResult (AVN_CALL *set_font_family)(IAvnUnderline* self, const uint16_t* value); /* slot 29 */
+    AvnHResult (AVN_CALL *get_font_features)(IAvnUnderline* self, uint16_t** value); /* slot 30 */
+    AvnHResult (AVN_CALL *set_font_features)(IAvnUnderline* self, const uint16_t* value); /* slot 31 */
+    AvnHResult (AVN_CALL *get_font_size)(IAvnUnderline* self, double* value); /* slot 32 */
+    AvnHResult (AVN_CALL *set_font_size)(IAvnUnderline* self, double value); /* slot 33 */
+    AvnHResult (AVN_CALL *get_font_style)(IAvnUnderline* self, int32_t* value); /* slot 34 */
+    AvnHResult (AVN_CALL *set_font_style)(IAvnUnderline* self, int32_t value); /* slot 35 */
+    AvnHResult (AVN_CALL *get_font_weight)(IAvnUnderline* self, int32_t* value); /* slot 36 */
+    AvnHResult (AVN_CALL *set_font_weight)(IAvnUnderline* self, int32_t value); /* slot 37 */
+    AvnHResult (AVN_CALL *get_font_stretch)(IAvnUnderline* self, int32_t* value); /* slot 38 */
+    AvnHResult (AVN_CALL *set_font_stretch)(IAvnUnderline* self, int32_t value); /* slot 39 */
+    AvnHResult (AVN_CALL *get_font_variations)(IAvnUnderline* self, uint16_t** value); /* slot 40 */
+    AvnHResult (AVN_CALL *set_font_variations)(IAvnUnderline* self, const uint16_t* value); /* slot 41 */
+    AvnHResult (AVN_CALL *get_foreground)(IAvnUnderline* self, IAvnBrush** value); /* slot 42 */
+    AvnHResult (AVN_CALL *set_foreground)(IAvnUnderline* self, IAvnBrush* value); /* slot 43 */
+    AvnHResult (AVN_CALL *get_letter_spacing)(IAvnUnderline* self, double* value); /* slot 44 */
+    AvnHResult (AVN_CALL *set_letter_spacing)(IAvnUnderline* self, double value); /* slot 45 */
+    AvnHResult (AVN_CALL *get_text_decorations)(IAvnUnderline* self, uint16_t** value); /* slot 46 */
+    AvnHResult (AVN_CALL *set_text_decorations)(IAvnUnderline* self, const uint16_t* value); /* slot 47 */
+    AvnHResult (AVN_CALL *get_baseline_alignment)(IAvnUnderline* self, int32_t* value); /* slot 48 */
+    AvnHResult (AVN_CALL *set_baseline_alignment)(IAvnUnderline* self, int32_t value); /* slot 49 */
+    AvnHResult (AVN_CALL *get_inlines)(IAvnUnderline* self, IAvnInlineList** value); /* slot 50 */
+    AvnHResult (AVN_CALL *set_inlines)(IAvnUnderline* self, IAvnInlineList* value); /* slot 51 */
+};
+struct IAvnUnderline { const IAvnUnderlineVtbl* vtbl; };
+#define I_AVN_UNDERLINE_VTABLE_SLOTS 52
+
 static const AvnGuid I_AVN_UNIFORM_GRID_IID = {
     0x35BD669E,
     0x9822,
@@ -21521,112 +22131,119 @@ struct IAvnControlFactoryVtbl {
     AvnHResult (AVN_CALL *create_arc)(IAvnControlFactory* self, IAvnArc** value); /* slot 4 */
     AvnHResult (AVN_CALL *create_auto_complete_box)(IAvnControlFactory* self, IAvnAutoCompleteBox** value); /* slot 5 */
     AvnHResult (AVN_CALL *create_avalonia_object)(IAvnControlFactory* self, IAvnAvaloniaObject** value); /* slot 6 */
-    AvnHResult (AVN_CALL *create_border)(IAvnControlFactory* self, IAvnBorder** value); /* slot 7 */
-    AvnHResult (AVN_CALL *create_button)(IAvnControlFactory* self, IAvnButton** value); /* slot 8 */
-    AvnHResult (AVN_CALL *create_button_spinner)(IAvnControlFactory* self, IAvnButtonSpinner** value); /* slot 9 */
-    AvnHResult (AVN_CALL *create_calendar)(IAvnControlFactory* self, IAvnCalendar** value); /* slot 10 */
-    AvnHResult (AVN_CALL *create_calendar_date_picker)(IAvnControlFactory* self, IAvnCalendarDatePicker** value); /* slot 11 */
-    AvnHResult (AVN_CALL *create_canvas)(IAvnControlFactory* self, IAvnCanvas** value); /* slot 12 */
-    AvnHResult (AVN_CALL *create_carousel)(IAvnControlFactory* self, IAvnCarousel** value); /* slot 13 */
-    AvnHResult (AVN_CALL *create_check_box)(IAvnControlFactory* self, IAvnCheckBox** value); /* slot 14 */
-    AvnHResult (AVN_CALL *create_combo_box)(IAvnControlFactory* self, IAvnComboBox** value); /* slot 15 */
-    AvnHResult (AVN_CALL *create_combo_box_item)(IAvnControlFactory* self, IAvnComboBoxItem** value); /* slot 16 */
-    AvnHResult (AVN_CALL *create_command_bar)(IAvnControlFactory* self, IAvnCommandBar** value); /* slot 17 */
-    AvnHResult (AVN_CALL *create_command_bar_button)(IAvnControlFactory* self, IAvnCommandBarButton** value); /* slot 18 */
-    AvnHResult (AVN_CALL *create_command_bar_separator)(IAvnControlFactory* self, IAvnCommandBarSeparator** value); /* slot 19 */
-    AvnHResult (AVN_CALL *create_command_bar_toggle_button)(IAvnControlFactory* self, IAvnCommandBarToggleButton** value); /* slot 20 */
-    AvnHResult (AVN_CALL *create_content_control)(IAvnControlFactory* self, IAvnContentControl** value); /* slot 21 */
-    AvnHResult (AVN_CALL *create_context_menu)(IAvnControlFactory* self, IAvnContextMenu** value); /* slot 22 */
-    AvnHResult (AVN_CALL *create_control)(IAvnControlFactory* self, IAvnControl** value); /* slot 23 */
-    AvnHResult (AVN_CALL *create_date_picker)(IAvnControlFactory* self, IAvnDatePicker** value); /* slot 24 */
-    AvnHResult (AVN_CALL *create_decorator)(IAvnControlFactory* self, IAvnDecorator** value); /* slot 25 */
-    AvnHResult (AVN_CALL *create_dock_panel)(IAvnControlFactory* self, IAvnDockPanel** value); /* slot 26 */
-    AvnHResult (AVN_CALL *create_drop_down_button)(IAvnControlFactory* self, IAvnDropDownButton** value); /* slot 27 */
-    AvnHResult (AVN_CALL *create_ellipse)(IAvnControlFactory* self, IAvnEllipse** value); /* slot 28 */
-    AvnHResult (AVN_CALL *create_expander)(IAvnControlFactory* self, IAvnExpander** value); /* slot 29 */
-    AvnHResult (AVN_CALL *create_flex_panel)(IAvnControlFactory* self, IAvnFlexPanel** value); /* slot 30 */
-    AvnHResult (AVN_CALL *create_flyout)(IAvnControlFactory* self, IAvnFlyout** value); /* slot 31 */
-    AvnHResult (AVN_CALL *create_grid)(IAvnControlFactory* self, IAvnGrid** value); /* slot 32 */
-    AvnHResult (AVN_CALL *create_grid_splitter)(IAvnControlFactory* self, IAvnGridSplitter** value); /* slot 33 */
-    AvnHResult (AVN_CALL *create_group_box)(IAvnControlFactory* self, IAvnGroupBox** value); /* slot 34 */
-    AvnHResult (AVN_CALL *create_headered_content_control)(IAvnControlFactory* self, IAvnHeaderedContentControl** value); /* slot 35 */
-    AvnHResult (AVN_CALL *create_headered_items_control)(IAvnControlFactory* self, IAvnHeaderedItemsControl** value); /* slot 36 */
-    AvnHResult (AVN_CALL *create_headered_selecting_items_control)(IAvnControlFactory* self, IAvnHeaderedSelectingItemsControl** value); /* slot 37 */
-    AvnHResult (AVN_CALL *create_hyperlink_button)(IAvnControlFactory* self, IAvnHyperlinkButton** value); /* slot 38 */
-    AvnHResult (AVN_CALL *create_image)(IAvnControlFactory* self, IAvnImage** value); /* slot 39 */
-    AvnHResult (AVN_CALL *create_items_control)(IAvnControlFactory* self, IAvnItemsControl** value); /* slot 40 */
-    AvnHResult (AVN_CALL *create_label)(IAvnControlFactory* self, IAvnLabel** value); /* slot 41 */
-    AvnHResult (AVN_CALL *create_layout_transform_control)(IAvnControlFactory* self, IAvnLayoutTransformControl** value); /* slot 42 */
-    AvnHResult (AVN_CALL *create_line)(IAvnControlFactory* self, IAvnLine** value); /* slot 43 */
-    AvnHResult (AVN_CALL *create_list_box)(IAvnControlFactory* self, IAvnListBox** value); /* slot 44 */
-    AvnHResult (AVN_CALL *create_list_box_item)(IAvnControlFactory* self, IAvnListBoxItem** value); /* slot 45 */
-    AvnHResult (AVN_CALL *create_masked_text_box)(IAvnControlFactory* self, IAvnMaskedTextBox** value); /* slot 46 */
-    AvnHResult (AVN_CALL *create_menu)(IAvnControlFactory* self, IAvnMenu** value); /* slot 47 */
-    AvnHResult (AVN_CALL *create_menu_flyout)(IAvnControlFactory* self, IAvnMenuFlyout** value); /* slot 48 */
-    AvnHResult (AVN_CALL *create_menu_item)(IAvnControlFactory* self, IAvnMenuItem** value); /* slot 49 */
-    AvnHResult (AVN_CALL *create_notification_card)(IAvnControlFactory* self, IAvnNotificationCard** value); /* slot 50 */
-    AvnHResult (AVN_CALL *create_numeric_up_down)(IAvnControlFactory* self, IAvnNumericUpDown** value); /* slot 51 */
-    AvnHResult (AVN_CALL *create_panel)(IAvnControlFactory* self, IAvnPanel** value); /* slot 52 */
-    AvnHResult (AVN_CALL *create_path)(IAvnControlFactory* self, IAvnPath** value); /* slot 53 */
-    AvnHResult (AVN_CALL *create_path_icon)(IAvnControlFactory* self, IAvnPathIcon** value); /* slot 54 */
-    AvnHResult (AVN_CALL *create_pips_pager)(IAvnControlFactory* self, IAvnPipsPager** value); /* slot 55 */
-    AvnHResult (AVN_CALL *create_polygon)(IAvnControlFactory* self, IAvnPolygon** value); /* slot 56 */
-    AvnHResult (AVN_CALL *create_polyline)(IAvnControlFactory* self, IAvnPolyline** value); /* slot 57 */
-    AvnHResult (AVN_CALL *create_popup)(IAvnControlFactory* self, IAvnPopup** value); /* slot 58 */
-    AvnHResult (AVN_CALL *create_progress_bar)(IAvnControlFactory* self, IAvnProgressBar** value); /* slot 59 */
-    AvnHResult (AVN_CALL *create_radio_button)(IAvnControlFactory* self, IAvnRadioButton** value); /* slot 60 */
-    AvnHResult (AVN_CALL *create_rectangle)(IAvnControlFactory* self, IAvnRectangle** value); /* slot 61 */
-    AvnHResult (AVN_CALL *create_refresh_container)(IAvnControlFactory* self, IAvnRefreshContainer** value); /* slot 62 */
-    AvnHResult (AVN_CALL *create_relative_panel)(IAvnControlFactory* self, IAvnRelativePanel** value); /* slot 63 */
-    AvnHResult (AVN_CALL *create_repeat_button)(IAvnControlFactory* self, IAvnRepeatButton** value); /* slot 64 */
-    AvnHResult (AVN_CALL *create_scroll_viewer)(IAvnControlFactory* self, IAvnScrollViewer** value); /* slot 65 */
-    AvnHResult (AVN_CALL *create_sector)(IAvnControlFactory* self, IAvnSector** value); /* slot 66 */
-    AvnHResult (AVN_CALL *create_selectable_text_block)(IAvnControlFactory* self, IAvnSelectableTextBlock** value); /* slot 67 */
-    AvnHResult (AVN_CALL *create_selecting_items_control)(IAvnControlFactory* self, IAvnSelectingItemsControl** value); /* slot 68 */
-    AvnHResult (AVN_CALL *create_separator)(IAvnControlFactory* self, IAvnSeparator** value); /* slot 69 */
-    AvnHResult (AVN_CALL *create_slider)(IAvnControlFactory* self, IAvnSlider** value); /* slot 70 */
-    AvnHResult (AVN_CALL *create_split_button)(IAvnControlFactory* self, IAvnSplitButton** value); /* slot 71 */
-    AvnHResult (AVN_CALL *create_split_view)(IAvnControlFactory* self, IAvnSplitView** value); /* slot 72 */
-    AvnHResult (AVN_CALL *create_stack_panel)(IAvnControlFactory* self, IAvnStackPanel** value); /* slot 73 */
-    AvnHResult (AVN_CALL *create_styled_element)(IAvnControlFactory* self, IAvnStyledElement** value); /* slot 74 */
-    AvnHResult (AVN_CALL *create_tab_control)(IAvnControlFactory* self, IAvnTabControl** value); /* slot 75 */
-    AvnHResult (AVN_CALL *create_tab_item)(IAvnControlFactory* self, IAvnTabItem** value); /* slot 76 */
-    AvnHResult (AVN_CALL *create_table_view)(IAvnControlFactory* self, IAvnTableView** value); /* slot 77 */
-    AvnHResult (AVN_CALL *create_table_view_cell)(IAvnControlFactory* self, IAvnTableViewCell** value); /* slot 78 */
-    AvnHResult (AVN_CALL *create_table_view_column)(IAvnControlFactory* self, IAvnTableViewColumn** value); /* slot 79 */
-    AvnHResult (AVN_CALL *create_table_view_row)(IAvnControlFactory* self, IAvnTableViewRow** value); /* slot 80 */
-    AvnHResult (AVN_CALL *create_templated_control)(IAvnControlFactory* self, IAvnTemplatedControl** value); /* slot 81 */
-    AvnHResult (AVN_CALL *create_text_block)(IAvnControlFactory* self, IAvnTextBlock** value); /* slot 82 */
-    AvnHResult (AVN_CALL *create_text_box)(IAvnControlFactory* self, IAvnTextBox** value); /* slot 83 */
-    AvnHResult (AVN_CALL *create_theme_variant_scope)(IAvnControlFactory* self, IAvnThemeVariantScope** value); /* slot 84 */
-    AvnHResult (AVN_CALL *create_thumb)(IAvnControlFactory* self, IAvnThumb** value); /* slot 85 */
-    AvnHResult (AVN_CALL *create_time_picker)(IAvnControlFactory* self, IAvnTimePicker** value); /* slot 86 */
-    AvnHResult (AVN_CALL *create_toggle_button)(IAvnControlFactory* self, IAvnToggleButton** value); /* slot 87 */
-    AvnHResult (AVN_CALL *create_toggle_split_button)(IAvnControlFactory* self, IAvnToggleSplitButton** value); /* slot 88 */
-    AvnHResult (AVN_CALL *create_toggle_switch)(IAvnControlFactory* self, IAvnToggleSwitch** value); /* slot 89 */
-    AvnHResult (AVN_CALL *create_tool_tip)(IAvnControlFactory* self, IAvnToolTip** value); /* slot 90 */
-    AvnHResult (AVN_CALL *create_transitioning_content_control)(IAvnControlFactory* self, IAvnTransitioningContentControl** value); /* slot 91 */
-    AvnHResult (AVN_CALL *create_tray_icon)(IAvnControlFactory* self, IAvnTrayIcon** value); /* slot 92 */
-    AvnHResult (AVN_CALL *create_tree_view)(IAvnControlFactory* self, IAvnTreeView** value); /* slot 93 */
-    AvnHResult (AVN_CALL *create_tree_view_item)(IAvnControlFactory* self, IAvnTreeViewItem** value); /* slot 94 */
-    AvnHResult (AVN_CALL *create_uniform_grid)(IAvnControlFactory* self, IAvnUniformGrid** value); /* slot 95 */
-    AvnHResult (AVN_CALL *create_user_control)(IAvnControlFactory* self, IAvnUserControl** value); /* slot 96 */
-    AvnHResult (AVN_CALL *create_viewbox)(IAvnControlFactory* self, IAvnViewbox** value); /* slot 97 */
-    AvnHResult (AVN_CALL *create_window)(IAvnControlFactory* self, IAvnWindow** value); /* slot 98 */
-    AvnHResult (AVN_CALL *create_window_notification_manager)(IAvnControlFactory* self, IAvnWindowNotificationManager** value); /* slot 99 */
-    AvnHResult (AVN_CALL *create_wrap_panel)(IAvnControlFactory* self, IAvnWrapPanel** value); /* slot 100 */
-    AvnHResult (AVN_CALL *get_automation_properties_statics)(IAvnControlFactory* self, IAvnAutomationPropertiesStatics** value); /* slot 101 */
-    AvnHResult (AVN_CALL *get_canvas_statics)(IAvnControlFactory* self, IAvnCanvasStatics** value); /* slot 102 */
-    AvnHResult (AVN_CALL *get_dock_panel_statics)(IAvnControlFactory* self, IAvnDockPanelStatics** value); /* slot 103 */
-    AvnHResult (AVN_CALL *get_grid_statics)(IAvnControlFactory* self, IAvnGridStatics** value); /* slot 104 */
-    AvnHResult (AVN_CALL *get_relative_panel_statics)(IAvnControlFactory* self, IAvnRelativePanelStatics** value); /* slot 105 */
-    AvnHResult (AVN_CALL *get_scroll_viewer_statics)(IAvnControlFactory* self, IAvnScrollViewerStatics** value); /* slot 106 */
-    AvnHResult (AVN_CALL *get_tool_tip_statics)(IAvnControlFactory* self, IAvnToolTipStatics** value); /* slot 107 */
-    AvnHResult (AVN_CALL *create_solid_color_brush)(IAvnControlFactory* self, AvnColor color, double opacity, IAvnBrush** value); /* slot 108 */
-    AvnHResult (AVN_CALL *create_linear_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint start_point, AvnRelativePoint end_point, IAvnLinearGradientBrush** value); /* slot 109 */
-    AvnHResult (AVN_CALL *create_radial_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint center, AvnRelativePoint gradient_origin, AvnRelativeScalar radius_x, AvnRelativeScalar radius_y, IAvnRadialGradientBrush** value); /* slot 110 */
+    AvnHResult (AVN_CALL *create_bold)(IAvnControlFactory* self, IAvnBold** value); /* slot 7 */
+    AvnHResult (AVN_CALL *create_border)(IAvnControlFactory* self, IAvnBorder** value); /* slot 8 */
+    AvnHResult (AVN_CALL *create_button)(IAvnControlFactory* self, IAvnButton** value); /* slot 9 */
+    AvnHResult (AVN_CALL *create_button_spinner)(IAvnControlFactory* self, IAvnButtonSpinner** value); /* slot 10 */
+    AvnHResult (AVN_CALL *create_calendar)(IAvnControlFactory* self, IAvnCalendar** value); /* slot 11 */
+    AvnHResult (AVN_CALL *create_calendar_date_picker)(IAvnControlFactory* self, IAvnCalendarDatePicker** value); /* slot 12 */
+    AvnHResult (AVN_CALL *create_canvas)(IAvnControlFactory* self, IAvnCanvas** value); /* slot 13 */
+    AvnHResult (AVN_CALL *create_carousel)(IAvnControlFactory* self, IAvnCarousel** value); /* slot 14 */
+    AvnHResult (AVN_CALL *create_check_box)(IAvnControlFactory* self, IAvnCheckBox** value); /* slot 15 */
+    AvnHResult (AVN_CALL *create_combo_box)(IAvnControlFactory* self, IAvnComboBox** value); /* slot 16 */
+    AvnHResult (AVN_CALL *create_combo_box_item)(IAvnControlFactory* self, IAvnComboBoxItem** value); /* slot 17 */
+    AvnHResult (AVN_CALL *create_command_bar)(IAvnControlFactory* self, IAvnCommandBar** value); /* slot 18 */
+    AvnHResult (AVN_CALL *create_command_bar_button)(IAvnControlFactory* self, IAvnCommandBarButton** value); /* slot 19 */
+    AvnHResult (AVN_CALL *create_command_bar_separator)(IAvnControlFactory* self, IAvnCommandBarSeparator** value); /* slot 20 */
+    AvnHResult (AVN_CALL *create_command_bar_toggle_button)(IAvnControlFactory* self, IAvnCommandBarToggleButton** value); /* slot 21 */
+    AvnHResult (AVN_CALL *create_content_control)(IAvnControlFactory* self, IAvnContentControl** value); /* slot 22 */
+    AvnHResult (AVN_CALL *create_context_menu)(IAvnControlFactory* self, IAvnContextMenu** value); /* slot 23 */
+    AvnHResult (AVN_CALL *create_control)(IAvnControlFactory* self, IAvnControl** value); /* slot 24 */
+    AvnHResult (AVN_CALL *create_date_picker)(IAvnControlFactory* self, IAvnDatePicker** value); /* slot 25 */
+    AvnHResult (AVN_CALL *create_decorator)(IAvnControlFactory* self, IAvnDecorator** value); /* slot 26 */
+    AvnHResult (AVN_CALL *create_dock_panel)(IAvnControlFactory* self, IAvnDockPanel** value); /* slot 27 */
+    AvnHResult (AVN_CALL *create_drop_down_button)(IAvnControlFactory* self, IAvnDropDownButton** value); /* slot 28 */
+    AvnHResult (AVN_CALL *create_ellipse)(IAvnControlFactory* self, IAvnEllipse** value); /* slot 29 */
+    AvnHResult (AVN_CALL *create_expander)(IAvnControlFactory* self, IAvnExpander** value); /* slot 30 */
+    AvnHResult (AVN_CALL *create_flex_panel)(IAvnControlFactory* self, IAvnFlexPanel** value); /* slot 31 */
+    AvnHResult (AVN_CALL *create_flyout)(IAvnControlFactory* self, IAvnFlyout** value); /* slot 32 */
+    AvnHResult (AVN_CALL *create_grid)(IAvnControlFactory* self, IAvnGrid** value); /* slot 33 */
+    AvnHResult (AVN_CALL *create_grid_splitter)(IAvnControlFactory* self, IAvnGridSplitter** value); /* slot 34 */
+    AvnHResult (AVN_CALL *create_group_box)(IAvnControlFactory* self, IAvnGroupBox** value); /* slot 35 */
+    AvnHResult (AVN_CALL *create_headered_content_control)(IAvnControlFactory* self, IAvnHeaderedContentControl** value); /* slot 36 */
+    AvnHResult (AVN_CALL *create_headered_items_control)(IAvnControlFactory* self, IAvnHeaderedItemsControl** value); /* slot 37 */
+    AvnHResult (AVN_CALL *create_headered_selecting_items_control)(IAvnControlFactory* self, IAvnHeaderedSelectingItemsControl** value); /* slot 38 */
+    AvnHResult (AVN_CALL *create_hyperlink_button)(IAvnControlFactory* self, IAvnHyperlinkButton** value); /* slot 39 */
+    AvnHResult (AVN_CALL *create_image)(IAvnControlFactory* self, IAvnImage** value); /* slot 40 */
+    AvnHResult (AVN_CALL *create_inline_ui_container)(IAvnControlFactory* self, IAvnInlineUIContainer** value); /* slot 41 */
+    AvnHResult (AVN_CALL *create_italic)(IAvnControlFactory* self, IAvnItalic** value); /* slot 42 */
+    AvnHResult (AVN_CALL *create_items_control)(IAvnControlFactory* self, IAvnItemsControl** value); /* slot 43 */
+    AvnHResult (AVN_CALL *create_label)(IAvnControlFactory* self, IAvnLabel** value); /* slot 44 */
+    AvnHResult (AVN_CALL *create_layout_transform_control)(IAvnControlFactory* self, IAvnLayoutTransformControl** value); /* slot 45 */
+    AvnHResult (AVN_CALL *create_line)(IAvnControlFactory* self, IAvnLine** value); /* slot 46 */
+    AvnHResult (AVN_CALL *create_line_break)(IAvnControlFactory* self, IAvnLineBreak** value); /* slot 47 */
+    AvnHResult (AVN_CALL *create_list_box)(IAvnControlFactory* self, IAvnListBox** value); /* slot 48 */
+    AvnHResult (AVN_CALL *create_list_box_item)(IAvnControlFactory* self, IAvnListBoxItem** value); /* slot 49 */
+    AvnHResult (AVN_CALL *create_masked_text_box)(IAvnControlFactory* self, IAvnMaskedTextBox** value); /* slot 50 */
+    AvnHResult (AVN_CALL *create_menu)(IAvnControlFactory* self, IAvnMenu** value); /* slot 51 */
+    AvnHResult (AVN_CALL *create_menu_flyout)(IAvnControlFactory* self, IAvnMenuFlyout** value); /* slot 52 */
+    AvnHResult (AVN_CALL *create_menu_item)(IAvnControlFactory* self, IAvnMenuItem** value); /* slot 53 */
+    AvnHResult (AVN_CALL *create_notification_card)(IAvnControlFactory* self, IAvnNotificationCard** value); /* slot 54 */
+    AvnHResult (AVN_CALL *create_numeric_up_down)(IAvnControlFactory* self, IAvnNumericUpDown** value); /* slot 55 */
+    AvnHResult (AVN_CALL *create_panel)(IAvnControlFactory* self, IAvnPanel** value); /* slot 56 */
+    AvnHResult (AVN_CALL *create_path)(IAvnControlFactory* self, IAvnPath** value); /* slot 57 */
+    AvnHResult (AVN_CALL *create_path_icon)(IAvnControlFactory* self, IAvnPathIcon** value); /* slot 58 */
+    AvnHResult (AVN_CALL *create_pips_pager)(IAvnControlFactory* self, IAvnPipsPager** value); /* slot 59 */
+    AvnHResult (AVN_CALL *create_polygon)(IAvnControlFactory* self, IAvnPolygon** value); /* slot 60 */
+    AvnHResult (AVN_CALL *create_polyline)(IAvnControlFactory* self, IAvnPolyline** value); /* slot 61 */
+    AvnHResult (AVN_CALL *create_popup)(IAvnControlFactory* self, IAvnPopup** value); /* slot 62 */
+    AvnHResult (AVN_CALL *create_progress_bar)(IAvnControlFactory* self, IAvnProgressBar** value); /* slot 63 */
+    AvnHResult (AVN_CALL *create_radio_button)(IAvnControlFactory* self, IAvnRadioButton** value); /* slot 64 */
+    AvnHResult (AVN_CALL *create_rectangle)(IAvnControlFactory* self, IAvnRectangle** value); /* slot 65 */
+    AvnHResult (AVN_CALL *create_refresh_container)(IAvnControlFactory* self, IAvnRefreshContainer** value); /* slot 66 */
+    AvnHResult (AVN_CALL *create_relative_panel)(IAvnControlFactory* self, IAvnRelativePanel** value); /* slot 67 */
+    AvnHResult (AVN_CALL *create_repeat_button)(IAvnControlFactory* self, IAvnRepeatButton** value); /* slot 68 */
+    AvnHResult (AVN_CALL *create_run)(IAvnControlFactory* self, IAvnRun** value); /* slot 69 */
+    AvnHResult (AVN_CALL *create_scroll_viewer)(IAvnControlFactory* self, IAvnScrollViewer** value); /* slot 70 */
+    AvnHResult (AVN_CALL *create_sector)(IAvnControlFactory* self, IAvnSector** value); /* slot 71 */
+    AvnHResult (AVN_CALL *create_selectable_text_block)(IAvnControlFactory* self, IAvnSelectableTextBlock** value); /* slot 72 */
+    AvnHResult (AVN_CALL *create_selecting_items_control)(IAvnControlFactory* self, IAvnSelectingItemsControl** value); /* slot 73 */
+    AvnHResult (AVN_CALL *create_separator)(IAvnControlFactory* self, IAvnSeparator** value); /* slot 74 */
+    AvnHResult (AVN_CALL *create_slider)(IAvnControlFactory* self, IAvnSlider** value); /* slot 75 */
+    AvnHResult (AVN_CALL *create_span)(IAvnControlFactory* self, IAvnSpan** value); /* slot 76 */
+    AvnHResult (AVN_CALL *create_split_button)(IAvnControlFactory* self, IAvnSplitButton** value); /* slot 77 */
+    AvnHResult (AVN_CALL *create_split_view)(IAvnControlFactory* self, IAvnSplitView** value); /* slot 78 */
+    AvnHResult (AVN_CALL *create_stack_panel)(IAvnControlFactory* self, IAvnStackPanel** value); /* slot 79 */
+    AvnHResult (AVN_CALL *create_styled_element)(IAvnControlFactory* self, IAvnStyledElement** value); /* slot 80 */
+    AvnHResult (AVN_CALL *create_tab_control)(IAvnControlFactory* self, IAvnTabControl** value); /* slot 81 */
+    AvnHResult (AVN_CALL *create_tab_item)(IAvnControlFactory* self, IAvnTabItem** value); /* slot 82 */
+    AvnHResult (AVN_CALL *create_table_view)(IAvnControlFactory* self, IAvnTableView** value); /* slot 83 */
+    AvnHResult (AVN_CALL *create_table_view_cell)(IAvnControlFactory* self, IAvnTableViewCell** value); /* slot 84 */
+    AvnHResult (AVN_CALL *create_table_view_column)(IAvnControlFactory* self, IAvnTableViewColumn** value); /* slot 85 */
+    AvnHResult (AVN_CALL *create_table_view_row)(IAvnControlFactory* self, IAvnTableViewRow** value); /* slot 86 */
+    AvnHResult (AVN_CALL *create_templated_control)(IAvnControlFactory* self, IAvnTemplatedControl** value); /* slot 87 */
+    AvnHResult (AVN_CALL *create_text_block)(IAvnControlFactory* self, IAvnTextBlock** value); /* slot 88 */
+    AvnHResult (AVN_CALL *create_text_box)(IAvnControlFactory* self, IAvnTextBox** value); /* slot 89 */
+    AvnHResult (AVN_CALL *create_theme_variant_scope)(IAvnControlFactory* self, IAvnThemeVariantScope** value); /* slot 90 */
+    AvnHResult (AVN_CALL *create_thumb)(IAvnControlFactory* self, IAvnThumb** value); /* slot 91 */
+    AvnHResult (AVN_CALL *create_time_picker)(IAvnControlFactory* self, IAvnTimePicker** value); /* slot 92 */
+    AvnHResult (AVN_CALL *create_toggle_button)(IAvnControlFactory* self, IAvnToggleButton** value); /* slot 93 */
+    AvnHResult (AVN_CALL *create_toggle_split_button)(IAvnControlFactory* self, IAvnToggleSplitButton** value); /* slot 94 */
+    AvnHResult (AVN_CALL *create_toggle_switch)(IAvnControlFactory* self, IAvnToggleSwitch** value); /* slot 95 */
+    AvnHResult (AVN_CALL *create_tool_tip)(IAvnControlFactory* self, IAvnToolTip** value); /* slot 96 */
+    AvnHResult (AVN_CALL *create_transitioning_content_control)(IAvnControlFactory* self, IAvnTransitioningContentControl** value); /* slot 97 */
+    AvnHResult (AVN_CALL *create_tray_icon)(IAvnControlFactory* self, IAvnTrayIcon** value); /* slot 98 */
+    AvnHResult (AVN_CALL *create_tree_view)(IAvnControlFactory* self, IAvnTreeView** value); /* slot 99 */
+    AvnHResult (AVN_CALL *create_tree_view_item)(IAvnControlFactory* self, IAvnTreeViewItem** value); /* slot 100 */
+    AvnHResult (AVN_CALL *create_underline)(IAvnControlFactory* self, IAvnUnderline** value); /* slot 101 */
+    AvnHResult (AVN_CALL *create_uniform_grid)(IAvnControlFactory* self, IAvnUniformGrid** value); /* slot 102 */
+    AvnHResult (AVN_CALL *create_user_control)(IAvnControlFactory* self, IAvnUserControl** value); /* slot 103 */
+    AvnHResult (AVN_CALL *create_viewbox)(IAvnControlFactory* self, IAvnViewbox** value); /* slot 104 */
+    AvnHResult (AVN_CALL *create_window)(IAvnControlFactory* self, IAvnWindow** value); /* slot 105 */
+    AvnHResult (AVN_CALL *create_window_notification_manager)(IAvnControlFactory* self, IAvnWindowNotificationManager** value); /* slot 106 */
+    AvnHResult (AVN_CALL *create_wrap_panel)(IAvnControlFactory* self, IAvnWrapPanel** value); /* slot 107 */
+    AvnHResult (AVN_CALL *get_automation_properties_statics)(IAvnControlFactory* self, IAvnAutomationPropertiesStatics** value); /* slot 108 */
+    AvnHResult (AVN_CALL *get_canvas_statics)(IAvnControlFactory* self, IAvnCanvasStatics** value); /* slot 109 */
+    AvnHResult (AVN_CALL *get_dock_panel_statics)(IAvnControlFactory* self, IAvnDockPanelStatics** value); /* slot 110 */
+    AvnHResult (AVN_CALL *get_grid_statics)(IAvnControlFactory* self, IAvnGridStatics** value); /* slot 111 */
+    AvnHResult (AVN_CALL *get_relative_panel_statics)(IAvnControlFactory* self, IAvnRelativePanelStatics** value); /* slot 112 */
+    AvnHResult (AVN_CALL *get_scroll_viewer_statics)(IAvnControlFactory* self, IAvnScrollViewerStatics** value); /* slot 113 */
+    AvnHResult (AVN_CALL *get_tool_tip_statics)(IAvnControlFactory* self, IAvnToolTipStatics** value); /* slot 114 */
+    AvnHResult (AVN_CALL *create_solid_color_brush)(IAvnControlFactory* self, AvnColor color, double opacity, IAvnBrush** value); /* slot 115 */
+    AvnHResult (AVN_CALL *create_linear_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint start_point, AvnRelativePoint end_point, IAvnLinearGradientBrush** value); /* slot 116 */
+    AvnHResult (AVN_CALL *create_radial_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint center, AvnRelativePoint gradient_origin, AvnRelativeScalar radius_x, AvnRelativeScalar radius_y, IAvnRadialGradientBrush** value); /* slot 117 */
 };
 struct IAvnControlFactory { const IAvnControlFactoryVtbl* vtbl; };
-#define I_AVN_CONTROL_FACTORY_VTABLE_SLOTS 111
+#define I_AVN_CONTROL_FACTORY_VTABLE_SLOTS 118
 
 #endif /* AVALONIA_RUST_ABI_H */

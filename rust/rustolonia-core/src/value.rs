@@ -1260,6 +1260,20 @@ enum_def!(
     ]
 );
 enum_def!(
+    BASELINE_ALIGNMENT,
+    "BaselineAlignment",
+    [
+        ("Top", 0),
+        ("Center", 1),
+        ("Bottom", 2),
+        ("Baseline", 3),
+        ("TextTop", 4),
+        ("TextBottom", 5),
+        ("Subscript", 6),
+        ("Superscript", 7)
+    ]
+);
+enum_def!(
     TEXT_DECORATION,
     "TextDecorations",
     [

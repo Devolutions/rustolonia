@@ -131,7 +131,10 @@ props! {
     TEXT_WRAPPING = "TextWrapping": T::Enum(&TEXT_WRAPPING), false, Def::Int(0);
     TEXT_TRIMMING = "TextTrimming": T::Enum(&TEXT_TRIMMING), false, Def::Int(0);
     TEXT_ALIGNMENT = "TextAlignment": T::Enum(&TEXT_ALIGNMENT), true, Def::Int(3);
-    TEXT_DECORATIONS = "TextDecorations": T::Enum(&TEXT_DECORATION), false, Def::Int(0);
+    // Avalonia's `TextDecorationCollection`, as the comma-separated
+    // locations it parses ("Underline, Strikethrough"); inherited.
+    TEXT_DECORATIONS = "TextDecorations": T::Str, true, Def::Null;
+    BASELINE_ALIGNMENT = "BaselineAlignment": T::Enum(&BASELINE_ALIGNMENT), false, Def::Int(3);
     LINE_HEIGHT = "LineHeight": T::Double, false, NAN;
     LETTER_SPACING = "LetterSpacing": T::Double, true, Def::F64(0.0);
     MAX_LINES = "MaxLines": T::Int, false, Def::Int(0);

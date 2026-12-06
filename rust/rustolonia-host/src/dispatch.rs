@@ -26,15 +26,16 @@ use std::rc::Rc;
 /// `foo_bar` -> `FooBar`.
 pub fn pascal(snake: &str) -> String {
     let mut out = String::with_capacity(snake.len());
-    let mut upper = true;
-    for ch in snake.chars() {
-        if ch == '_' {
-            upper = true;
-        } else if upper {
-            out.extend(ch.to_uppercase());
-            upper = false;
-        } else {
-            out.push(ch);
+    for word in snake.split('_') {
+        // The ABI writes an acronym as one word (`inline_ui_container`).
+        if word == "ui" {
+            out.push_str("UI");
+            continue;
+        }
+        let mut chars = word.chars();
+        if let Some(first) = chars.next() {
+            out.extend(first.to_uppercase());
+            out.extend(chars);
         }
     }
     out
@@ -374,6 +375,11 @@ fn rejects(ui: &Ui, n: NodeId, prop: Prop, value: &Value) -> Option<(i32, String
     {
         return format();
     }
+    if prop == p::TEXT_DECORATIONS && !s.is_empty() {
+        if let Err(e) = text_decorations(s) {
+            return Some(e);
+        }
+    }
     if prop == p::RENDER_TRANSFORM
         && !text.is_empty()
         && rustolonia_core::value::Transform::parse(text).is_none()
@@ -466,6 +472,12 @@ fn coerce(ui: &Ui, n: NodeId, prop: Prop, value: Value) -> Value {
     // prints it; empty text clears a transform or cursor.
     if let Value::Str(s) = &value {
         let text = s.trim();
+        if prop == p::TEXT_DECORATIONS {
+            if s.is_empty() {
+                return Value::Null;
+            }
+            return text_decorations(s).map_or(Value::Null, Value::from);
+        }
         if prop == p::RENDER_TRANSFORM {
             return rustolonia_core::value::Transform::parse(text)
                 .map_or(Value::Null, |t| Value::Transform(Rc::new(t)));
@@ -516,6 +528,85 @@ fn initial_layout(window: NodeId) {
             rustolonia_core::layout::update_layout(ui, window, size);
         }
     });
+}
+
+/// `TextDecorationCollection.Parse`: locations separated by white space
+/// and at most one comma, each named (ignoring case) or numbered, printed
+/// back as the collection's locations joined by ", ".
+fn text_decorations(s: &str) -> std::result::Result<String, (i32, String)> {
+    let format = || (COR_E_FORMAT, "Invalid text decoration.".to_string());
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i < chars.len() && chars[i].is_whitespace() {
+        i += 1;
+    }
+    let mut tokens = Vec::new();
+    while i < chars.len() {
+        let start = i;
+        while i < chars.len() && !chars[i].is_whitespace() && chars[i] != ',' {
+            i += 1;
+        }
+        let token: String = chars[start..i].iter().collect();
+        if i < chars.len() {
+            let mut commas = 0;
+            while i < chars.len() {
+                if chars[i] == ',' {
+                    commas += 1;
+                    i += 1;
+                    if commas > 1 {
+                        return Err(format());
+                    }
+                } else if chars[i].is_whitespace() {
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            if commas > 0 && i >= chars.len() {
+                return Err(format());
+            }
+        }
+        if token.is_empty() {
+            return Err(format());
+        }
+        tokens.push(token);
+    }
+    const NAMES: [&str; 4] = ["Underline", "Overline", "Strikethrough", "Baseline"];
+    let mut locations: Vec<i64> = Vec::new();
+    for token in tokens {
+        let location = NAMES
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(&token))
+            .map(|i| i as i64)
+            .or_else(|| {
+                token
+                    .parse::<i64>()
+                    .ok()
+                    .filter(|v| i32::try_from(*v).is_ok())
+            });
+        let Some(location) = location else {
+            return Err((
+                E_INVALIDARG,
+                "Could not parse text decoration. (Parameter 's')".to_string(),
+            ));
+        };
+        if locations.contains(&location) {
+            return Err((
+                E_INVALIDARG,
+                "Text decoration already specified. (Parameter 's')".to_string(),
+            ));
+        }
+        locations.push(location);
+    }
+    Ok(locations
+        .iter()
+        .map(|l| {
+            NAMES
+                .get(*l as usize)
+                .map_or_else(|| l.to_string(), |n| n.to_string())
+        })
+        .collect::<Vec<_>>()
+        .join(", "))
 }
 
 /// A `RelativePoint` as Avalonia's parser reads it: two numbers (comma or
@@ -721,6 +812,32 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 write_value("Bounds", &args[0], &Value::Rect(b));
                 return S_OK;
             }
+            // Inlines replaced by another list (shared) or null.
+            "set_inlines" => {
+                let value = arg_value("Inlines", &args[0]);
+                with_host_ui(|ui| {
+                    for c in rustolonia_core::controls::inlines::inlines_of(ui, n) {
+                        if ui.node(c).logical_parent == Some(n) {
+                            ui.node_mut(c).logical_parent = None;
+                        }
+                    }
+                    match value {
+                        Value::List(list) => {
+                            for i in 0..list.len() {
+                                if let Value::Node(c) = list.get(i) {
+                                    if ui.exists(c) && ui.node(c).logical_parent.is_none() {
+                                        ui.node_mut(c).logical_parent = Some(n);
+                                    }
+                                }
+                            }
+                            ui.set(n, props::p::INLINES, Value::List(list));
+                        }
+                        _ => ui.set(n, props::p::INLINES, Value::Null),
+                    }
+                });
+                changed(n);
+                return S_OK;
+            }
             "get_desired_size" => {
                 let d = with_host_ui(|ui| ui.node(n).desired);
                 write_value("DesiredSize", &args[0], &Value::Size(d));
@@ -872,7 +989,16 @@ unsafe fn get(n: NodeId, rest: &str, arg: &Arg) -> i32 {
             || iface == "IAvnStringList" && name != "Classes"
         {
             let prop: &'static str = Box::leak(name.clone().into_boxed_str());
-            let target = if iface == "IAvnControlList" || iface == "IAvnItemList" {
+            let target = if matches!(iface, "IAvnControlList" | "IAvnItemList" | "IAvnInlineList") {
+                // A text block's inlines set to null read back as null.
+                if iface == "IAvnInlineList"
+                    && with_host_ui(|ui| {
+                        matches!(ui.get_set_value(n, props::prop(prop)), Some(Value::Null))
+                    })
+                {
+                    out(p, ptr::null_mut::<c_void>());
+                    return S_OK;
+                }
                 Target::ControlList { node: n, prop }
             } else {
                 // A source collection is null until one is set.
@@ -1591,6 +1717,9 @@ fn control_list(n: NodeId, prop: &'static str, member: &str, args: &mut [Arg]) -
     if prop == "Children" {
         return children(n, member, args);
     }
+    if prop == "Inlines" {
+        return inline_list(n, member, args);
+    }
     let list = list_of(n, props::prop(prop));
     unsafe {
         match member {
@@ -1623,6 +1752,94 @@ fn control_list(n: NodeId, prop: &'static str, member: &str, args: &mut [Arg]) -
                 changed(n);
             }
             "clear" => {
+                list.clear();
+                changed(n);
+            }
+            _ => return E_NOTIMPL,
+        }
+    }
+    S_OK
+}
+
+/// A `TextBlock`'s or `Span`'s `Inlines`: inlines added take the owner
+/// as their logical parent, which they inherit their font from.
+fn inline_list(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
+    let list = list_of(n, props::p::INLINES);
+    let adopt = |c: NodeId| {
+        with_host_ui(|ui| {
+            if ui.node(c).logical_parent.is_none() {
+                ui.node_mut(c).logical_parent = Some(n);
+            }
+        })
+    };
+    let release = |v: Value| {
+        if let Value::Node(c) = v {
+            with_host_ui(|ui| {
+                if ui.exists(c) && ui.node(c).logical_parent == Some(n) {
+                    ui.node_mut(c).logical_parent = None;
+                }
+            });
+        }
+    };
+    let inline = |p: *mut c_void| {
+        unsafe { node_of(p) }
+            .filter(|c| with_host_ui(|ui| ui.kind(*c) == rustolonia_core::types::Kind::Inline))
+    };
+    unsafe {
+        match member {
+            "get_count" => out(args[0].ptr() as *mut i32, list.len() as i32),
+            "get_at" => {
+                let v = list.get(args[0].i32().max(0) as usize);
+                write_value("", &args[1], &v);
+            }
+            "add" => {
+                let Some(c) = inline(args[0].ptr()) else {
+                    return E_INVALIDARG;
+                };
+                // A text block's plain text moves into a run first, as
+                // Avalonia's `InlineCollection.Add` does.
+                let text = with_host_ui(|ui| {
+                    (ui.kind(n) == rustolonia_core::types::Kind::TextBlock)
+                        .then(|| ui.get_string(n, props::p::TEXT))
+                        .filter(|t| !t.is_empty())
+                });
+                if let Some(text) = text {
+                    let run = with_host_ui(|ui| {
+                        let run = ui.create("Run");
+                        ui.set(run, props::p::TEXT, Value::from(text));
+                        ui.set(n, props::p::TEXT, Value::Null);
+                        run
+                    });
+                    list.push(Value::Node(run));
+                    adopt(run);
+                }
+                list.push(Value::Node(c));
+                adopt(c);
+                changed(n);
+            }
+            "insert" => {
+                let Some(c) = inline(args[1].ptr()) else {
+                    return E_INVALIDARG;
+                };
+                list.insert(args[0].i32().max(0) as usize, Value::Node(c));
+                adopt(c);
+                changed(n);
+            }
+            "index_of" => {
+                let c = node_of(args[0].ptr());
+                let i = c.and_then(|c| list.index_of(&Value::Node(c)));
+                out(args[1].ptr() as *mut i32, i.map_or(-1, |i| i as i32));
+            }
+            "remove_at" => {
+                if let Some(v) = list.remove(args[0].i32().max(0) as usize) {
+                    release(v);
+                }
+                changed(n);
+            }
+            "clear" => {
+                for i in 0..list.len() {
+                    release(list.get(i));
+                }
                 list.clear();
                 changed(n);
             }

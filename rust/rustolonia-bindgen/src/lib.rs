@@ -674,15 +674,22 @@ mod tests {
         assert!(error.contains("Missing argsInterfaceName at type 'Tests.IAvnA' event 'Changed'."));
     }
 
-    fn to_snake(value: &str) -> String {
-        let mut output = String::new();
-        for (index, character) in value.chars().enumerate() {
-            if character.is_uppercase() && index > 0 {
-                output.push('_');
+    fn to_snake(name: &str) -> String {
+        // As the native header's names: an acronym is one word
+        // ("InlineUIContainer" is `inline_ui_container`).
+        let chars: Vec<char> = name.chars().collect();
+        let mut out = String::new();
+        for (index, &character) in chars.iter().enumerate() {
+            if character.is_uppercase()
+                && index > 0
+                && (!chars[index - 1].is_uppercase()
+                    || chars.get(index + 1).is_some_and(|next| next.is_lowercase()))
+            {
+                out.push('_');
             }
-            output.push(character.to_ascii_lowercase());
+            out.extend(character.to_lowercase());
         }
-        output
+        out
     }
 
     fn simple_name(value: &str) -> &str {

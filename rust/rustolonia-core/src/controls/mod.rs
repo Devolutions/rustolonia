@@ -4,6 +4,7 @@
 
 pub mod chrome;
 pub mod composite;
+pub mod inlines;
 pub mod items;
 pub mod menu;
 pub mod pseudo_classes;
@@ -36,6 +37,7 @@ pub fn on_created(ui: &mut Ui, id: NodeId) {
         Kind::ToggleButton | Kind::CheckBox | Kind::RadioButton | Kind::ToggleSwitch => {
             ui.node_mut(id).pseudo |= pseudo::UNCHECKED;
         }
+        Kind::Inline => inlines::on_created(ui, id),
         _ => {}
     }
     let orientation = kind_default(kind, p::ORIENTATION)
@@ -201,6 +203,9 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
 
 pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new: &Value) {
     let kind = ui.kind(id);
+    if kind == Kind::TextBlock && prop == p::TEXT {
+        inlines::on_text_changed(ui, id, new);
+    }
     match prop {
         p::IS_CHECKED => {
             let state = new.as_bool();

@@ -450,6 +450,11 @@ pub unsafe fn iface_value(p: *mut c_void, iface: &'static str) -> Value {
             Target::Node(n) => Value::Node(*n),
             Target::Brush(b) => Value::Brush(b.borrow().clone()),
             Target::ValueList(list) => Value::List(list.clone()),
+            // Another owner's inline list, shared as Avalonia shares the
+            // collection object.
+            Target::ControlList { node, prop } if *prop == "Inlines" => Value::List(
+                crate::dispatch::list_of(*node, rustolonia_core::props::p::INLINES),
+            ),
             Target::Other(data) => {
                 crate::composite::host_value(data.as_ref()).unwrap_or(Value::Null)
             }

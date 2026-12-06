@@ -3140,6 +3140,36 @@ impl TryFrom<i32> for BackgroundSizing {
 
 #[repr(i32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BaselineAlignment {
+    Top = 0,
+    Center = 1,
+    Bottom = 2,
+    Baseline = 3,
+    TextTop = 4,
+    TextBottom = 5,
+    Subscript = 6,
+    Superscript = 7,
+}
+
+impl TryFrom<i32> for BaselineAlignment {
+    type Error = crate::Error;
+    fn try_from(value: i32) -> Result<Self> {
+        match value {
+            0 => Ok(Self::Top),
+            1 => Ok(Self::Center),
+            2 => Ok(Self::Bottom),
+            3 => Ok(Self::Baseline),
+            4 => Ok(Self::TextTop),
+            5 => Ok(Self::TextBottom),
+            6 => Ok(Self::Subscript),
+            7 => Ok(Self::Superscript),
+            _ => Err(crate::Error::InvalidEnumValue(value)),
+        }
+    }
+}
+
+#[repr(i32)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum FillRule {
     EvenOdd = 0,
     NonZero = 1,
@@ -4414,6 +4444,33 @@ impl ControlList {
 }
 
 #[derive(Clone, Debug)]
+pub struct InlineList {
+    pub(crate) raw: sys::ComPtr<sys::IAvnInlineList>,
+}
+
+impl InlineList {
+    pub fn len(&self) -> Result<usize> { Ok(self.raw.len()?) }
+    pub fn is_empty(&self) -> Result<bool> { Ok(self.len()? == 0) }
+    pub fn get(&self, index: usize) -> Result<Inline> {
+        Ok(Inline { raw: self.raw.get(index)? })
+    }
+    pub fn add(&self, value: impl AsInline) -> Result<()> {
+        let value = value.as_inline()?;
+        Ok(self.raw.add(&value)?)
+    }
+    pub fn insert(&self, index: usize, value: impl AsInline) -> Result<()> {
+        let value = value.as_inline()?;
+        Ok(self.raw.insert(index, &value)?)
+    }
+    pub fn index_of(&self, value: impl AsInline) -> Result<Option<usize>> {
+        let value = value.as_inline()?;
+        Ok(self.raw.index_of(&value)?)
+    }
+    pub fn remove(&self, index: usize) -> Result<()> { Ok(self.raw.remove(index)?) }
+    pub fn clear(&self) -> Result<()> { Ok(self.raw.clear()?) }
+}
+
+#[derive(Clone, Debug)]
 pub struct ItemList {
     pub(crate) raw: sys::ComPtr<sys::IAvnItemList>,
 }
@@ -4501,6 +4558,16 @@ impl StringList {
     }
     pub fn remove(&self, index: usize) -> Result<()> { Ok(self.raw.remove(index)?) }
     pub fn clear(&self) -> Result<()> { Ok(self.raw.clear()?) }
+}
+
+pub trait AsInline {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>>;
+}
+
+impl<T: AsInline + ?Sized> AsInline for &T {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        (**self).as_inline()
+    }
 }
 
 #[repr(transparent)]
@@ -45380,6 +45447,4274 @@ impl crate::view::El<DockPanel> {
     }
     pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
         self.child(value)
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct Bold {
+    pub(crate) raw: sys::ComPtr<sys::IAvnBold>,
+}
+
+impl Bold {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_bold())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+    pub fn inlines(&self) -> Result<InlineList> {
+        Ok(InlineList { raw: self.raw.get_inlines()? })
+    }
+    pub fn set_inlines(&self, value: &InlineList) -> Result<()> {
+        Ok(self.raw.set_inlines(&value.raw)?)
+    }
+}
+
+impl std::ops::Deref for Bold {
+    type Target = Span;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for Bold {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for Bold {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Bold> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnBold>().is_ok()
+    }
+    fn downcast(&self) -> Option<Bold> {
+        self.raw
+            .query_interface::<sys::IAvnBold>()
+            .ok()
+            .map(|raw| Bold { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for Bold {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for Bold {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Bold> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnBold>().is_ok()
+    }
+    fn downcast(&self) -> Option<Bold> {
+        self.raw
+            .query_interface::<sys::IAvnBold>()
+            .ok()
+            .map(|raw| Bold { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for Bold {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for Bold {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Bold> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnBold>().is_ok()
+    }
+    fn downcast(&self) -> Option<Bold> {
+        self.raw
+            .query_interface::<sys::IAvnBold>()
+            .ok()
+            .map(|raw| Bold { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for Bold {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for Bold {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Bold> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnBold>().is_ok()
+    }
+    fn downcast(&self) -> Option<Bold> {
+        self.raw
+            .query_interface::<sys::IAvnBold>()
+            .ok()
+            .map(|raw| Bold { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Span> for Bold {
+    fn upcast(&self) -> Span {
+        Span {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Span {
+        unsafe { &*(self as *const Self as *const Span) }
+    }
+}
+
+impl AsRef<Span> for Bold {
+    fn as_ref(&self) -> &Span {
+        <Self as crate::Upcast<Span>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Bold> for Span {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnBold>().is_ok()
+    }
+    fn downcast(&self) -> Option<Bold> {
+        self.raw
+            .query_interface::<sys::IAvnBold>()
+            .ok()
+            .map(|raw| Bold { raw })
+    }
+}
+
+impl AsInline for Bold {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<Bold> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct Inline {
+    pub(crate) raw: sys::ComPtr<sys::IAvnInline>,
+}
+
+impl Inline {
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+}
+
+impl std::ops::Deref for Inline {
+    type Target = TextElement;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for Inline {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for Inline {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Inline> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Inline> {
+        self.raw
+            .query_interface::<sys::IAvnInline>()
+            .ok()
+            .map(|raw| Inline { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for Inline {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for Inline {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Inline> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Inline> {
+        self.raw
+            .query_interface::<sys::IAvnInline>()
+            .ok()
+            .map(|raw| Inline { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for Inline {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for Inline {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Inline> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Inline> {
+        self.raw
+            .query_interface::<sys::IAvnInline>()
+            .ok()
+            .map(|raw| Inline { raw })
+    }
+}
+
+impl AsInline for Inline {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.clone())
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct InlineUIContainer {
+    pub(crate) raw: sys::ComPtr<sys::IAvnInlineUIContainer>,
+}
+
+impl InlineUIContainer {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_inline_ui_container())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+    pub fn child(&self) -> Result<Control> {
+        Ok(Control { raw: self.raw.get_child()? })
+    }
+    pub fn set_child(&self, value: impl AsControl) -> Result<()> {
+        let value = value.as_control()?;
+        Ok(self.raw.set_child(&value)?)
+    }
+}
+
+impl std::ops::Deref for InlineUIContainer {
+    type Target = Inline;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for InlineUIContainer {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for InlineUIContainer {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<InlineUIContainer> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInlineUIContainer>().is_ok()
+    }
+    fn downcast(&self) -> Option<InlineUIContainer> {
+        self.raw
+            .query_interface::<sys::IAvnInlineUIContainer>()
+            .ok()
+            .map(|raw| InlineUIContainer { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for InlineUIContainer {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for InlineUIContainer {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<InlineUIContainer> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInlineUIContainer>().is_ok()
+    }
+    fn downcast(&self) -> Option<InlineUIContainer> {
+        self.raw
+            .query_interface::<sys::IAvnInlineUIContainer>()
+            .ok()
+            .map(|raw| InlineUIContainer { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for InlineUIContainer {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for InlineUIContainer {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<InlineUIContainer> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInlineUIContainer>().is_ok()
+    }
+    fn downcast(&self) -> Option<InlineUIContainer> {
+        self.raw
+            .query_interface::<sys::IAvnInlineUIContainer>()
+            .ok()
+            .map(|raw| InlineUIContainer { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for InlineUIContainer {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for InlineUIContainer {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<InlineUIContainer> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnInlineUIContainer>().is_ok()
+    }
+    fn downcast(&self) -> Option<InlineUIContainer> {
+        self.raw
+            .query_interface::<sys::IAvnInlineUIContainer>()
+            .ok()
+            .map(|raw| InlineUIContainer { raw })
+    }
+}
+
+impl AsInline for InlineUIContainer {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<InlineUIContainer> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
+    }
+    pub fn child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            let built = value.into_child_el().build(scope)?;
+            control.set_child(built)
+        })
+    }
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoChildEl<M> + 'static) -> Self {
+        self.child(value)
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct Italic {
+    pub(crate) raw: sys::ComPtr<sys::IAvnItalic>,
+}
+
+impl Italic {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_italic())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+    pub fn inlines(&self) -> Result<InlineList> {
+        Ok(InlineList { raw: self.raw.get_inlines()? })
+    }
+    pub fn set_inlines(&self, value: &InlineList) -> Result<()> {
+        Ok(self.raw.set_inlines(&value.raw)?)
+    }
+}
+
+impl std::ops::Deref for Italic {
+    type Target = Span;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for Italic {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for Italic {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Italic> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnItalic>().is_ok()
+    }
+    fn downcast(&self) -> Option<Italic> {
+        self.raw
+            .query_interface::<sys::IAvnItalic>()
+            .ok()
+            .map(|raw| Italic { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for Italic {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for Italic {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Italic> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnItalic>().is_ok()
+    }
+    fn downcast(&self) -> Option<Italic> {
+        self.raw
+            .query_interface::<sys::IAvnItalic>()
+            .ok()
+            .map(|raw| Italic { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for Italic {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for Italic {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Italic> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnItalic>().is_ok()
+    }
+    fn downcast(&self) -> Option<Italic> {
+        self.raw
+            .query_interface::<sys::IAvnItalic>()
+            .ok()
+            .map(|raw| Italic { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for Italic {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for Italic {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Italic> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnItalic>().is_ok()
+    }
+    fn downcast(&self) -> Option<Italic> {
+        self.raw
+            .query_interface::<sys::IAvnItalic>()
+            .ok()
+            .map(|raw| Italic { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Span> for Italic {
+    fn upcast(&self) -> Span {
+        Span {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Span {
+        unsafe { &*(self as *const Self as *const Span) }
+    }
+}
+
+impl AsRef<Span> for Italic {
+    fn as_ref(&self) -> &Span {
+        <Self as crate::Upcast<Span>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Italic> for Span {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnItalic>().is_ok()
+    }
+    fn downcast(&self) -> Option<Italic> {
+        self.raw
+            .query_interface::<sys::IAvnItalic>()
+            .ok()
+            .map(|raw| Italic { raw })
+    }
+}
+
+impl AsInline for Italic {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<Italic> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct LineBreak {
+    pub(crate) raw: sys::ComPtr<sys::IAvnLineBreak>,
+}
+
+impl LineBreak {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_line_break())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+}
+
+impl std::ops::Deref for LineBreak {
+    type Target = Inline;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for LineBreak {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for LineBreak {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<LineBreak> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnLineBreak>().is_ok()
+    }
+    fn downcast(&self) -> Option<LineBreak> {
+        self.raw
+            .query_interface::<sys::IAvnLineBreak>()
+            .ok()
+            .map(|raw| LineBreak { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for LineBreak {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for LineBreak {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<LineBreak> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnLineBreak>().is_ok()
+    }
+    fn downcast(&self) -> Option<LineBreak> {
+        self.raw
+            .query_interface::<sys::IAvnLineBreak>()
+            .ok()
+            .map(|raw| LineBreak { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for LineBreak {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for LineBreak {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<LineBreak> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnLineBreak>().is_ok()
+    }
+    fn downcast(&self) -> Option<LineBreak> {
+        self.raw
+            .query_interface::<sys::IAvnLineBreak>()
+            .ok()
+            .map(|raw| LineBreak { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for LineBreak {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for LineBreak {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<LineBreak> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnLineBreak>().is_ok()
+    }
+    fn downcast(&self) -> Option<LineBreak> {
+        self.raw
+            .query_interface::<sys::IAvnLineBreak>()
+            .ok()
+            .map(|raw| LineBreak { raw })
+    }
+}
+
+impl AsInline for LineBreak {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<LineBreak> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub(crate) raw: sys::ComPtr<sys::IAvnRun>,
+}
+
+impl Run {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_run())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+    pub fn text(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text()?)) }
+    }
+    pub fn set_text(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text(Some(&value))?)
+    }
+}
+
+impl std::ops::Deref for Run {
+    type Target = Inline;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for Run {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for Run {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Run> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnRun>().is_ok()
+    }
+    fn downcast(&self) -> Option<Run> {
+        self.raw
+            .query_interface::<sys::IAvnRun>()
+            .ok()
+            .map(|raw| Run { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for Run {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for Run {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Run> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnRun>().is_ok()
+    }
+    fn downcast(&self) -> Option<Run> {
+        self.raw
+            .query_interface::<sys::IAvnRun>()
+            .ok()
+            .map(|raw| Run { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for Run {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for Run {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Run> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnRun>().is_ok()
+    }
+    fn downcast(&self) -> Option<Run> {
+        self.raw
+            .query_interface::<sys::IAvnRun>()
+            .ok()
+            .map(|raw| Run { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for Run {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for Run {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Run> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnRun>().is_ok()
+    }
+    fn downcast(&self) -> Option<Run> {
+        self.raw
+            .query_interface::<sys::IAvnRun>()
+            .ok()
+            .map(|raw| Run { raw })
+    }
+}
+
+impl AsInline for Run {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<Run> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
+    }
+    pub fn text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text(v))
+        })
+    }
+    pub fn rsx_child<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        self.text(value)
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct Span {
+    pub(crate) raw: sys::ComPtr<sys::IAvnSpan>,
+}
+
+impl Span {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_span())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+    pub fn inlines(&self) -> Result<InlineList> {
+        Ok(InlineList { raw: self.raw.get_inlines()? })
+    }
+    pub fn set_inlines(&self, value: &InlineList) -> Result<()> {
+        Ok(self.raw.set_inlines(&value.raw)?)
+    }
+}
+
+impl std::ops::Deref for Span {
+    type Target = Inline;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for Span {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for Span {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Span> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnSpan>().is_ok()
+    }
+    fn downcast(&self) -> Option<Span> {
+        self.raw
+            .query_interface::<sys::IAvnSpan>()
+            .ok()
+            .map(|raw| Span { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for Span {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for Span {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Span> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnSpan>().is_ok()
+    }
+    fn downcast(&self) -> Option<Span> {
+        self.raw
+            .query_interface::<sys::IAvnSpan>()
+            .ok()
+            .map(|raw| Span { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for Span {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for Span {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Span> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnSpan>().is_ok()
+    }
+    fn downcast(&self) -> Option<Span> {
+        self.raw
+            .query_interface::<sys::IAvnSpan>()
+            .ok()
+            .map(|raw| Span { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for Span {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for Span {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Span> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnSpan>().is_ok()
+    }
+    fn downcast(&self) -> Option<Span> {
+        self.raw
+            .query_interface::<sys::IAvnSpan>()
+            .ok()
+            .map(|raw| Span { raw })
+    }
+}
+
+impl AsInline for Span {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<Span> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
+    }
+}
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct TextElement {
+    pub(crate) raw: sys::ComPtr<sys::IAvnTextElement>,
+}
+
+impl TextElement {
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+}
+
+impl std::ops::Deref for TextElement {
+    type Target = StyledElement;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for TextElement {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for TextElement {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<TextElement> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnTextElement>().is_ok()
+    }
+    fn downcast(&self) -> Option<TextElement> {
+        self.raw
+            .query_interface::<sys::IAvnTextElement>()
+            .ok()
+            .map(|raw| TextElement { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for TextElement {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for TextElement {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<TextElement> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnTextElement>().is_ok()
+    }
+    fn downcast(&self) -> Option<TextElement> {
+        self.raw
+            .query_interface::<sys::IAvnTextElement>()
+            .ok()
+            .map(|raw| TextElement { raw })
+    }
+}
+
+
+#[repr(transparent)]
+#[derive(Clone, Debug)]
+pub struct Underline {
+    pub(crate) raw: sys::ComPtr<sys::IAvnUnderline>,
+}
+
+impl Underline {
+    pub fn new() -> Result<Self> {
+        with_factory(|factory| factory.create_underline())
+            .map(|raw| Self { raw })
+    }
+    pub fn el() -> crate::view::El<Self> {
+        crate::view::El::new(Self::new)
+    }
+    pub fn object_id(&self) -> Result<i64> {
+        Ok(self.raw.object_id()?)
+    }
+    pub fn same_object(&self, other: &impl crate::Upcast<AvaloniaObject>) -> Result<bool> {
+        Ok(self.raw.object_id()? == other.upcast_ref().raw.object_id()?)
+    }
+    pub fn is<Target>(&self) -> bool
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::is_instance(self)
+    }
+    pub fn cast<Target>(&self) -> Option<Target>
+    where
+        Self: crate::Downcast<Target>,
+    {
+        <Self as crate::Downcast<Target>>::downcast(self)
+    }
+    pub fn name(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_name()?)) }
+    }
+    pub fn set_name(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_name(Some(&value))?)
+    }
+    pub fn classes(&self) -> Result<StringList> {
+        Ok(StringList { raw: self.raw.get_classes()? })
+    }
+    pub fn data_context(&self) -> Result<Variant> {
+        Ok(Variant::from_abi(self.raw.get_data_context()?))
+    }
+    pub fn set_data_context(&self, value: impl Into<Variant>) -> Result<()> {
+        let value = value.into().to_abi()?;
+        Ok(self.raw.set_data_context(&value)?)
+    }
+    pub fn is_initialized(&self) -> Result<bool> { Ok(self.raw.get_is_initialized()?) }
+    pub fn templated_parent(&self) -> Result<Option<AvaloniaObject>> {
+        Ok(self.raw.get_templated_parent()?.map(|raw| AvaloniaObject { raw }))
+    }
+    pub fn parent(&self) -> Result<Option<StyledElement>> {
+        Ok(self.raw.get_parent()?.map(|raw| StyledElement { raw }))
+    }
+    pub fn actual_theme_variant(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_actual_theme_variant()?)) }
+    }
+    pub fn subscribe_attached_to_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("attached_to_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_attached_to_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_attached_to_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_attached_to_logical_tree(subscription_id)))
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_attached_to_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_detached_from_logical_tree<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("detached_from_logical_tree callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_detached_from_logical_tree_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_detached_from_logical_tree(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_detached_from_logical_tree(subscription_id)))
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_detached_from_logical_tree(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_data_context_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("data_context_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_data_context_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_data_context_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_data_context_changed(subscription_id)))
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_data_context_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_initialized<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("initialized callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_initialized_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_initialized(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_initialized(subscription_id)))
+    }
+    pub fn on_initialized<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_initialized(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_resources_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("resources_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_resources_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_resources_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_resources_changed(subscription_id)))
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_resources_changed(callback)?);
+        Ok(())
+    }
+    pub fn subscribe_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, mut callback: impl FnMut(()) -> R + 'static) -> Result<EventSubscription> {
+        let cb = crate::reactive::UiCallbackHandle::new(move || {
+            if let Err(err) = callback(()).into_event_result() {
+                crate::runtime::report_ui_error("actual_theme_variant_changed callback failed", &err);
+            }
+        });
+        let handler = sys::styled_element_actual_theme_variant_changed_handler(move || {
+            let _ = cb.with(|f| f());
+            Ok(())
+        });
+        let subscription_id = self.raw.advise_actual_theme_variant_changed(&handler)?;
+        let source = self.raw.clone();
+        Ok(EventSubscription::new(move || source.unadvise_actual_theme_variant_changed(subscription_id)))
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult>(&self, scope: &crate::AppScope, callback: impl FnMut(()) -> R + 'static) -> Result<()> {
+        scope.retain_subscription(self.subscribe_actual_theme_variant_changed(callback)?);
+        Ok(())
+    }
+    pub fn background(&self) -> Result<Option<Paint>> {
+        self.raw.get_background()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_background(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_background(value.as_ref())?)
+    }
+    pub fn font_family(&self) -> Result<String> {
+        unsafe { sys::take_utf16(self.raw.get_font_family()?).ok_or(crate::Error::Abi(sys::Error(sys::E_POINTER))) }
+    }
+    pub fn set_font_family(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_family(&value)?)
+    }
+    pub fn font_features(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
+    }
+    pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn font_size(&self) -> Result<f64> { Ok(self.raw.get_font_size()?) }
+    pub fn set_font_size(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_font_size(value)?)
+    }
+    pub fn font_style(&self) -> Result<FontStyle> {
+        let value = self.raw.get_font_style()?;
+        FontStyle::try_from(value)
+    }
+    pub fn set_font_style(&self, value: FontStyle) -> Result<()> {
+        Ok(self.raw.set_font_style(value as i32)?)
+    }
+    pub fn font_weight(&self) -> Result<FontWeight> {
+        let value = self.raw.get_font_weight()?;
+        FontWeight::try_from(value)
+    }
+    pub fn set_font_weight(&self, value: FontWeight) -> Result<()> {
+        Ok(self.raw.set_font_weight(value as i32)?)
+    }
+    pub fn font_stretch(&self) -> Result<FontStretch> {
+        let value = self.raw.get_font_stretch()?;
+        FontStretch::try_from(value)
+    }
+    pub fn set_font_stretch(&self, value: FontStretch) -> Result<()> {
+        Ok(self.raw.set_font_stretch(value as i32)?)
+    }
+    pub fn font_variations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_font_variations()?)) }
+    }
+    pub fn set_font_variations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_font_variations(Some(&value))?)
+    }
+    pub fn foreground(&self) -> Result<Option<Paint>> {
+        self.raw.get_foreground()?.as_ref().map(Paint::from_raw).transpose()
+    }
+    pub fn set_foreground(&self, value: impl crate::view::IntoValue<Option<Paint>>) -> Result<()> {
+        let value = value.into_value().as_ref().map(Paint::to_raw).transpose()?;
+        Ok(self.raw.set_foreground(value.as_ref())?)
+    }
+    pub fn letter_spacing(&self) -> Result<f64> { Ok(self.raw.get_letter_spacing()?) }
+    pub fn set_letter_spacing(&self, value: f64) -> Result<()> {
+        Ok(self.raw.set_letter_spacing(value)?)
+    }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
+    pub fn baseline_alignment(&self) -> Result<BaselineAlignment> {
+        let value = self.raw.get_baseline_alignment()?;
+        BaselineAlignment::try_from(value)
+    }
+    pub fn set_baseline_alignment(&self, value: BaselineAlignment) -> Result<()> {
+        Ok(self.raw.set_baseline_alignment(value as i32)?)
+    }
+    pub fn inlines(&self) -> Result<InlineList> {
+        Ok(InlineList { raw: self.raw.get_inlines()? })
+    }
+    pub fn set_inlines(&self, value: &InlineList) -> Result<()> {
+        Ok(self.raw.set_inlines(&value.raw)?)
+    }
+}
+
+impl std::ops::Deref for Underline {
+    type Target = Span;
+    fn deref(&self) -> &Self::Target {
+        unsafe { &*(self as *const Self as *const Self::Target) }
+    }
+}
+
+unsafe impl crate::Upcast<AvaloniaObject> for Underline {
+    fn upcast(&self) -> AvaloniaObject {
+        AvaloniaObject {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &AvaloniaObject {
+        unsafe { &*(self as *const Self as *const AvaloniaObject) }
+    }
+}
+
+impl AsRef<AvaloniaObject> for Underline {
+    fn as_ref(&self) -> &AvaloniaObject {
+        <Self as crate::Upcast<AvaloniaObject>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Underline> for AvaloniaObject {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnUnderline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Underline> {
+        self.raw
+            .query_interface::<sys::IAvnUnderline>()
+            .ok()
+            .map(|raw| Underline { raw })
+    }
+}
+
+unsafe impl crate::Upcast<StyledElement> for Underline {
+    fn upcast(&self) -> StyledElement {
+        StyledElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &StyledElement {
+        unsafe { &*(self as *const Self as *const StyledElement) }
+    }
+}
+
+impl AsRef<StyledElement> for Underline {
+    fn as_ref(&self) -> &StyledElement {
+        <Self as crate::Upcast<StyledElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Underline> for StyledElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnUnderline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Underline> {
+        self.raw
+            .query_interface::<sys::IAvnUnderline>()
+            .ok()
+            .map(|raw| Underline { raw })
+    }
+}
+
+unsafe impl crate::Upcast<TextElement> for Underline {
+    fn upcast(&self) -> TextElement {
+        TextElement {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &TextElement {
+        unsafe { &*(self as *const Self as *const TextElement) }
+    }
+}
+
+impl AsRef<TextElement> for Underline {
+    fn as_ref(&self) -> &TextElement {
+        <Self as crate::Upcast<TextElement>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Underline> for TextElement {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnUnderline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Underline> {
+        self.raw
+            .query_interface::<sys::IAvnUnderline>()
+            .ok()
+            .map(|raw| Underline { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Inline> for Underline {
+    fn upcast(&self) -> Inline {
+        Inline {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Inline {
+        unsafe { &*(self as *const Self as *const Inline) }
+    }
+}
+
+impl AsRef<Inline> for Underline {
+    fn as_ref(&self) -> &Inline {
+        <Self as crate::Upcast<Inline>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Underline> for Inline {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnUnderline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Underline> {
+        self.raw
+            .query_interface::<sys::IAvnUnderline>()
+            .ok()
+            .map(|raw| Underline { raw })
+    }
+}
+
+unsafe impl crate::Upcast<Span> for Underline {
+    fn upcast(&self) -> Span {
+        Span {
+            raw: unsafe { self.raw.cast_clone() },
+        }
+    }
+    fn upcast_ref(&self) -> &Span {
+        unsafe { &*(self as *const Self as *const Span) }
+    }
+}
+
+impl AsRef<Span> for Underline {
+    fn as_ref(&self) -> &Span {
+        <Self as crate::Upcast<Span>>::upcast_ref(self)
+    }
+}
+
+unsafe impl crate::Downcast<Underline> for Span {
+    fn is_instance(&self) -> bool {
+        self.raw.query_interface::<sys::IAvnUnderline>().is_ok()
+    }
+    fn downcast(&self) -> Option<Underline> {
+        self.raw
+            .query_interface::<sys::IAvnUnderline>()
+            .ok()
+            .map(|raw| Underline { raw })
+    }
+}
+
+impl AsInline for Underline {
+    fn as_inline(&self) -> Result<sys::ComPtr<sys::IAvnInline>> {
+        Ok(self.raw.query_interface()?)
+    }
+}
+
+impl crate::view::El<Underline> {
+    pub fn name<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_name(v))
+        })
+    }
+    pub fn data_context<M>(self, value: impl crate::view::IntoProp<Variant, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_data_context(v))
+        })
+    }
+    pub fn on_attached_to_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_attached_to_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_detached_from_logical_tree<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_detached_from_logical_tree(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_data_context_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_data_context_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_initialized<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_initialized(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_resources_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_resources_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn on_actual_theme_variant_changed<R: crate::IntoEventResult + 'static>(self, callback: impl FnMut(()) -> R + 'static) -> Self {
+        self.with_op(move |scope, control| {
+            scope.retain_subscription(control.subscribe_actual_theme_variant_changed(callback)?);
+            Ok(())
+        })
+    }
+    pub fn background<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_background(v))
+        })
+    }
+    pub fn font_family<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_family(v))
+        })
+    }
+    pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_features(v))
+        })
+    }
+    pub fn font_size<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_size(v))
+        })
+    }
+    pub fn font_style<M>(self, value: impl crate::view::IntoProp<FontStyle, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_style(v))
+        })
+    }
+    pub fn font_weight<M>(self, value: impl crate::view::IntoProp<FontWeight, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_weight(v))
+        })
+    }
+    pub fn font_stretch<M>(self, value: impl crate::view::IntoProp<FontStretch, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_stretch(v))
+        })
+    }
+    pub fn font_variations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_font_variations(v))
+        })
+    }
+    pub fn foreground<M>(self, value: impl crate::view::IntoProp<Option<Paint>, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_foreground(v))
+        })
+    }
+    pub fn letter_spacing<M>(self, value: impl crate::view::IntoProp<f64, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_letter_spacing(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
+        })
+    }
+    pub fn baseline_alignment<M>(self, value: impl crate::view::IntoProp<BaselineAlignment, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_baseline_alignment(v))
+        })
     }
 }
 
@@ -91662,12 +95997,25 @@ impl AccessText {
     pub fn set_text_alignment(&self, value: TextAlignment) -> Result<()> {
         Ok(self.raw.set_text_alignment(value as i32)?)
     }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
     pub fn font_features(&self) -> Result<Option<String>> {
         unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
     }
     pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn inlines(&self) -> Result<Option<InlineList>> {
+        Ok(self.raw.get_inlines()?.map(|raw| InlineList { raw }))
+    }
+    pub fn set_inlines(&self, value: Option<&InlineList>) -> Result<()> {
+        Ok(self.raw.set_inlines(value.map(|value| &value.raw))?)
     }
     pub fn baseline_offset(&self) -> Result<f64> { Ok(self.raw.get_baseline_offset()?) }
     pub fn set_baseline_offset(&self, value: f64) -> Result<()> {
@@ -92446,6 +96794,12 @@ impl crate::view::El<AccessText> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_text_alignment(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
         })
     }
     pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
@@ -123801,12 +128155,25 @@ impl SelectableTextBlock {
     pub fn set_text_alignment(&self, value: TextAlignment) -> Result<()> {
         Ok(self.raw.set_text_alignment(value as i32)?)
     }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
     pub fn font_features(&self) -> Result<Option<String>> {
         unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
     }
     pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn inlines(&self) -> Result<Option<InlineList>> {
+        Ok(self.raw.get_inlines()?.map(|raw| InlineList { raw }))
+    }
+    pub fn set_inlines(&self, value: Option<&InlineList>) -> Result<()> {
+        Ok(self.raw.set_inlines(value.map(|value| &value.raw))?)
     }
     pub fn baseline_offset(&self) -> Result<f64> { Ok(self.raw.get_baseline_offset()?) }
     pub fn set_baseline_offset(&self, value: f64) -> Result<()> {
@@ -124625,6 +128992,12 @@ impl crate::view::El<SelectableTextBlock> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_text_alignment(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
         })
     }
     pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
@@ -161497,12 +165870,25 @@ impl TextBlock {
     pub fn set_text_alignment(&self, value: TextAlignment) -> Result<()> {
         Ok(self.raw.set_text_alignment(value as i32)?)
     }
+    pub fn text_decorations(&self) -> Result<Option<String>> {
+        unsafe { Ok(sys::take_utf16(self.raw.get_text_decorations()?)) }
+    }
+    pub fn set_text_decorations(&self, value: impl AsRef<str>) -> Result<()> {
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        Ok(self.raw.set_text_decorations(Some(&value))?)
+    }
     pub fn font_features(&self) -> Result<Option<String>> {
         unsafe { Ok(sys::take_utf16(self.raw.get_font_features()?)) }
     }
     pub fn set_font_features(&self, value: impl AsRef<str>) -> Result<()> {
         let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
         Ok(self.raw.set_font_features(Some(&value))?)
+    }
+    pub fn inlines(&self) -> Result<Option<InlineList>> {
+        Ok(self.raw.get_inlines()?.map(|raw| InlineList { raw }))
+    }
+    pub fn set_inlines(&self, value: Option<&InlineList>) -> Result<()> {
+        Ok(self.raw.set_inlines(value.map(|value| &value.raw))?)
     }
     pub fn baseline_offset(&self) -> Result<f64> { Ok(self.raw.get_baseline_offset()?) }
     pub fn set_baseline_offset(&self, value: f64) -> Result<()> {
@@ -162245,6 +166631,12 @@ impl crate::view::El<TextBlock> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_text_alignment(v))
+        })
+    }
+    pub fn text_decorations<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_decorations(v))
         })
     }
     pub fn font_features<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {

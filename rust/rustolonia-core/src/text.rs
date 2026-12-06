@@ -234,7 +234,53 @@ struct TextKey {
     trimming: Trimming,
     max_width: u64,
     max_lines: u32,
+    letter_spacing: u64,
+    /// Fingerprint of the rich-text runs; 0 for plain text.
+    runs: u64,
 }
+
+/// `TextDecorationLocation` bits of a [`RunStyle`].
+pub const DECORATION_UNDERLINE: u8 = 1;
+pub const DECORATION_OVERLINE: u8 = 2;
+pub const DECORATION_STRIKETHROUGH: u8 = 4;
+pub const DECORATION_BASELINE: u8 = 8;
+
+/// Avalonia's `BaselineAlignment.Baseline`, the default.
+pub const BASELINE_ALIGNMENT_BASELINE: u8 = 3;
+
+/// The formatting of one run of rich text, such as a `Run` in a
+/// `TextBlock`'s `Inlines`: its resolved font plus what is drawn around
+/// the glyphs.
+#[derive(Clone, PartialEq, Debug)]
+pub struct RunStyle {
+    pub style: TextStyle,
+    /// The run's own foreground; `None` draws in the block's.
+    pub foreground: Option<Color>,
+    pub background: Option<Color>,
+    /// `DECORATION_*` bits.
+    pub decorations: u8,
+    /// Avalonia's `BaselineAlignment` (Top 0 ... Superscript 7).
+    pub baseline: u8,
+    /// The size of an embedded control (`InlineUIContainer`): the run is
+    /// a placeholder that keeps that much room in the line.
+    pub object: Option<Size>,
+}
+
+impl RunStyle {
+    pub fn new(style: TextStyle) -> Self {
+        RunStyle {
+            style,
+            foreground: None,
+            background: None,
+            decorations: 0,
+            baseline: BASELINE_ALIGNMENT_BASELINE,
+            object: None,
+        }
+    }
+}
+
+/// The text an embedded control's placeholder lays out.
+pub const OBJECT_PLACEHOLDER: &str = "\u{A0}";
 
 pub struct Line {
     pub top: f64,
@@ -254,9 +300,68 @@ pub struct TextLayout {
     pub size: Size,
     pub lines: Vec<Line>,
     pub line_height: f64,
+    /// The styles of rich text: a glyph's `metadata` is its run's index
+    /// plus one, 0 for the block's own style. Empty for plain text.
+    pub runs: Rc<[RunStyle]>,
 }
 
 impl TextLayout {
+    /// The run style of `glyph`, `None` for the block's own style.
+    pub fn run_of(&self, glyph: &LayoutGlyph) -> Option<&RunStyle> {
+        glyph.metadata.checked_sub(1).and_then(|i| self.runs.get(i))
+    }
+
+    /// Spans of consecutive glyphs of one run on each line, as
+    /// `(line, run index, x, width)`: where run backgrounds and
+    /// decorations go.
+    pub fn run_spans(&self) -> Vec<(usize, usize, f64, f64)> {
+        let mut out = Vec::new();
+        for (li, line) in self.lines.iter().enumerate() {
+            let mut current: Option<(usize, f64, f64)> = None;
+            for g in &line.glyphs {
+                let (x0, x1) = (g.x as f64, (g.x + g.w) as f64);
+                match &mut current {
+                    Some((run, start, end)) if *run == g.metadata => {
+                        *start = start.min(x0);
+                        *end = end.max(x1);
+                    }
+                    _ => {
+                        if let Some((run, start, end)) = current.take() {
+                            if run > 0 {
+                                out.push((li, run - 1, start, end - start));
+                            }
+                        }
+                        current = Some((g.metadata, x0, x1));
+                    }
+                }
+            }
+            if let Some((run, start, end)) = current {
+                if run > 0 {
+                    out.push((li, run - 1, start, end - start));
+                }
+            }
+        }
+        out
+    }
+
+    /// Where each embedded control's placeholder is: `(run index, line,
+    /// x)`, in layout coordinates.
+    pub fn object_positions(&self) -> Vec<(usize, usize, f64)> {
+        let mut out = Vec::new();
+        for (li, line) in self.lines.iter().enumerate() {
+            for g in &line.glyphs {
+                if let Some(i) = g.metadata.checked_sub(1) {
+                    if self.runs.get(i).is_some_and(|r| r.object.is_some())
+                        && !out.iter().any(|(run, _, _)| *run == i)
+                    {
+                        out.push((i, li, g.x as f64));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     /// X position (and line) of the caret before byte `index` of `shown`.
     pub fn caret_position(&self, index: usize) -> (usize, f64) {
         for (li, line) in self.lines.iter().enumerate() {
@@ -501,12 +606,81 @@ pub fn layout(
             0
         },
         max_lines,
+        letter_spacing: style.letter_spacing.to_bits(),
+        runs: 0,
     };
     if let Some(l) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
         return l;
     }
     let layout = Rc::new(build(
-        &key.text, style, max_width, wrap, trimming, max_lines,
+        &key.text,
+        style,
+        &[],
+        max_width,
+        wrap,
+        trimming,
+        max_lines,
+    ));
+    CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 8000 {
+            c.clear();
+        }
+        c.insert(key, layout.clone());
+    });
+    layout
+}
+
+/// Lays out rich text: `runs` are consecutive pieces of text, each in its
+/// own style, over the block's `style` (cached).
+pub fn layout_rich(
+    runs: &[(String, RunStyle)],
+    style: &TextStyle,
+    max_width: f64,
+    wrap: bool,
+    trimming: Trimming,
+    max_lines: u32,
+) -> Rc<TextLayout> {
+    use std::hash::{Hash, Hasher};
+    if runs.is_empty() {
+        return layout("", style, max_width, wrap, trimming, max_lines);
+    }
+    let max_width = if max_width.is_finite() && max_width > 0.0 {
+        max_width
+    } else {
+        f64::INFINITY
+    };
+    let text: String = runs.iter().map(|(t, _)| t.as_str()).collect();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for (t, r) in runs {
+        t.hash(&mut hasher);
+        format!("{r:?}").hash(&mut hasher);
+    }
+    let key = TextKey {
+        text: Rc::from(text.as_str()),
+        family: style.family.clone(),
+        size: style.size.to_bits(),
+        weight: style.weight,
+        italic: style.italic,
+        stretch: style.stretch,
+        features: style.features.clone(),
+        line_height: style.line_height.to_bits(),
+        wrap,
+        trimming,
+        max_width: if wrap || trimming != Trimming::None {
+            max_width.to_bits()
+        } else {
+            0
+        },
+        max_lines,
+        letter_spacing: style.letter_spacing.to_bits(),
+        runs: hasher.finish() | 1,
+    };
+    if let Some(l) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+        return l;
+    }
+    let layout = Rc::new(build(
+        &key.text, style, runs, max_width, wrap, trimming, max_lines,
     ));
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
@@ -530,6 +704,26 @@ fn line_height_for(style: &TextStyle) -> f64 {
     }
 }
 
+/// The font attributes of `style`, its family resolved to `family`.
+fn attrs_of<'a>(fs: &FontSystem, family: &'a FamilyChoice, style: &TextStyle) -> Attrs<'a> {
+    let weight = matched_weight(fs, family, style.weight, style.italic);
+    let mut attrs = Attrs::new().family(family.family()).weight(Weight(weight));
+    if style.italic {
+        attrs = attrs.style(Style::Italic);
+    }
+    if style.stretch != 5 {
+        attrs = attrs.stretch(matched_stretch(fs, family, stretch_of(style.stretch)));
+    }
+    if !style.features.is_empty() {
+        let mut features = FontFeatures::new();
+        for (tag, value) in parse_font_features(&style.features) {
+            features.set(FeatureTag::new(&tag), value);
+        }
+        attrs = attrs.font_features(features);
+    }
+    attrs
+}
+
 fn shape(
     fs: &mut FontSystem,
     text: &str,
@@ -542,22 +736,61 @@ fn shape(
     buffer.set_wrap(fs, if wrap { Wrap::WordOrGlyph } else { Wrap::None });
     buffer.set_size(fs, width, None);
     let family = family_of(fs, &style.family);
-    let weight = matched_weight(fs, &family, style.weight, style.italic);
-    let mut attrs = Attrs::new().family(family.family()).weight(Weight(weight));
-    if style.italic {
-        attrs = attrs.style(Style::Italic);
-    }
-    if style.stretch != 5 {
-        attrs = attrs.stretch(matched_stretch(fs, &family, stretch_of(style.stretch)));
-    }
-    if !style.features.is_empty() {
-        let mut features = FontFeatures::new();
-        for (tag, value) in parse_font_features(&style.features) {
-            features.set(FeatureTag::new(&tag), value);
-        }
-        attrs = attrs.font_features(features);
-    }
+    let attrs = attrs_of(fs, &family, style);
     buffer.set_text(fs, text, &attrs, Shaping::Advanced, None);
+    buffer.shape_until_scroll(fs, false);
+    buffer
+}
+
+/// Shapes rich text: each run in its own font, size and spacing, tagged
+/// with its index plus one in the glyphs' `metadata`.
+fn shape_rich(
+    fs: &mut FontSystem,
+    runs: &[(String, RunStyle)],
+    style: &TextStyle,
+    width: Option<f32>,
+    wrap: bool,
+) -> Buffer {
+    let lh = line_height_for(style) as f32;
+    let mut buffer = Buffer::new(fs, Metrics::new(style.size as f32, lh));
+    buffer.set_wrap(fs, if wrap { Wrap::WordOrGlyph } else { Wrap::None });
+    buffer.set_size(fs, width, None);
+    let base_family = family_of(fs, &style.family);
+    let base = attrs_of(fs, &base_family, style);
+    let families: Vec<FamilyChoice> = runs
+        .iter()
+        .map(|(_, r)| family_of(fs, &r.style.family))
+        .collect();
+    let spans: Vec<(&str, Attrs)> = runs
+        .iter()
+        .zip(&families)
+        .enumerate()
+        .map(|(i, ((text, run), family))| {
+            let mut attrs = attrs_of(fs, family, &run.style).metadata(i + 1);
+            let size = run.style.size as f32;
+            if let Some(object) = run.object {
+                // A tiny no-break space spaced out to the control's width,
+                // in a line at least as tall as the control.
+                attrs = attrs
+                    .metrics(Metrics::new(1.0, (object.height as f32).max(1.0)))
+                    .letter_spacing(object.width as f32);
+            } else {
+                // Sub- and superscript text is drawn smaller, as fonts'
+                // own sub/sup glyphs are.
+                let size = if matches!(run.baseline, 6 | 7) {
+                    size * 0.75
+                } else {
+                    size
+                };
+                attrs = attrs.metrics(Metrics::new(size, line_height_for(&run.style) as f32));
+                if run.style.letter_spacing != 0.0 && size > 0.0 {
+                    attrs = attrs.letter_spacing(run.style.letter_spacing as f32 / size);
+                }
+            }
+            (text.as_str(), attrs)
+        })
+        .collect();
+    buffer.set_rich_text(fs, spans, &base, Shaping::Advanced, None);
     buffer.shape_until_scroll(fs, false);
     buffer
 }
@@ -567,6 +800,7 @@ fn collect(
     text: &str,
     line_height: f64,
     letter_spacing: f64,
+    runs: &[(String, RunStyle)],
 ) -> (Vec<Line>, Size) {
     let mut lines = Vec::new();
     let mut width: f64 = 0.0;
@@ -594,10 +828,19 @@ fn collect(
             .unwrap_or(base + run.text.len().min(0));
         let w = run.line_w as f64 + letter_spacing * glyphs.len().saturating_sub(1) as f64;
         width = width.max(w);
+        // Rich lines are as tall as their tallest run.
+        let height = if runs.is_empty() {
+            line_height
+        } else {
+            run.line_height as f64
+        };
+        if !runs.is_empty() {
+            align_run_baselines(&mut glyphs, runs, run.line_top, run.line_y, run.line_height);
+        }
         lines.push(Line {
             top: run.line_top as f64,
             baseline: run.line_y as f64,
-            height: line_height,
+            height,
             width: w,
             glyphs,
             start,
@@ -611,9 +854,43 @@ fn collect(
     (lines, Size::new(width.ceil(), height.ceil()))
 }
 
+/// Moves the glyphs of runs that are not on the baseline (Avalonia's
+/// `BaselineAlignment`) within their line.
+fn align_run_baselines(
+    glyphs: &mut [LayoutGlyph],
+    runs: &[(String, RunStyle)],
+    line_top: f32,
+    line_y: f32,
+    line_height: f32,
+) {
+    for g in glyphs {
+        let Some((_, run)) = g.metadata.checked_sub(1).and_then(|i| runs.get(i)) else {
+            continue;
+        };
+        if run.object.is_some() {
+            continue;
+        }
+        let size = g.font_size;
+        let (ascent, descent) = (size * 0.8, size * 0.2);
+        let line_bottom = line_top + line_height;
+        // The baseline the run's glyphs sit on.
+        let target = match run.baseline {
+            // Top, TextTop, Superscript: the text's top at the line's.
+            0 | 4 | 7 => line_top + ascent,
+            // Center.
+            1 => line_top + (line_height + ascent - descent) / 2.0,
+            // Bottom, TextBottom, Subscript: the text's bottom at the line's.
+            2 | 5 | 6 => line_bottom - descent,
+            _ => continue,
+        };
+        g.y += target - line_y;
+    }
+}
+
 fn build(
     text: &str,
     style: &TextStyle,
+    runs: &[(String, RunStyle)],
     max_width: f64,
     wrap: bool,
     trimming: Trimming,
@@ -626,8 +903,17 @@ fn build(
         } else {
             None
         };
-        let buffer = shape(fs, text, style, width, wrap);
-        let (mut lines, mut size) = collect(&buffer, text, lh, style.letter_spacing);
+        let buffer = if runs.is_empty() {
+            shape(fs, text, style, width, wrap)
+        } else {
+            shape_rich(fs, runs, style, width, wrap)
+        };
+        let letter_spacing = if runs.is_empty() {
+            style.letter_spacing
+        } else {
+            0.0
+        };
+        let (mut lines, mut size) = collect(&buffer, text, lh, letter_spacing, runs);
         let mut shown: Rc<str> = Rc::from(text);
         if max_lines > 0 && lines.len() > max_lines as usize {
             lines.truncate(max_lines as usize);
@@ -667,7 +953,7 @@ fn build(
                 s.push_str(&text[line_start..cut]);
                 s.push_str(ellipsis);
                 let tbuf = shape(fs, &s, style, None, false);
-                let (mut tl, _) = collect(&tbuf, &s, lh, style.letter_spacing);
+                let (mut tl, _) = collect(&tbuf, &s, lh, style.letter_spacing, &[]);
                 if let Some(mut t) = tl.pop() {
                     let old = &lines[li];
                     let dy = old.top - t.top;
@@ -696,6 +982,7 @@ fn build(
             size,
             lines,
             line_height: lh,
+            runs: runs.iter().map(|(_, r)| r.clone()).collect(),
         }
     })
 }
@@ -728,6 +1015,14 @@ pub fn draw(
             for line in &layout.lines {
                 let line_y = origin.1 + line.baseline as f32 * scale;
                 for g in &line.glyphs {
+                    let run = layout.run_of(g);
+                    if run.is_some_and(|r| r.object.is_some()) {
+                        continue;
+                    }
+                    let color = run.and_then(|r| r.foreground).unwrap_or(color);
+                    if color.a == 0 {
+                        continue;
+                    }
                     let phys = g.physical((origin.0, line_y), scale);
                     let Some(image) = cache.get_image(fs, phys.cache_key) else {
                         continue;

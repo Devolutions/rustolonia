@@ -134,6 +134,23 @@ pub(crate) fn emit_safe_module(ir: &ProjectionIr) -> String {
         out.push('\n');
     }
 
+    // Collections of objects other than controls take any wrapper whose
+    // class derives from the element class.
+    for element in element_interfaces(ir) {
+        let safe = interface_suffix(&element);
+        let snake = to_snake(safe);
+        out.push_str(&format!(
+            "pub trait As{safe} {{\n\
+             \x20   fn as_{snake}(&self) -> Result<sys::ComPtr<sys::{element}>>;\n\
+             }}\n\n\
+             impl<T: As{safe} + ?Sized> As{safe} for &T {{\n\
+             \x20   fn as_{snake}(&self) -> Result<sys::ComPtr<sys::{element}>> {{\n\
+             \x20       (**self).as_{snake}()\n\
+             \x20   }}\n\
+             }}\n\n"
+        ));
+    }
+
     for ty in ir.types.iter().filter(|ty| ty.kind == "Class") {
         out.push_str(&emit_type(ir, ty, &flags_enums, &regular_enums));
         out.push('\n');
@@ -1122,6 +1139,30 @@ fn emit_type(
         }
     }
 
+    let lineage_names: Vec<&str> = lineage(ir, ty)
+        .iter()
+        .map(|candidate| candidate.name.as_str())
+        .collect();
+    for element in element_interfaces(ir) {
+        if !lineage_names.contains(&element.as_str()) {
+            continue;
+        }
+        let safe = interface_suffix(&element);
+        let snake = to_snake(safe);
+        let body = if element == ty.name {
+            "Ok(self.raw.clone())"
+        } else {
+            "Ok(self.raw.query_interface()?)"
+        };
+        out.push_str(&format!(
+            "impl As{safe} for {safe_name} {{\n\
+             \x20   fn as_{snake}(&self) -> Result<sys::ComPtr<sys::{element}>> {{\n\
+             \x20       {body}\n\
+             \x20   }}\n\
+             }}\n"
+        ));
+    }
+
     if ty.is_constructible && has_text_block {
         out.push('\n');
         out.push_str(&emit_el_type(
@@ -1631,17 +1672,23 @@ fn emit_el_type(
              \x20       self.content(value)\n\
              \x20   }\n",
         );
-    } else if all_props.iter().any(|p| {
+    } else if let Some(child) = all_props.iter().find(|p| {
         p.can_write
             && p.kind == "ComInterface"
             && p.name == "Child"
             && p.interface_name.as_deref().map(simple_name) == Some("IAvnControl")
     }) {
-        out.push_str(
-            "    pub fn rsx_child<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {\n\
+        // A child that cannot be null (InlineUIContainer's) takes an element.
+        let into = if child.is_nullable {
+            "IntoContentEl"
+        } else {
+            "IntoChildEl"
+        };
+        out.push_str(&format!(
+            "    pub fn rsx_child<M>(self, value: impl crate::view::{into}<M> + 'static) -> Self {{\n\
              \x20       self.child(value)\n\
-             \x20   }\n",
-        );
+             \x20   }}\n",
+        ));
     } else if all_props
         .iter()
         .any(|p| p.kind == "ComCollection" && p.name == "Items")
@@ -2645,6 +2692,21 @@ fn rust_scalar_kind(kind: &str) -> &str {
     }
 }
 
+/// Element interfaces of object collections other than control lists, such
+/// as `IAvnInline` for `IAvnInlineList`.
+fn element_interfaces(ir: &ProjectionIr) -> Vec<String> {
+    let mut names: Vec<String> = unique_collections(ir)
+        .into_iter()
+        .filter(|collection| collection.element_kind.as_deref() == Some("ComInterface"))
+        .filter_map(|collection| collection.element_interface_name.as_deref())
+        .map(|name| simple_name(name).to_string())
+        .filter(|name| name != "IAvnControl")
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
 fn is_control(ir: &ProjectionIr, ty: &ProjectedType) -> bool {
     lineage(ir, ty)
         .iter()
@@ -2826,16 +2888,19 @@ mod tests {
 }
 
 fn to_snake(name: &str) -> String {
+    // As the native header's names: an acronym is one word
+    // ("InlineUIContainer" is `inline_ui_container`).
+    let chars: Vec<char> = name.chars().collect();
     let mut out = String::new();
-    for (index, character) in name.chars().enumerate() {
-        if character.is_uppercase() {
-            if index > 0 {
-                out.push('_');
-            }
-            out.extend(character.to_lowercase());
-        } else {
-            out.push(character);
+    for (index, &character) in chars.iter().enumerate() {
+        if character.is_uppercase()
+            && index > 0
+            && (!chars[index - 1].is_uppercase()
+                || chars.get(index + 1).is_some_and(|next| next.is_lowercase()))
+        {
+            out.push('_');
         }
+        out.extend(character.to_lowercase());
     }
     out
 }

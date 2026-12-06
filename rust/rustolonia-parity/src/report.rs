@@ -170,10 +170,6 @@ pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
 /// as `stored-only` instead of `unread`, with the reason.
 pub const REFERENCE_STORES_ONLY: &[(&str, &str)] = &[
     (
-        "BASELINE_OFFSET",
-        "Avalonia reads TextBlock.BaselineOffset only to place an InlineUIContainer's control on the text baseline; the ABI has no InlineUIContainer",
-    ),
-    (
         "ICON_TEMPLATE",
         "Avalonia's TabItem templates ignore Icon and IconTemplate; only TabbedPage's tab template shows them, and the ABI has no TabbedPage",
     ),

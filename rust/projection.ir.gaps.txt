@@ -166,8 +166,6 @@ Avalonia.Controls.TableViewColumn.CellTemplate: By design: per-column templates 
 Avalonia.Controls.TableViewColumn.Binding: By design: bindings are not projected; use the imperative surface
 Avalonia.Controls.TableViewColumn.TableView: By design: the owning table is owned by the host
 Avalonia.Controls.TextBlock.TextLayout: By design: the text layout engine is not part of the projected model
-Avalonia.Controls.TextBlock.TextDecorations: By design: the text decoration model is not part of the projected surface
-Avalonia.Controls.TextBlock.Inlines: By design: the inline text object model is not part of the projected model
 Avalonia.Controls.TextBlock.Render(DrawingContext): By design: custom drawing is not part of the projected model
 Avalonia.Controls.TextBox.Watermark: By design: obsolete alias of PlaceholderText
 Avalonia.Controls.TextBox.UseFloatingWatermark: By design: obsolete alias of UseFloatingPlaceholder
@@ -226,15 +224,6 @@ Avalonia.Controls.Chrome.WindowDrawnDecorationsContent.(type): Type not projecte
 Avalonia.Controls.ContentPage.(type): Type not projected
 Avalonia.Controls.DataValidationErrors.(type): Type not projected
 Avalonia.Controls.DatePickerPresenter.(type): Type not projected
-Avalonia.Controls.Documents.Bold.(type): Type not projected
-Avalonia.Controls.Documents.Inline.(type): Type not projected
-Avalonia.Controls.Documents.InlineUIContainer.(type): Type not projected
-Avalonia.Controls.Documents.Italic.(type): Type not projected
-Avalonia.Controls.Documents.LineBreak.(type): Type not projected
-Avalonia.Controls.Documents.Run.(type): Type not projected
-Avalonia.Controls.Documents.Span.(type): Type not projected
-Avalonia.Controls.Documents.TextElement.(type): Type not projected
-Avalonia.Controls.Documents.Underline.(type): Type not projected
 Avalonia.Controls.DrawerPage.(type): Type not projected
 Avalonia.Controls.Embedding.EmbeddableControlRoot.(type): Type not projected
 Avalonia.Controls.ExperimentalAcrylicBorder.(type): Type not projected

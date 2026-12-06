@@ -113,10 +113,22 @@ public partial interface IAvnTextBlock : IAvnControl
     int SetTextAlignment(int value);
 
     [PreserveSig]
+    int GetTextDecorations(out string? value);
+
+    [PreserveSig]
+    int SetTextDecorations(string? value);
+
+    [PreserveSig]
     int GetFontFeatures(out string? value);
 
     [PreserveSig]
     int SetFontFeatures(string? value);
+
+    [PreserveSig]
+    int GetInlines(out IAvnInlineList? value);
+
+    [PreserveSig]
+    int SetInlines(IAvnInlineList? value);
 
     [PreserveSig]
     int GetBaselineOffset(out double value);
@@ -3173,6 +3185,37 @@ public sealed partial class AvnTextBlock : IAvnTextBlock
         }
     }
 
+    public int GetTextDecorations(out string? value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = global::Avalonia.Host.Com.AvnTextDecorations.ToAbi(_value.TextDecorations);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetTextDecorations(string? value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.TextDecorations = global::Avalonia.Host.Com.AvnTextDecorations.FromAbi(value);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int GetFontFeatures(out string? value)
     {
         value = default;
@@ -3196,6 +3239,37 @@ public sealed partial class AvnTextBlock : IAvnTextBlock
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             _value.FontFeatures = global::Avalonia.Host.Com.AvnFontFeatures.FromAbi(value);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetInlines(out IAvnInlineList? value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = AvnInlineList.FromManaged(_value.Inlines);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetInlines(IAvnInlineList? value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.Inlines = AvnInlineList.ToManaged(value);
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)
