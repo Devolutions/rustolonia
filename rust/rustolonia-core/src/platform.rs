@@ -1619,6 +1619,8 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
     // Some styles (display affinity) only stick once the window is shown.
     crate::window_style::apply(node, raw_handle(&window));
     window.request_redraw();
+    // `Loaded` follows on the next turn of the loop.
+    with_platform(|p| p.pending_loaded.push(node));
     tree::with_ui(|ui| {
         ui.set(node, p::CLIENT_SIZE, Value::Size(size));
         follow_client_size(ui, node, size);
@@ -1712,6 +1714,20 @@ fn follow_client_size(ui: &mut tree::Ui, node: NodeId, size: Size) {
             ui.set_from_ui(node, prop, Value::Double(v));
         }
     }
+    // The native window already has this size: only a size the application
+    // sets afterwards resizes it (a stale size must not be pushed back).
+    PLATFORM.with(|p| {
+        if let Ok(mut p) = p.try_borrow_mut() {
+            if let Some(w) = p
+                .by_node
+                .get(&node)
+                .copied()
+                .and_then(|id| p.windows.get_mut(&id))
+            {
+                w.last_desired = size;
+            }
+        }
+    });
 }
 
 fn sync_windows() {
