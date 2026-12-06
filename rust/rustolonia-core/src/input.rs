@@ -51,6 +51,11 @@ enum Drag {
         value: f64,
     },
     Slider,
+    /// A slider's thumb, dragged from `start` where the value was `value`.
+    SliderThumb {
+        start: Point,
+        value: f64,
+    },
     ScrollThumb {
         vertical: bool,
         start: Point,
@@ -962,6 +967,21 @@ fn press_behavior(
             continue;
         }
         let kind = ui.kind(n);
+        // A templated slider's track buttons and thumb: Avalonia's Slider
+        // handles the press (`TrackPressed`) and the thumb's drag.
+        if matches!(kind, Kind::Thumb | Kind::RepeatButton) {
+            if let Some(s) = slider_of_part(ui, n) {
+                ui.set(s, p::IS_PRESSED, Value::Bool(true));
+                if kind == Kind::Thumb {
+                    let value = ui.get_f64(s, p::VALUE);
+                    start_drag(ui, s, Drag::SliderThumb { start: pos, value });
+                } else {
+                    set_slider_from_point(ui, s, pos);
+                    start_drag(ui, s, Drag::Slider);
+                }
+                return;
+            }
+        }
         match kind {
             Kind::Thumb => {
                 if ui.get(n, p::NAME).as_str() == Some("PART_Resizer") {
@@ -1213,6 +1233,7 @@ fn continue_drag(ui: &mut Ui, window: NodeId, pos: Point, drag: Drag) {
     let _ = window;
     match drag {
         Drag::Slider => set_slider_from_point(ui, c, pos),
+        Drag::SliderThumb { start, value } => drag_slider_thumb(ui, c, start, value, pos),
         Drag::TextSelect if ui.kind(c) == Kind::TextBlock => {
             let idx = block_index_at(ui, c, pos);
             ui.node_mut(c).state.caret = idx;
@@ -1370,6 +1391,7 @@ pub fn pointer_released(ui: &mut Ui, window: NodeId, pos: Point, button: i32, mo
                 }
             }
             Drag::Thumb { .. } => ui.raise(c, "DragCompleted", EventArgs::None),
+            Drag::Slider | Drag::SliderThumb { .. } => ui.set(c, p::IS_PRESSED, Value::Bool(false)),
             Drag::ScrollThumb { .. } => {
                 if let Some(o) = ui.node_mut(c).state.deferred_offset.take() {
                     layout::set_scroll_offset(ui, c, o);
@@ -1531,7 +1553,92 @@ fn jump_scroll_if_track(ui: &mut Ui, sv: NodeId, pos: Point, vertical: bool) {
     }
 }
 
+/// The slider whose template holds `part` (a track button or thumb).
+fn slider_of_part(ui: &Ui, part: NodeId) -> Option<NodeId> {
+    ui.node(part)
+        .templated_parent
+        .filter(|s| ui.kind(*s) == Kind::Slider)
+}
+
+/// A templated slider's `PART_Track`.
+fn slider_track(ui: &Ui, slider: NodeId) -> Option<NodeId> {
+    ui.node(slider)
+        .state
+        .parts
+        .get("PART_Track")
+        .copied()
+        .filter(|t| ui.exists(*t) && ui.kind(*t) == Kind::Track)
+}
+
+/// The slider's minimum and maximum, finite.
+fn slider_range(ui: &Ui, slider: NodeId) -> (f64, f64) {
+    let min = ui.get_f64(slider, p::MINIMUM);
+    let max = ui.get_f64(slider, p::MAXIMUM);
+    (
+        if min.is_finite() { min } else { 0.0 },
+        if max.is_finite() { max } else { 100.0 },
+    )
+}
+
+/// Avalonia's `Track.OnThumbDragDelta` with the slider's snapping: the value
+/// moves by the pointer's travel since the drag started, at the track's
+/// density (value per pixel).
+fn drag_slider_thumb(ui: &mut Ui, slider: NodeId, start: Point, value: f64, pos: Point) {
+    let Some(track) = slider_track(ui, slider) else {
+        return;
+    };
+    let size = ui.node(track).bounds.size();
+    let (_, thumb, _) = layout::track_lengths(ui, track, size);
+    let vertical = ui.get_i64(track, p::ORIENTATION) == 1;
+    let remaining = if vertical { size.height } else { size.width } - thumb;
+    if remaining <= 0.0 {
+        return;
+    }
+    let (min, max) = slider_range(ui, slider);
+    let density = (max - min) / remaining;
+    let reversed = ui.get_bool(track, p::IS_DIRECTION_REVERSED);
+    let d = if vertical {
+        start.y - pos.y
+    } else {
+        pos.x - start.x
+    };
+    let d = if reversed { -d } else { d };
+    let v = snap_to_tick(ui, slider, value + d * density, min, max);
+    ui.set_from_ui(slider, p::VALUE, Value::Double(v.clamp(min, max)));
+}
+
 fn set_slider_from_point(ui: &mut Ui, slider: NodeId, pos: Point) {
+    if let Some(track) = slider_track(ui, slider) {
+        // Avalonia's `Slider.MoveToPoint`: the thumb's centre under the
+        // pointer.
+        let local = to_local(ui, track, pos);
+        let b = ui.node(track).bounds;
+        let horizontal = ui.get_i64(track, p::ORIENTATION) == 0;
+        let thumb = ui
+            .get(track, p::THUMB)
+            .as_node()
+            .filter(|t| ui.exists(*t))
+            .map(|t| {
+                let tb = ui.node(t).bounds;
+                if horizontal {
+                    tb.width
+                } else {
+                    tb.height
+                }
+            })
+            .unwrap_or(0.0)
+            + f64::EPSILON;
+        let length = if horizontal { b.width } else { b.height } - thumb;
+        let at = if horizontal { local.x } else { local.y };
+        let logical = ((at - thumb * 0.5) / length).clamp(0.0, 1.0);
+        let reversed = ui.get_bool(slider, p::IS_DIRECTION_REVERSED);
+        let invert = if horizontal == reversed { 1.0 } else { 0.0 };
+        let (min, max) = slider_range(ui, slider);
+        let v = (invert - logical).abs() * (max - min) + min;
+        let v = snap_to_tick(ui, slider, v, min, max);
+        ui.set_from_ui(slider, p::VALUE, Value::Double(v.clamp(min, max)));
+        return;
+    }
     let local = to_local(ui, slider, pos);
     let b = ui.node(slider).bounds;
     let horizontal = ui.get_i64(slider, p::ORIENTATION) == 0;
@@ -3158,6 +3265,63 @@ fn text_box_key(ui: &mut Ui, tb: NodeId, k: i32, m: u32) -> bool {
         }
         _ => false,
     }
+}
+
+/// `TextBox.CanCut`, `CanCopy` and `CanPaste`, as Avalonia computes them:
+/// a password box copies nothing, and a read-only one changes nothing.
+pub fn text_box_can(ui: &Ui, tb: NodeId, what: &str) -> Option<bool> {
+    let password = !ui.get(tb, p::PASSWORD_CHAR).is_null();
+    let read_only = ui.get_bool(tb, p::IS_READ_ONLY);
+    let selected = selection(ui, tb).is_some();
+    Some(match what {
+        "CanCut" => selected && !password && !read_only,
+        "CanCopy" => selected && !password,
+        "CanPaste" => !read_only,
+        _ => return None,
+    })
+}
+
+/// A `TextBox` method bound as a command, as `{Binding $parent[TextBox].Cut}`
+/// in Fluent's context flyout.
+struct TextBoxMethod {
+    tb: NodeId,
+    method: &'static str,
+}
+
+impl crate::data::Command for TextBoxMethod {
+    fn can_execute(&self, _parameter: &Value) -> bool {
+        true
+    }
+
+    fn execute(&self, _parameter: Value) {
+        let (tb, method) = (self.tb, self.method);
+        crate::tree::with_ui(|ui| {
+            if ui.exists(tb) {
+                text_box_command(ui, tb, method);
+            }
+        });
+    }
+}
+
+/// `TextBox` method commands, by box and method name.
+type MethodCommands =
+    std::collections::HashMap<(NodeId, &'static str), Rc<dyn crate::data::Command>>;
+
+/// The command for a `TextBox` method, one per box and method so a binding
+/// that reads it again sees the same value.
+pub fn text_box_method(tb: NodeId, name: &str) -> Option<Value> {
+    const METHODS: [&str; 7] = ["Cut", "Copy", "Paste", "Undo", "Redo", "SelectAll", "Clear"];
+    let method = *METHODS.iter().find(|m| **m == name)?;
+    thread_local! {
+        static CACHE: RefCell<MethodCommands> = RefCell::new(MethodCommands::new());
+    }
+    let cmd = CACHE.with(|c| {
+        c.borrow_mut()
+            .entry((tb, method))
+            .or_insert_with(|| Rc::new(TextBoxMethod { tb, method }))
+            .clone()
+    });
+    Some(Value::Command(cmd))
 }
 
 /// `TextBox` methods exposed through the ABI.

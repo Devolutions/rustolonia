@@ -42,6 +42,9 @@ New-Item -ItemType Directory -Force -Path (Join-Path $target 'Accents'), $contro
 foreach ($name in $accents) {
     Copy-Item -LiteralPath (Join-Path $source 'Accents' "$name.xaml") -Destination (Join-Path $target 'Accents' "$name.xaml")
 }
+# The control themes' strings (menu headers, picker labels).
+New-Item -ItemType Directory -Force -Path (Join-Path $target 'Strings') | Out-Null
+Copy-Item -LiteralPath (Join-Path $source 'Strings' 'InvariantResources.xaml') -Destination (Join-Path $target 'Strings' 'InvariantResources.xaml')
 foreach ($name in $controls) {
     $file = Join-Path $source 'Controls' "$name.xaml"
     if (-not (Test-Path -LiteralPath $file)) { throw "No Fluent control theme $file" }

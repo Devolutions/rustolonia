@@ -174,8 +174,9 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
 
   <!-- Buttons, CheckBox, RadioButton, Separator and ToggleSwitch: Fluent control themes (fluent.rs). -->
 
-  <!-- Text input -->
-  <Style Selector="TextBox, MaskedTextBox">
+  <!-- Text input: TextBox is a Fluent control theme (fluent.rs); MaskedTextBox
+       is still drawn natively. -->
+  <Style Selector="MaskedTextBox">
     <Setter Property="Background" Value="{DynamicResource TextControlBackground}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
@@ -186,15 +187,15 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="CaretBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
-  <Style Selector="TextBox:pointerover, MaskedTextBox:pointerover">
+  <Style Selector="MaskedTextBox:pointerover">
     <Setter Property="Background" Value="{DynamicResource TextControlBackgroundPointerOver}"/>
   </Style>
-  <Style Selector="TextBox:focus, MaskedTextBox:focus">
+  <Style Selector="MaskedTextBox:focus">
     <Setter Property="Background" Value="{DynamicResource TextControlBackgroundFocused}"/>
   </Style>
   <!-- Fluent dims a disabled text box through its brushes, not its opacity;
        the box is drawn natively, so they go on the control itself. -->
-  <Style Selector="TextBox:disabled, MaskedTextBox:disabled">
+  <Style Selector="MaskedTextBox:disabled">
     <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundDisabled}"/>
     <Setter Property="Background" Value="{DynamicResource TextControlBackgroundDisabled}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushDisabled}"/>
@@ -208,35 +209,27 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="MinHeight" Value="32"/>
   </Style>
 
-  <!-- ComboBox -->
-  <Style Selector="ComboBox">
-    <Setter Property="Foreground" Value="{DynamicResource ComboBoxForeground}"/>
-    <Setter Property="Background" Value="{DynamicResource ComboBoxBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="{DynamicResource ComboBoxBorderThemeThickness}"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}"/>
-    <!-- Fluent's ComboBoxPadding; the drop-down glyph has a 32 wide column of its own. -->
-    <Setter Property="Padding" Value="12,5,0,7"/>
-    <Setter Property="MinHeight" Value="32"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="HorizontalAlignment" Value="Left"/>
-    <Setter Property="VerticalAlignment" Value="Top"/>
-  </Style>
-  <Style Selector="ComboBox:pointerover">
-    <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPointerOver}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPointerOver}"/>
-  </Style>
-  <Style Selector="ComboBox:pressed">
-    <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPressed}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPressed}"/>
-  </Style>
-  <Style Selector="ComboBox:disabled">
-    <Setter Property="Foreground" Value="{DynamicResource ComboBoxForegroundDisabled}"/>
-    <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundDisabled}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushDisabled}"/>
+  <!-- ContentControl's default template, which Avalonia sets in code. -->
+  <Style Selector="ContentControl">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter"
+                          Background="{TemplateBinding Background}"
+                          BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
-  <!-- Lists: ListBox and ListBoxItem are Fluent control themes (fluent.rs). -->
+  <!-- Lists: ListBox and ListBoxItem are Fluent control themes (fluent.rs);
+       ComboBox and ComboBoxItem too. -->
   <Style Selector="TreeView">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Template">
@@ -251,19 +244,6 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
         </Border>
       </ControlTemplate>
     </Setter>
-  </Style>
-  <Style Selector="ComboBoxItem">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="11,5,11,7"/>
-    <Setter Property="Margin" Value="5,2"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-  </Style>
-  <Style Selector="ComboBoxItem:pointerover">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="ComboBoxItem:selected">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
   </Style>
   <Style Selector="TreeViewItem">
     <Setter Property="Padding" Value="0,6"/>
@@ -327,19 +307,11 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="CornerRadius" Value="4"/>
   </Style>
 
-  <!-- Range controls -->
+  <!-- Range controls: Slider is a Fluent control theme (fluent.rs). -->
   <Style Selector="ProgressBar">
     <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
     <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
     <Setter Property="MinHeight" Value="4"/>
-  </Style>
-  <Style Selector="Slider">
-    <Setter Property="Foreground" Value="{DynamicResource SliderTrackValueFill}"/>
-    <Setter Property="Background" Value="{DynamicResource SliderTrackFill}"/>
-  </Style>
-  <Style Selector="Slider:disabled">
-    <Setter Property="Foreground" Value="{DynamicResource SliderTrackValueFillDisabled}"/>
-    <Setter Property="Background" Value="{DynamicResource SliderTrackFillDisabled}"/>
   </Style>
 
   <!-- Menus and popups -->

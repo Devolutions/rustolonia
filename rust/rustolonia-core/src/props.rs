@@ -276,6 +276,12 @@ props! {
     OFF_CONTENT = "OffContent": T::Object, false, Def::Str("Off");
     KNOB_TRANSITIONS = "KnobTransitions": T::Object, false, Def::Null;
     RECOGNIZES_ACCESS_KEY = "RecognizesAccessKey": T::Bool, false, Def::Bool(false);
+    THUMB = "Thumb": T::Object, false, Def::Null;
+    DECREASE_BUTTON = "DecreaseButton": T::Object, false, Def::Null;
+    INCREASE_BUTTON = "IncreaseButton": T::Object, false, Def::Null;
+    RESERVED_SPACE = "ReservedSpace": T::Object, false, Def::Null;
+    DATA_VALIDATION_HAS_ERRORS = "DataValidationErrors.HasErrors": T::Bool, false, Def::Bool(false);
+    DATA_VALIDATION_OWNER = "Owner": T::Object, false, Def::Null;
     IS_OPEN = "IsOpen": T::Bool, false, Def::Bool(false);
     PLACEMENT = "Placement": T::Enum(&PLACEMENT_MODE), false, Def::Int(1);
     PLACEMENT_TARGET = "PlacementTarget": T::Object, false, Def::Null;
@@ -432,6 +438,7 @@ props! {
     WRAP_SELECTION = "WrapSelection": T::Bool, false, Def::Bool(false);
     IS_EDITABLE = "IsEditable": T::Bool, false, Def::Bool(false);
     SELECTION_BOX_ITEM_TEMPLATE = "SelectionBoxItemTemplate": T::Template, false, Def::Null;
+    SELECTION_BOX_ITEM = "SelectionBoxItem": T::Object, false, Def::Null;
     // popups and flyouts
     HORIZONTAL_OFFSET = "HorizontalOffset": T::Double, false, Def::F64(0.0);
     VERTICAL_OFFSET = "VerticalOffset": T::Double, false, Def::F64(0.0);

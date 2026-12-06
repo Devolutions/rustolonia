@@ -1065,8 +1065,64 @@ pub fn select_index(ui: &mut Ui, owner: NodeId, index: i64) {
     ui.set_from_ui(owner, p::SELECTED_ITEM, item);
 }
 
+/// Avalonia's `ComboBox.UpdateSelectionBoxItem`: what the template's
+/// selection box shows. An item container shows its content; without a
+/// `SelectionBoxItemTemplate` (which falls back to the item template) a
+/// control shows its text and a data item its `DisplayMemberBinding`.
+fn update_selection_box_item(ui: &mut Ui, combo: NodeId) -> bool {
+    // `SelectionBoxItemTemplate` is coerced to the item template.
+    let item_template = ui.get(combo, p::ITEM_TEMPLATE);
+    let own_template = ui
+        .get_set_value(combo, p::SELECTION_BOX_ITEM_TEMPLATE)
+        .is_some_and(|t| !t.is_null());
+    if !own_template {
+        let current = ui.get(combo, p::SELECTION_BOX_ITEM_TEMPLATE);
+        if !current.same(&item_template) {
+            super::set_template_value(ui, combo, p::SELECTION_BOX_ITEM_TEMPLATE, item_template);
+        }
+    }
+    let template = ui.get(combo, p::SELECTION_BOX_ITEM_TEMPLATE);
+    let mut item = ui.get(combo, p::SELECTED_ITEM);
+    if let Value::Node(n) = item {
+        if ui.exists(n) && crate::types::is_a(ui.node(n).ty, "ContentControl") {
+            item = ui.get(n, p::CONTENT);
+        }
+    }
+    let value = match item {
+        Value::Null => Value::Null,
+        item if !template.is_null() => item,
+        Value::Node(n) if ui.exists(n) => Value::from(text_of(ui, n)),
+        item => {
+            let member = ui.get(combo, p::DISPLAY_MEMBER_BINDING);
+            if member.is_null() {
+                item
+            } else {
+                crate::binding::member_value(ui, &member, &item)
+            }
+        }
+    };
+    if ui.get(combo, p::SELECTION_BOX_ITEM).same(&value) {
+        return false;
+    }
+    ui.set(combo, p::SELECTION_BOX_ITEM, value);
+    true
+}
+
 /// The combo box selection box: shows the selected item (or placeholder).
 pub fn update_combo(ui: &mut Ui, combo: NodeId) -> bool {
+    if ui.node(combo).state.template_root.is_some() {
+        // The Fluent template shows `SelectionBoxItem` and edits `Text`.
+        let mut changed = false;
+        if let Some(old) = ui.node_mut(combo).state.header_child.take() {
+            if ui.exists(old) {
+                ui.detach(old);
+                ui.destroy(old);
+            }
+            ui.node_mut(combo).state.header_key = None;
+            changed = true;
+        }
+        return update_selection_box_item(ui, combo) || changed;
+    }
     if ui.get_bool(combo, p::IS_EDITABLE) {
         return update_editable_combo(ui, combo);
     }

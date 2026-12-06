@@ -280,6 +280,15 @@ pub fn member(ui: &Ui, target: &Value, name: &str) -> Option<Value> {
                 "ActualWidth" => Some(Value::Double(ui.node(*n).bounds.width)),
                 "ActualHeight" => Some(Value::Double(ui.node(*n).bounds.height)),
                 "ItemCount" => Some(Value::Int(crate::controls::items::item_count(ui, *n) as i64)),
+                _ if ui.node(*n).kind == crate::types::Kind::TextBox => {
+                    if let Some(can) = crate::input::text_box_can(ui, *n, name) {
+                        return Some(Value::Bool(can));
+                    }
+                    if let Some(cmd) = crate::input::text_box_method(*n, name) {
+                        return Some(cmd);
+                    }
+                    Some(ui.get(*n, props::find_prop(name)?))
+                }
                 _ => {
                     let prop = props::find_prop(name)?;
                     Some(ui.get(*n, prop))

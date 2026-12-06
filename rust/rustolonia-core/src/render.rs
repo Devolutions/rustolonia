@@ -353,6 +353,18 @@ fn blend_mode(mode: i64) -> tiny_skia::BlendMode {
 /// Fluent's ComboBox `DropDownGlyph` data.
 const COMBO_BOX_GLYPH: &str = "M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z";
 
+/// A tick bar's `ReservedSpace` when its binding gives none: the bounds of
+/// its slider's thumb.
+fn tick_bar_reserved_space(ui: &Ui, id: NodeId) -> Rect {
+    ui.node(id)
+        .templated_parent
+        .and_then(|s| ui.node(s).state.parts.get("PART_Track").copied())
+        .and_then(|t| ui.get(t, p::THUMB).as_node())
+        .filter(|t| ui.exists(*t))
+        .map(|t| ui.node(t).bounds)
+        .unwrap_or_default()
+}
+
 /// `BackgroundSizing` values.
 const BACKGROUND_INNER: i64 = 0;
 const BACKGROUND_OUTER: i64 = 1;
@@ -1055,6 +1067,15 @@ impl Renderer<'_> {
             Kind::ProgressBar => self.draw_progress(id, size, state),
             Kind::Slider => self.draw_slider(id, size, state),
             Kind::ToggleSwitch => self.draw_toggle_switch(id, size, state),
+            Kind::TickBar => self.draw_tick_bar(id, size, state),
+            Kind::TextPresenter => {
+                // Its text box's text, in its own bounds; it reads left to
+                // right in its (mirrored) place.
+                let owner = layout::text_presenter_owner(ui, id);
+                let inner = Rect::from_size(size);
+                let state = &unmirrored(ui, id, state, 0.0, size.width);
+                self.draw_text_box_text(owner, inner, false, state);
+            }
             Kind::ComboBox => {
                 let (bg, bb, bt, cr) = box_props();
                 self.draw_box_sized(size, bg, bb, bt, cr, background_sizing(ui, id), state);
@@ -1419,6 +1440,15 @@ impl Renderer<'_> {
                 self.draw_text(&l, Point::new(inner.x, inset.top), c, state);
             }
         }
+        self.draw_text_box_text(id, inner, true, state);
+    }
+
+    /// A text box's text in `inner`, with its selection, IME composition
+    /// and caret (and its placeholder when `watermark` and it is empty):
+    /// drawn by the text box itself, or by its template's `TextPresenter`.
+    fn draw_text_box_text(&mut self, id: NodeId, inner: Rect, watermark: bool, state: &State) {
+        let ui = self.ui;
+        let focused = ui.has_pseudo(id, pseudo::FOCUS);
         let mut st = state.clone();
         self.push_clip(&mut st, inner, CornerRadius::default());
         let text = display_text(ui, id);
@@ -1431,7 +1461,7 @@ impl Renderer<'_> {
             layout::text_box_line_top(ui, id, inner, layout.line_height)
         };
         let origin = Point::new(inner.x - scroll_x, y0);
-        if text.is_empty() {
+        if watermark && text.is_empty() {
             if let Value::Str(w) = ui.get(id, p::WATERMARK) {
                 let l = text::layout(
                     &w,
@@ -2031,6 +2061,118 @@ impl Renderer<'_> {
             Rect::new(pad.left + row, pad.top + thumb_at, 20.0, thumb)
         };
         self.fill_round(t, 10.0, thumb_fill, state);
+    }
+
+    /// Avalonia's `TickBar.Render`: a full-length tick at each end and
+    /// three-quarter ticks at `Ticks` (or every `TickFrequency`), inset by
+    /// half the `ReservedSpace` (the thumb) at each end.
+    fn draw_tick_bar(&mut self, id: NodeId, size: Size, state: &State) {
+        let ui = self.ui;
+        let Some(fill) = ui.get_brush(id, p::FILL) else {
+            return;
+        };
+        let color = fill.approx_color();
+        let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
+        let reserved = match ui.get(id, p::RESERVED_SPACE) {
+            Value::Rect(r) => r,
+            _ => tick_bar_reserved_space(ui, id),
+        };
+        let r_space = if horizontal {
+            reserved.width
+        } else {
+            reserved.height
+        };
+        let half = r_space * 0.5;
+        let (min, max) = (ui.get_f64(id, p::MINIMUM), ui.get_f64(id, p::MAXIMUM));
+        let range = max - min;
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-10 * a.abs().max(b.abs()).max(1.0);
+        // TickBarPlacement from the shared `Placement` values: Left 3,
+        // Top 4, Right 2, Bottom 1.
+        let placement = ui.get_i64(id, p::PLACEMENT);
+        let along_x = matches!(placement, 1 | 4);
+        let (w, h) = (size.width, size.height);
+        if (along_x && (r_space > w || close(r_space, w)))
+            || (!along_x && (r_space > h || close(r_space, h)))
+        {
+            return;
+        }
+        let (tick_len, mut start, mut end, mut to_physical, extent) = match placement {
+            4 => (
+                -h,
+                (half, h),
+                (half + w - r_space, h),
+                (w - r_space) / range,
+                w - r_space,
+            ),
+            1 => (
+                h,
+                (half, 0.0),
+                (half + w - r_space, 0.0),
+                (w - r_space) / range,
+                w - r_space,
+            ),
+            3 => (
+                -w,
+                (w, h - r_space + half),
+                (w, half),
+                -(h - r_space) / range,
+                h - r_space,
+            ),
+            _ => (
+                w,
+                (0.0, h - r_space + half),
+                (0.0, half),
+                -(h - r_space) / range,
+                h - r_space,
+            ),
+        };
+        let tick_len2 = tick_len * 0.75;
+        if ui.get_bool(id, p::IS_DIRECTION_REVERSED) {
+            to_physical = -to_physical;
+            std::mem::swap(&mut start, &mut end);
+        }
+        let mut interval = ui.get_f64(id, p::TICK_FREQUENCY);
+        if interval > 0.0 {
+            interval = interval.max(range / extent);
+        }
+        let ticks: Vec<f64> = match ui.get(id, p::TICKS) {
+            Value::Any(a) => a.downcast_ref::<Vec<f64>>().cloned().unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        // Pixel-centred one pixel lines, as a 1 wide pen draws them.
+        let mut line = |a: (f64, f64), b: (f64, f64)| {
+            self.stroke_polyline(&[a, b], 1.0, color, state);
+        };
+        let mut at = Vec::new();
+        if !ticks.is_empty() {
+            for t in ticks {
+                if t < min || close(t, min) || t > max || close(t, max) {
+                    continue;
+                }
+                at.push(t - min);
+            }
+        } else if interval > 0.0 {
+            let mut i = interval;
+            while i < range {
+                at.push(i);
+                i += interval;
+            }
+        }
+        if along_x {
+            line(start, (start.0, start.1 + tick_len));
+            line((end.0, start.1), (end.0, start.1 + tick_len));
+            for v in at {
+                let x = v * to_physical + start.0;
+                line((x, start.1), (x, start.1 + tick_len2));
+            }
+        } else {
+            line(start, (start.0 + tick_len, start.1));
+            line((start.0, end.1), (start.0 + tick_len, end.1));
+            for v in at {
+                let y = v * to_physical + start.1;
+                line((start.0, y), (start.0 + tick_len2, y));
+            }
+        }
     }
 
     fn draw_toggle_switch(&mut self, id: NodeId, size: Size, state: &State) {

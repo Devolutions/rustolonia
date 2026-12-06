@@ -101,11 +101,24 @@ fn editable_combo_box_text_and_selection_follow_each_other() {
     with_ui(|ui| ui.set(combo, p::TEXT, Value::str("Twelve")));
     assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), -1);
     settle(w);
-    let editor = with_ui(|ui| ui.node(combo).state.header_child.unwrap());
-    assert_eq!(
-        with_ui(|ui| ui.type_name(editor).to_string()),
-        "TextBox",
-        "an editable combo box edits in a text box"
-    );
+    // The Fluent template edits in its PART_EditableTextBox.
+    let editor = with_ui(|ui| {
+        ui.find_descendant(combo, |ui, n| {
+            ui.get_string(n, p::NAME) == "PART_EditableTextBox"
+        })
+        .unwrap()
+    });
+    assert_eq!(with_ui(|ui| ui.type_name(editor).to_string()), "TextBox");
+    assert!(with_ui(|ui| ui.get_bool(editor, p::IS_VISIBLE)));
     assert_eq!(with_ui(|ui| ui.get_string(editor, p::TEXT)), "Twelve");
+    // Typing there edits the combo box's Text (a two-way TemplateBinding),
+    // which selects the matching item.
+    with_ui(|ui| {
+        rustolonia_core::input::set_focus(ui, Some(editor));
+        rustolonia_core::input::text_box_command(ui, editor, "SelectAll");
+        rustolonia_core::input::text_input(ui, w, "One");
+    });
+    settle(w);
+    assert_eq!(with_ui(|ui| ui.get_string(combo, p::TEXT)), "One");
+    assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), 0);
 }

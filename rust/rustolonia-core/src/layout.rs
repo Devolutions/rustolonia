@@ -119,6 +119,16 @@ pub fn update_layout(ui: &mut Ui, window: NodeId, size: Size) {
     let dirty = ui.layout_dirty || !node.measure_valid || !node.arrange_valid;
     measure(ui, window, size);
     arrange_root(ui, window, Rect::from_size(size));
+    // Bindings that read `Bounds` see the new layout, and lay out again.
+    for _ in 0..3 {
+        if !std::mem::take(&mut ui.bounds_moved) {
+            break;
+        }
+        ui.bindings_dirty = true;
+        crate::binding::update_bindings(ui);
+        measure(ui, window, size);
+        arrange_root(ui, window, Rect::from_size(size));
+    }
     ui.layout_dirty = false;
     if dirty {
         ui.raise_layout_updated(window);
@@ -215,6 +225,11 @@ pub fn floating_placeholder_height(ui: &Ui, id: NodeId, width: f64) -> f64 {
 /// The area of a text box (of `size`) its text is laid out in, below any
 /// floating placeholder.
 pub fn text_box_text_area(ui: &Ui, id: NodeId, size: Size) -> Rect {
+    // A templated text box: where its `PART_TextPresenter` is.
+    if let Some(tp) = text_presenter_of(ui, id) {
+        let (b, own) = (absolute_bounds(ui, tp), absolute_bounds(ui, id));
+        return Rect::new(b.x - own.x, b.y - own.y, b.width, b.height);
+    }
     // Inside the border: `InnerLeftContent`, the padded text, then
     // `InnerRightContent`, as the Fluent template's three columns.
     let (lw, rw) = inner_content_widths(ui, id);
@@ -226,6 +241,34 @@ pub fn text_box_text_area(ui: &Ui, id: NodeId, size: Size) -> Rect {
     inner.y += floating;
     inner.height = (inner.height - floating).max(0.0);
     inner
+}
+
+/// A templated text box's `PART_TextPresenter`.
+pub fn text_presenter_of(ui: &Ui, id: NodeId) -> Option<NodeId> {
+    let st = &ui.node(id).state;
+    st.template_root?;
+    let mine = |n: NodeId| {
+        ui.exists(n) && ui.kind(n) == Kind::TextPresenter && ui.node(n).templated_parent == Some(id)
+    };
+    if let Some(n) = st
+        .parts
+        .get("PART_TextPresenter")
+        .copied()
+        .filter(|n| mine(*n))
+    {
+        return Some(n);
+    }
+    ui.find_descendant(id, |ui, n| {
+        ui.kind(n) == Kind::TextPresenter && ui.node(n).templated_parent == Some(id)
+    })
+}
+
+/// The text box a text presenter shows: its templated parent (or itself).
+pub fn text_presenter_owner(ui: &Ui, id: NodeId) -> NodeId {
+    ui.node(id)
+        .templated_parent
+        .filter(|tp| matches!(ui.kind(*tp), Kind::TextBox))
+        .unwrap_or(id)
 }
 
 /// Where a single line of a text box's text starts vertically in its text
@@ -598,6 +641,17 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             let layout = text_layout(ui, id, inner.width);
             layout.size.inflate(pad)
         }
+        Kind::TextPresenter => {
+            // Avalonia's TextPresenter: its text box's text laid out in the
+            // width offered, at least `MinLines` high.
+            let owner = text_presenter_owner(ui, id);
+            let layout = text_layout(ui, owner, avail.width);
+            let min_lines = ui.get_i64(owner, p::MIN_LINES).max(1) as f64;
+            Size::new(
+                layout.size.width,
+                layout.size.height.max(layout.line_height * min_lines),
+            )
+        }
         Kind::TextBox => {
             let bt = border(ui, id);
             let (left, right) = inner_content(ui, id);
@@ -711,6 +765,19 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             }
         }
         Kind::GridSplitter | Kind::Thumb => Size::default(),
+        Kind::TickBar => Size::default(),
+        Kind::Track => {
+            // Avalonia's Track measures the thumb only; the buttons take
+            // what is left beside it.
+            let mut desired = Size::default();
+            for c in visible_children(ui, id) {
+                let d = measure(ui, c, avail);
+                if ui.get(id, p::THUMB).as_node() == Some(c) {
+                    desired = d;
+                }
+            }
+            desired
+        }
         Kind::ComboBox => {
             // Fluent lays the border over the content (siblings in one Grid):
             // only the padding and the glyph's 32 wide column inset it.
@@ -2978,7 +3045,8 @@ fn arrange_core(ui: &mut Ui, id: NodeId, slot: Rect) {
         Rect::new(round(x), round(y), size.width, size.height)
     };
     let bounds = place(size);
-    let old_size = ui.node(id).bounds.size();
+    let old_bounds = ui.node(id).bounds;
+    let old_size = old_bounds.size();
     {
         let n = ui.node_mut(id);
         n.bounds = bounds;
@@ -2999,6 +3067,9 @@ fn arrange_core(ui: &mut Ui, id: NodeId, slot: Rect) {
     } else {
         bounds
     };
+    if ui.bounds_bindings && old_bounds != bounds {
+        ui.bounds_moved = true;
+    }
     if old_size != bounds.size() {
         ui.raise(id, "SizeChanged", EventArgs::None);
         ui.render_dirty = true;
@@ -3124,6 +3195,85 @@ fn arrange_content(ui: &mut Ui, id: NodeId, size: Size, inset: Thickness) {
     }
 }
 
+/// Avalonia's `Track.ArrangeOverride`: the decrease button, the thumb and
+/// the increase button along the track, split by the value (the maximum at
+/// the start when `IsDirectionReversed`; a vertical track grows upward).
+fn arrange_track(ui: &mut Ui, id: NodeId, size: Size) {
+    let vertical = ui.get_i64(id, p::ORIENTATION) == 1;
+    let reversed = ui.get_bool(id, p::IS_DIRECTION_REVERSED);
+    let part = |prop| ui.get(id, prop).as_node().filter(|n| ui.exists(*n));
+    let (thumb, dec, inc) = (
+        part(p::THUMB),
+        part(p::DECREASE_BUTTON),
+        part(p::INCREASE_BUTTON),
+    );
+    let (dec_len, thumb_len, inc_len) = track_lengths(ui, id, size);
+    let along = |at: f64, len: f64| {
+        if vertical {
+            Rect::new(0.0, at, size.width, len)
+        } else {
+            Rect::new(at, 0.0, len, size.height)
+        }
+    };
+    // The first piece from the left (or the top).
+    let (first, first_len, last) = if vertical == reversed {
+        (dec, dec_len, inc)
+    } else {
+        (inc, inc_len, dec)
+    };
+    let last_len = if vertical == reversed {
+        inc_len
+    } else {
+        dec_len
+    };
+    if let Some(n) = first {
+        arrange(ui, n, along(0.0, first_len));
+    }
+    if let Some(n) = thumb {
+        arrange(ui, n, along(first_len, thumb_len));
+    }
+    if let Some(n) = last {
+        arrange(ui, n, along(first_len + thumb_len, last_len));
+    }
+}
+
+/// Avalonia's `Track.ComputeSliderLengths`: the decrease button, thumb and
+/// increase button lengths of a track `size` long.
+pub fn track_lengths(ui: &Ui, id: NodeId, size: Size) -> (f64, f64, f64) {
+    let vertical = ui.get_i64(id, p::ORIENTATION) == 1;
+    let min = ui.get_f64(id, p::MINIMUM);
+    let range = (ui.get_f64(id, p::MAXIMUM) - min).max(0.0);
+    let offset = range.min(ui.get_f64(id, p::VALUE) - min);
+    let track = if vertical { size.height } else { size.width };
+    let thumb = ui
+        .get(id, p::THUMB)
+        .as_node()
+        .filter(|n| ui.exists(*n))
+        .map(|n| {
+            let d = ui.node(n).desired;
+            if vertical {
+                d.height
+            } else {
+                d.width
+            }
+        })
+        .unwrap_or(0.0);
+    let coerce = |len: f64, max: f64| {
+        if len < 0.0 {
+            0.0
+        } else if len > max || len.is_nan() {
+            max
+        } else {
+            len
+        }
+    };
+    let thumb = coerce(thumb, track);
+    let remaining = track - thumb;
+    let dec = coerce(remaining * offset / range, remaining);
+    let inc = coerce(remaining - dec, remaining);
+    (dec, thumb, inc)
+}
+
 fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
     let kind = ui.kind(id);
     // Shape.ArrangeOverride: no geometry, no size.
@@ -3139,6 +3289,7 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
         Kind::SplitView => {
             split_view(ui, id, size, true);
         }
+        Kind::Track => arrange_track(ui, id, size),
         Kind::Panel if carousel_panel(ui, id).is_some() => {
             // `Carousel.ViewportFraction`: pages of `fraction` of the width,
             // the selected one centred (VirtualizingCarouselPanel).

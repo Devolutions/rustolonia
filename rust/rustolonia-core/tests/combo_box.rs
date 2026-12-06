@@ -3,11 +3,11 @@
 
 use rustolonia_core::controls::items;
 use rustolonia_core::data::VecList;
-use rustolonia_core::geom::Size;
+use rustolonia_core::geom::{Point, Size};
 use rustolonia_core::props::p;
 use rustolonia_core::tree::{flush_effects, with_ui, NodeId};
 use rustolonia_core::xaml::{self, NoHooks, XamlContext};
-use rustolonia_core::{anim, controls, layout, Value};
+use rustolonia_core::{anim, controls, input, layout, Value};
 use std::rc::Rc;
 
 const NS: &str = r#"xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml""#;
@@ -39,9 +39,15 @@ fn settle(window: NodeId) {
     flush_effects();
 }
 
+/// The text of the Fluent template's selection box.
 fn shown(combo: NodeId) -> String {
     with_ui(|ui| {
-        let header = ui.node(combo).state.header_child.expect("selection box");
+        let header = ui
+            .find_descendant(combo, |ui, n| {
+                ui.type_name(n) == "ContentControl"
+                    && ui.get_string(n, p::NAME) == "ContentPresenter"
+            })
+            .expect("selection box");
         items::text_of(ui, header)
     })
 }
@@ -75,4 +81,72 @@ fn selection_box_shows_control_content_of_a_refilled_list() {
         settle(w);
         assert_eq!(shown(combo), format!("Two{round}"));
     }
+}
+
+/// The open drop-down: the overlay's last popup root.
+fn drop_down(w: NodeId) -> Option<NodeId> {
+    with_ui(|ui| {
+        let overlay = controls::overlay_of(ui, w)?;
+        ui.children(overlay).last().copied()
+    })
+}
+
+fn open(combo: NodeId) -> bool {
+    with_ui(|ui| ui.get_bool(combo, p::IS_DROP_DOWN_OPEN))
+}
+
+fn centre(n: NodeId) -> Point {
+    let r = with_ui(|ui| layout::absolute_bounds(ui, n));
+    Point::new(r.x + r.width / 2.0, r.y + r.height / 2.0)
+}
+
+fn click(w: NodeId, at: Point) {
+    with_ui(|ui| {
+        input::pointer_pressed(ui, w, at, 0, 0, 1);
+        input::pointer_released(ui, w, at, 0, 0);
+    });
+    settle(w);
+}
+
+#[test]
+fn the_template_opens_selects_and_closes() {
+    let w = load(
+        r#"<ComboBox Name="C" Width="200" PlaceholderText="Pick one">
+             <ComboBoxItem Name="A">Alpha</ComboBoxItem>
+             <ComboBoxItem Name="B">Beta</ComboBoxItem>
+           </ComboBox>"#,
+    );
+    settle(w);
+    let combo = with_ui(|ui| ui.find_name(w, "C").unwrap());
+    // Nothing selected: the placeholder shows.
+    let placeholder = with_ui(|ui| {
+        ui.find_descendant(combo, |ui, n| {
+            ui.get_string(n, p::NAME) == "PlaceholderTextBlock"
+        })
+        .unwrap()
+    });
+    assert!(with_ui(|ui| ui.get_bool(placeholder, p::IS_VISIBLE)));
+    assert_eq!(
+        with_ui(|ui| ui.get_string(placeholder, p::TEXT)),
+        "Pick one"
+    );
+    // A click on the box opens the template's popup.
+    click(w, centre(combo));
+    assert!(open(combo));
+    let root = drop_down(w).expect("drop-down");
+    let beta = with_ui(|ui| ui.find_name(w, "B").unwrap());
+    assert!(with_ui(|ui| ui.is_ancestor_or_self(root, beta)));
+    // Picking an item selects it and closes the drop-down.
+    click(w, centre(beta));
+    assert!(!open(combo));
+    assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), 1);
+    assert_eq!(shown(combo), "Beta");
+    assert!(!with_ui(|ui| ui.get_bool(placeholder, p::IS_VISIBLE)));
+    // Light dismiss closes it, and it opens again after.
+    click(w, centre(combo));
+    assert!(open(combo));
+    click(w, Point::new(700.0, 500.0));
+    assert!(!open(combo), "light dismiss writes back IsDropDownOpen");
+    click(w, centre(combo));
+    assert!(open(combo));
 }

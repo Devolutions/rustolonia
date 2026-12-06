@@ -2,7 +2,7 @@
 //! `fluent/` by `rust/sync-fluent-theme.ps1`), so the Rust core styles,
 //! templates and lays out controls the way the .NET core does.
 //!
-//! The resource dictionaries (palette, brushes, sizes) all load. Control
+//! The resource dictionaries (palette, brushes, sizes, strings) all load. Control
 //! themes load for the controls in [`CONTROLS`]; the others keep the
 //! hand-written templates of `theme.rs` and `theme_controls.rs` until the
 //! core supports what their Fluent templates need.
@@ -15,8 +15,13 @@ use crate::xaml::{self, XamlContext};
 use std::cell::RefCell;
 use std::rc::Rc;
 
-/// Palette, shared resources and control resources, in Avalonia's order.
+/// Palette, shared resources, control resources and strings, in Avalonia's
+/// order.
 const RESOURCES: &[(&str, &str)] = &[
+    (
+        "InvariantResources",
+        include_str!("../fluent/Strings/InvariantResources.xaml"),
+    ),
     (
         "BaseColorsPalette",
         include_str!("../fluent/Accents/BaseColorsPalette.xaml"),
@@ -77,6 +82,36 @@ const CONTROLS: &[(&str, &str, &[&str])] = &[
         "ToggleSwitch",
         include_str!("../fluent/Controls/ToggleSwitch.xaml"),
         &["ToggleSwitch"],
+    ),
+    (
+        "DataValidationErrors",
+        include_str!("../fluent/Controls/DataValidationErrors.xaml"),
+        &["DataValidationErrors"],
+    ),
+    (
+        "Slider",
+        include_str!("../fluent/Controls/Slider.xaml"),
+        &["Slider"],
+    ),
+    (
+        "TextBox",
+        include_str!("../fluent/Controls/TextBox.xaml"),
+        &["TextBox"],
+    ),
+    (
+        "PathIcon",
+        include_str!("../fluent/Controls/PathIcon.xaml"),
+        &["PathIcon"],
+    ),
+    (
+        "ComboBox",
+        include_str!("../fluent/Controls/ComboBox.xaml"),
+        &["ComboBox"],
+    ),
+    (
+        "ComboBoxItem",
+        include_str!("../fluent/Controls/ComboBoxItem.xaml"),
+        &["ComboBoxItem"],
     ),
 ];
 

@@ -179,7 +179,7 @@ pub fn avalonia_pseudo_classes(ui: &Ui, id: NodeId) -> Vec<&'static str> {
         };
         push(flyout_open, ":flyout-open");
     }
-    if is("Button") || is("ComboBox") || is("Thumb") || is("SplitButton") {
+    if is("Button") || is("ComboBox") || is("Thumb") || is("SplitButton") || is("Slider") {
         push(ui.has_pseudo(id, pseudo::PRESSED), ":pressed");
     }
     // `InputElement`'s.

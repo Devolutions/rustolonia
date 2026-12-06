@@ -91,6 +91,13 @@ pub enum Kind {
     /// A document inline (`Run`, `Span`, `LineBreak`, ...): not a visual,
     /// it lives in a `TextBlock`'s `Inlines`.
     Inline,
+    /// `Track`: lays out a range control's decrease button, thumb and increase
+    /// button by its value.
+    Track,
+    /// `TickBar`: draws a slider's ticks.
+    TickBar,
+    /// `TextPresenter`: draws its text box's text, selection and caret.
+    TextPresenter,
 }
 
 #[derive(Debug)]
@@ -199,8 +206,14 @@ types! {
     "ToggleSwitch": Some("ToggleButton") => ToggleSwitch,
     "GridSplitter": Some("Thumb") => GridSplitter,
     "Thumb": Some("TemplatedControl") => Thumb,
+    "Track": Some("Control") => Track,
+    "TickBar": Some("Control") => TickBar,
+    "TextPresenter": Some("Control") => TextPresenter,
+    "DataValidationErrors": Some("ContentControl") => ContentControl,
     "Viewbox": Some("Control") => Viewbox,
     "LayoutTransformControl": Some("Decorator") => LayoutTransform,
+    // Avalonia's internal Viewbox child, which the Viewbox scales.
+    "ViewboxContainer": Some("Control") => Decorator,
     "ToolTip": Some("ContentControl") => ToolTip,
     "Popup": Some("Control") => Popup,
     "ContextMenu": Some("MenuBase") => ContextMenu,

@@ -61,6 +61,9 @@ pub struct Slot {
     pub binding: Option<Rc<Binding>>,
     /// Template binding: the templated parent's property feeding the `Template` layer.
     pub template_binding: Option<Prop>,
+    /// `{TemplateBinding ..., Mode=TwoWay}`: a UI-side change goes to the
+    /// templated parent's property instead of overriding it here.
+    pub template_two_way: bool,
     /// Value last written by the binding (to detect UI-side edits).
     pub binding_value: Option<Value>,
 }
@@ -328,6 +331,11 @@ pub struct Ui {
     next_handler: u64,
     pub any_style_dirty: bool,
     pub bindings_dirty: bool,
+    /// Some binding reads a `Bounds` (as a combo box's popup takes the box's
+    /// width): layout then re-evaluates bindings when bounds change.
+    pub bounds_bindings: bool,
+    /// Bounds changed during this layout pass while `bounds_bindings`.
+    pub bounds_moved: bool,
     pub last_data_epoch: u64,
     pub render_dirty: bool,
     pub layout_dirty: bool,
@@ -463,6 +471,8 @@ impl Ui {
             next_handler: 1,
             any_style_dirty: true,
             bindings_dirty: true,
+            bounds_bindings: false,
+            bounds_moved: false,
             last_data_epoch: 0,
             render_dirty: true,
             layout_dirty: true,
@@ -1081,6 +1091,18 @@ impl Ui {
     /// Sets the local value as a user edit: also writes through a two-way binding.
     pub fn set_from_ui(&mut self, id: NodeId, prop: Prop, value: impl Into<Value>) {
         let value = value.into();
+        let two_way = self.try_node(id).and_then(|n| {
+            let slot = n.slots.get(&prop)?;
+            let local = slot.values[Layer::Local as usize].is_some() || slot.binding.is_some();
+            let tp = n.templated_parent.filter(|tp| self.exists(*tp));
+            (slot.template_two_way && !local)
+                .then_some(())
+                .and(tp.zip(slot.template_binding))
+        });
+        if let Some((tp, source)) = two_way {
+            self.set_from_ui(tp, source, value);
+            return;
+        }
         self.set_layer(id, prop, Layer::Local, Some(value.clone()));
         crate::binding::write_back(self, id, prop, value);
     }
@@ -1124,12 +1146,22 @@ impl Ui {
     }
 
     pub fn set_template_binding(&mut self, id: NodeId, prop: Prop, source: Prop) {
+        self.set_template_binding_mode(id, prop, source, false);
+    }
+
+    /// A template binding; `two_way` sends UI-side changes back to the
+    /// templated parent (`Mode=TwoWay`).
+    pub fn set_template_binding_mode(
+        &mut self,
+        id: NodeId,
+        prop: Prop,
+        source: Prop,
+        two_way: bool,
+    ) {
         let old = self.get(id, prop);
-        self.node_mut(id)
-            .slots
-            .entry(prop)
-            .or_default()
-            .template_binding = Some(source);
+        let slot = self.node_mut(id).slots.entry(prop).or_default();
+        slot.template_binding = Some(source);
+        slot.template_two_way = two_way;
         let new = self.get(id, prop);
         if !old.same(&new) {
             self.on_changed(id, prop, old, new);
@@ -1139,6 +1171,14 @@ impl Ui {
     pub fn set_binding(&mut self, id: NodeId, prop: Prop, binding: Rc<Binding>) {
         if !self.exists(id) {
             return;
+        }
+        if binding
+            .path
+            .segments
+            .first()
+            .is_some_and(|s| matches!(s, crate::binding::Segment::Member(m) if &**m == "Bounds"))
+        {
+            self.bounds_bindings = true;
         }
         let slot = self.node_mut(id).slots.entry(prop).or_default();
         slot.binding = Some(binding);

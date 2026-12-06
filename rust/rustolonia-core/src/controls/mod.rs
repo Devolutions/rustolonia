@@ -51,15 +51,29 @@ pub fn on_created(ui: &mut Ui, id: NodeId) {
         };
         ui.node_mut(id).pseudo |= bit;
     }
-    if matches!(kind, Kind::TextBox) {
+    if matches!(kind, Kind::TextBox) || content_control_with_empty(ui, id) {
         ui.node_mut(id).pseudo |= pseudo::EMPTY;
     }
 }
 
+/// Content controls and presenters Avalonia gives `:empty` while they have
+/// no content (`CommandBar` has none; `TransitioningContentControl` keeps
+/// its own).
+fn content_control_with_empty(ui: &Ui, id: NodeId) -> bool {
+    let ty = ui.node(id).ty;
+    crate::types::is_a(ty, "ContentPresenter")
+        || crate::types::is_a(ty, "ContentControl")
+            && !crate::types::is_a(ty, "CommandBar")
+            && !crate::types::is_a(ty, "TransitioningContentControl")
+}
+
 /// The controls Avalonia gives `:horizontal` or `:vertical` (ScrollBar,
-/// Slider, ProgressBar; panels have none).
+/// Slider, ProgressBar, Track; panels have none).
 fn has_orientation_pseudo_classes(kind: Kind) -> bool {
-    matches!(kind, Kind::ScrollBar | Kind::Slider | Kind::ProgressBar)
+    matches!(
+        kind,
+        Kind::ScrollBar | Kind::Slider | Kind::ProgressBar | Kind::Track
+    )
 }
 
 /// Per-type default values (Avalonia's `OverrideDefaultValue`) for types
@@ -124,6 +138,8 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
         p::ORIENTATION => match kind {
             Kind::WrapPanel
             | Kind::Slider
+            | Kind::Track
+            | Kind::TickBar
             | Kind::ProgressBar
             | Kind::ScrollBar
             | Kind::Menu
@@ -141,7 +157,9 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
             _ => return None,
         },
         p::MAXIMUM => match kind {
-            Kind::ProgressBar | Kind::Slider | Kind::ScrollBar => Value::Double(100.0),
+            Kind::ProgressBar | Kind::Slider | Kind::ScrollBar | Kind::Track | Kind::TickBar => {
+                Value::Double(100.0)
+            }
             Kind::NumericUpDown => Value::Double(DECIMAL_MAX),
             _ => return None,
         },
@@ -318,6 +336,8 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
                 items::apply_indicator_template(ui, id, c);
             }
         }
+        // A new control theme restyles the control and its template.
+        p::THEME => ui.mark_subtree_style_dirty(id),
         p::RECOGNIZES_ACCESS_KEY if kind == Kind::ContentPresenter => {
             // A generated text child is a TextBlock or an AccessText: build
             // it again rather than reuse it with new text.
@@ -381,6 +401,9 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
             ui.set_pseudo(id, pseudo::VERTICAL, !horizontal);
         }
         p::IS_READ_ONLY => ui.set_pseudo(id, pseudo::READONLY, new.is_truthy()),
+        p::CONTENT if content_control_with_empty(ui, id) => {
+            ui.set_pseudo(id, pseudo::EMPTY, new.is_null())
+        }
         p::TEXT if kind == Kind::TextBox => {
             let len = new.as_str().map(|s| s.chars().count()).unwrap_or(0);
             ui.set_pseudo(id, pseudo::EMPTY, len == 0);
@@ -692,18 +715,30 @@ fn reconcile_node(ui: &mut Ui, id: NodeId) -> bool {
         changed |= ensure_overlay(ui, id);
         changed |= chrome::sync(ui, id);
     }
-    // Control template.
-    if kind.is_templated() || crate::types::is_dynamic(ui.type_name(id)) {
+    // Control template: Avalonia applies it when the control is first
+    // measured, which a hidden control is not.
+    if (kind.is_templated() || crate::types::is_dynamic(ui.type_name(id)))
+        && !awaits_first_measure(ui, id)
+    {
         changed |= apply_template(ui, id);
     }
     let has_template = ui.node(id).state.template_root.is_some();
+    // `DataValidationErrors.Owner`: the control whose template holds it.
+    if kind == Kind::ContentControl && ui.get(id, p::DATA_VALIDATION_OWNER).is_null() {
+        if let Some(tp) = ui.node(id).templated_parent {
+            if ui.type_name(id) == "DataValidationErrors" {
+                ui.set(id, p::DATA_VALIDATION_OWNER, Value::Node(tp));
+                changed = true;
+            }
+        }
+    }
     match kind {
         Kind::ContentPresenter => {
             changed |= update_presenter(ui, id, p::CONTENT, p::CONTENT_TEMPLATE, false)
         }
-        Kind::Border | Kind::Decorator | Kind::Viewbox | Kind::LayoutTransform => {
-            changed |= update_child(ui, id)
-        }
+        Kind::Viewbox => changed |= update_viewbox(ui, id),
+        Kind::Border | Kind::Decorator | Kind::LayoutTransform => changed |= update_child(ui, id),
+        Kind::Track => changed |= update_track(ui, id),
         Kind::ItemsPresenter => changed |= items::update_items_presenter(ui, id),
         Kind::TableView => changed |= table::update_table(ui, id),
         Kind::TableViewRow => changed |= table::update_row(ui, id),
@@ -803,6 +838,24 @@ fn template_ptr(t: &Rc<Template>) -> usize {
 }
 
 /// Builds or replaces the control template.
+/// A control with a template not applied yet that is hidden, itself or by
+/// an ancestor: Avalonia templates it once it shows.
+fn awaits_first_measure(ui: &Ui, id: NodeId) -> bool {
+    if ui.node(id).state.template_root.is_some()
+        || !matches!(ui.get(id, p::TEMPLATE), Value::Template(_))
+    {
+        return false;
+    }
+    let mut cur = Some(id);
+    while let Some(c) = cur {
+        if !ui.get_bool(c, p::IS_VISIBLE) {
+            return true;
+        }
+        cur = ui.parent(c);
+    }
+    false
+}
+
 fn apply_template(ui: &mut Ui, id: NodeId) -> bool {
     let template = match ui.get(id, p::TEMPLATE) {
         Value::Template(t) if t.kind() == TemplateKind::Control => Some(t),
@@ -869,6 +922,16 @@ fn apply_template(ui: &mut Ui, id: NodeId) -> bool {
             }
         }
         stack.extend(ui.node(n).children.iter().copied());
+        // A track's parts are its children only once it reconciles.
+        if ui.kind(n) == Kind::Track {
+            for prop in [p::DECREASE_BUTTON, p::INCREASE_BUTTON, p::THUMB] {
+                if let Some(part) = ui.get(n, prop).as_node() {
+                    if ui.parent(part).is_none() {
+                        stack.push(part);
+                    }
+                }
+            }
+        }
         // A popup's child lives outside the tree until it opens.
         if ui.kind(n) == Kind::Popup {
             if let Some(child) = ui.get(n, p::CHILD).as_node() {
@@ -946,6 +1009,61 @@ fn release_owned_nodes(ui: &mut Ui, owner: NodeId, root: NodeId) {
 }
 
 /// Decorator `Child`.
+/// A `Track`'s children: its `DecreaseButton`, `IncreaseButton` and
+/// `Thumb`, in Avalonia's order.
+fn update_track(ui: &mut Ui, id: NodeId) -> bool {
+    let wanted: Vec<NodeId> = [p::DECREASE_BUTTON, p::INCREASE_BUTTON, p::THUMB]
+        .into_iter()
+        .filter_map(|prop| ui.get(id, prop).as_node())
+        .filter(|n| ui.exists(*n))
+        .collect();
+    if ui.children(id) == wanted.as_slice() {
+        return false;
+    }
+    for c in ui.children(id).to_vec() {
+        ui.detach(c);
+    }
+    for c in wanted {
+        if ui.parent(c).is_some() {
+            ui.detach(c);
+        }
+        ui.node_mut(c).logical_parent = Some(id);
+        ui.add_child(id, c);
+    }
+    true
+}
+
+/// A Viewbox holds its child in Avalonia's internal `ViewboxContainer`,
+/// which takes the child's natural size and is what the Viewbox scales.
+fn update_viewbox(ui: &mut Ui, id: NodeId) -> bool {
+    let mut changed = false;
+    let container = match ui.node(id).state.panel.filter(|c| ui.exists(*c)) {
+        Some(c) => c,
+        None => {
+            let c = ui.create("ViewboxContainer");
+            ui.node_mut(c).logical_parent = Some(id);
+            ui.node_mut(c).templated_parent = ui.node(id).templated_parent;
+            ui.node_mut(id).state.panel = Some(c);
+            c
+        }
+    };
+    if ui.parent(container) != Some(id) {
+        ui.add_child(id, container);
+        changed = true;
+    }
+    let child = ui.get(id, p::CHILD);
+    if !ui.get(container, p::CHILD).same(&child) {
+        if let Value::Node(c) = child {
+            if ui.exists(c) && ui.node(c).logical_parent.is_none() {
+                ui.node_mut(c).logical_parent = Some(id);
+            }
+        }
+        ui.set(container, p::CHILD, child);
+        changed = true;
+    }
+    changed
+}
+
 fn update_child(ui: &mut Ui, id: NodeId) -> bool {
     let child = ui.get(id, p::CHILD).as_node();
     let current = ui.node(id).state.content_child;
@@ -1363,7 +1481,10 @@ fn update_header(ui: &mut Ui, id: NodeId) -> bool {
 pub fn update_popup(ui: &mut Ui, id: NodeId) -> bool {
     let kind = ui.kind(id);
     let want_open = match kind {
-        Kind::ComboBox => ui.get_bool(id, p::IS_DROP_DOWN_OPEN),
+        // A templated combo box opens its template's `PART_Popup`.
+        Kind::ComboBox => {
+            ui.node(id).state.template_root.is_none() && ui.get_bool(id, p::IS_DROP_DOWN_OPEN)
+        }
         Kind::MenuItem => ui.get_bool(id, p::IS_SUB_MENU_OPEN) && items::item_count(ui, id) > 0,
         Kind::Popup | Kind::ContextMenu | Kind::ToolTip | Kind::Flyout => {
             ui.get_bool(id, p::IS_OPEN)
@@ -1451,6 +1572,9 @@ fn create_popup_root(ui: &mut Ui, owner: NodeId) -> Option<NodeId> {
                 for c in classes {
                     ui.add_class(root, &c);
                 }
+            } else if kind == Kind::Popup && ui.node(owner).templated_parent.is_some() {
+                // A Fluent template's popup draws its own chrome.
+                ui.add_class(root, "bare");
             } else {
                 ui.add_class(root, "flyout");
             }

@@ -489,6 +489,9 @@ fn compute_pseudo_usage(ui: &mut Ui) {
         if let Some(s) = &ui.node(id).styles {
             all.extend(s.borrow().items.iter().cloned());
         }
+        if let Some(t) = explicit_theme(ui, id) {
+            all.extend(t.borrow().items.iter().cloned());
+        }
     }
     let mut names: Vec<(Rc<str>, bool)> = Vec::new();
     for style in &all {
@@ -525,19 +528,48 @@ fn style_scopes(ui: &Ui, id: NodeId) -> Vec<(Rc<std::cell::RefCell<Styles>>, boo
         cur = ui.logical_parent(c).or_else(|| ui.inheritance_parent(c));
     }
     chain.push((ui.app_styles.clone(), false));
-    chain.push((ui.theme_styles.clone(), true));
+    // `Theme`: a control's own control theme replaces the implicit ones
+    // (by type); its template parts see their templated parent's too.
+    let mut themes = Vec::new();
+    let mut cur = Some(id);
+    while let Some(c) = cur {
+        if let Some(t) = explicit_theme(ui, c) {
+            themes.push(t);
+        }
+        cur = ui.try_node(c).and_then(|n| n.templated_parent);
+    }
+    themes.push(ui.theme_styles.clone());
+    for t in themes {
+        chain.push((t, true));
+    }
     chain.reverse();
     chain
+}
+
+/// A control's `Theme`, when set to a control theme.
+fn explicit_theme(ui: &Ui, id: NodeId) -> Option<Rc<std::cell::RefCell<Styles>>> {
+    ui.try_node(id)?;
+    match ui.get(id, props::p::THEME) {
+        Value::Any(a) => a.downcast::<std::cell::RefCell<Styles>>().ok(),
+        _ => None,
+    }
 }
 
 pub fn apply_styles(ui: &mut Ui, id: NodeId) {
     let mut style_values: HashMap<Prop, (Layer, SetterValue)> = HashMap::new();
     let mut animations: Vec<Rc<crate::anim::Animation>> = Vec::new();
+    // With its own `Theme`, the implicit theme of the control's type does
+    // not apply to it (its rules about other elements still do).
+    let own_theme = explicit_theme(ui, id).is_some();
     for (styles, is_theme) in style_scopes(ui, id) {
+        let implicit = own_theme && Rc::ptr_eq(&styles, &ui.theme_styles);
         let styles = styles.borrow();
         for style in &styles.items {
             let theme = is_theme || style.is_theme;
             for sel in &style.selectors {
+                if implicit && style.is_theme && sel.parts.len() == 1 {
+                    continue;
+                }
                 if matches(ui, id, sel, theme) {
                     animations.extend(style.animations.iter().cloned());
                     let layer = if sel.has_activator() {

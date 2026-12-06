@@ -1010,6 +1010,11 @@ impl<'a> Loader<'a> {
             if let Some(c) = children.into_iter().next() {
                 self.ui.set(node, p::CHILD, c);
             }
+        } else if kind == Kind::Track {
+            // `Track`'s content is its `Thumb`.
+            if let Some(c) = children.into_iter().next() {
+                self.ui.set(node, p::THUMB, c);
+            }
         } else if let Some(c) = children.into_iter().next() {
             if let Value::Node(n) = c {
                 self.ui.node_mut(n).logical_parent = Some(node);
@@ -1298,7 +1303,8 @@ impl<'a> Loader<'a> {
                     b.layer = Layer::Template;
                     self.ui.set_binding(node, prop, Rc::new(b));
                 } else {
-                    self.ui.set_template_binding(node, prop, src);
+                    let two_way = m.get("Mode").and_then(MArg::as_str) == Some("TwoWay");
+                    self.ui.set_template_binding_mode(node, prop, src, two_way);
                 }
             }
             "StaticResource" | "DynamicResource" => {
@@ -1358,22 +1364,15 @@ impl<'a> Loader<'a> {
                 .map(|t| Value::str(strip_type_markup(t))),
             "x:True" => Some(Value::Bool(true)),
             "x:False" => Some(Value::Bool(false)),
-            "OnPlatform" | "OnFormFactor" => {
-                let pick = m
-                    .get(platform_key())
-                    .or(m.get("Desktop"))
-                    .or(m.get("Default"))
-                    .or(m.first());
-                match pick {
-                    Some(MArg::Str(s)) => Some(props::coerce(prop, Value::str(s))),
-                    Some(MArg::Ext(inner)) => {
-                        let inner = (**inner).clone();
-                        self.apply_markup(node, prop, &inner)?;
-                        None
-                    }
-                    None => None,
+            "OnPlatform" | "OnFormFactor" => match platform_pick(m) {
+                Some(MArg::Str(s)) => Some(props::coerce(prop, Value::str(s))),
+                Some(MArg::Ext(inner)) => {
+                    let inner = (**inner).clone();
+                    self.apply_markup(node, prop, &inner)?;
+                    None
                 }
-            }
+                None => None,
+            },
             _ => {
                 let hooks = self.ctx.hooks.clone();
                 let v = hooks.markup_extension(self.ui, node, prop, m);
@@ -1394,6 +1393,21 @@ impl<'a> Loader<'a> {
             "Double.NaN" => return Value::Double(f64::NAN),
             "Double.PositiveInfinity" => return Value::Double(f64::INFINITY),
             "String.Empty" => return Value::str(""),
+            // The platform's hotkeys, which Avalonia reads from
+            // PlatformHotkeyConfiguration.
+            "TextBox.CutGesture" | "TextBox.CopyGesture" | "TextBox.PasteGesture" => {
+                let key = match simple {
+                    "TextBox.CutGesture" => 'X',
+                    "TextBox.CopyGesture" => 'C',
+                    _ => 'V',
+                };
+                let modifier = if cfg!(target_os = "macos") {
+                    "Cmd"
+                } else {
+                    "Ctrl"
+                };
+                return Value::str(format!("{modifier}+{key}"));
+            }
             "Colors.Transparent" | "Brushes.Transparent" => {
                 return Value::Brush(Brush::solid(Color::TRANSPARENT))
             }
@@ -1817,23 +1831,39 @@ impl<'a> Loader<'a> {
         let prop = props::prop(prop_name);
         let value = if let Some(raw) = el.attr("Value") {
             if is_markup(raw) {
-                let m = parse_markup(raw).ok_or("bad setter markup")?;
-                match m.name.as_str() {
-                    "StaticResource" | "DynamicResource" => SetterValue::Resource {
-                        key: Rc::from(m.first().and_then(MArg::as_str).unwrap_or("")),
-                    },
-                    "Binding" | "CompiledBinding" | "ReflectionBinding" => {
-                        SetterValue::Binding(Rc::new(build_binding(&m, Some(self))?))
+                let mut m = parse_markup(raw).ok_or("bad setter markup")?;
+                // A setter takes the branch for this platform as its value.
+                let mut picked = None;
+                while matches!(m.name.as_str(), "OnPlatform" | "OnFormFactor") {
+                    match platform_pick(&m) {
+                        Some(MArg::Ext(inner)) => m = (**inner).clone(),
+                        Some(MArg::Str(s)) => {
+                            picked = Some(SetterValue::Raw(Rc::from(s.as_str())));
+                            break;
+                        }
+                        None => return Ok(None),
                     }
-                    "x:Null" => SetterValue::Value(Value::Null),
-                    "x:Static" => SetterValue::Value(
-                        self.static_member(m.first().and_then(MArg::as_str).unwrap_or("")),
-                    ),
-                    _ => {
-                        let dummy = owner.unwrap_or_else(|| self.ui.create("Control"));
-                        match self.evaluate_markup_value(dummy, prop, &m)? {
-                            Some(v) => SetterValue::Value(v),
-                            None => return Ok(None),
+                }
+                if let Some(v) = picked {
+                    v
+                } else {
+                    match m.name.as_str() {
+                        "StaticResource" | "DynamicResource" => SetterValue::Resource {
+                            key: Rc::from(m.first().and_then(MArg::as_str).unwrap_or("")),
+                        },
+                        "Binding" | "CompiledBinding" | "ReflectionBinding" => {
+                            SetterValue::Binding(Rc::new(build_binding(&m, Some(self))?))
+                        }
+                        "x:Null" => SetterValue::Value(Value::Null),
+                        "x:Static" => SetterValue::Value(
+                            self.static_member(m.first().and_then(MArg::as_str).unwrap_or("")),
+                        ),
+                        _ => {
+                            let dummy = owner.unwrap_or_else(|| self.ui.create("Control"));
+                            match self.evaluate_markup_value(dummy, prop, &m)? {
+                                Some(v) => SetterValue::Value(v),
+                                None => return Ok(None),
+                            }
                         }
                     }
                 }
@@ -2100,6 +2130,15 @@ fn platform_key() -> &'static str {
     } else {
         "Linux"
     }
+}
+
+/// The argument `{OnPlatform}` or `{OnFormFactor}` picks here: this
+/// platform's, the desktop's, or the default.
+fn platform_pick(m: &Markup) -> Option<&MArg> {
+    m.get(platform_key())
+        .or(m.get("Desktop"))
+        .or(m.get("Default"))
+        .or(m.first())
 }
 
 fn is_inline(name: &str) -> bool {
