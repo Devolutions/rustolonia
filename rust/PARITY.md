@@ -197,7 +197,12 @@ The comparison:
   `classes`, `pseudo` (ignoring `:pointerover` and focus) and `text`;
 - charges each differing pixel (largest channel difference above 24 over
   white) to the deepest reference visual covering it, and reports `pixels`
-  per visual, heaviest first.
+  per visual, heaviest first. The note says whether moving the Rust capture
+  by up to 3 px makes the visual match (`shifting Rust by (dx, dy) px leaves
+  N`: a placement difference, look at layout rounding or alignment) or not
+  (`no shift matches better`: a drawing difference), and how many of the
+  pixels differ in luminance rather than only in colour. The crops stack .NET,
+  Rust and the difference vertically when the visual is wider than tall.
 
 Findings have stable ids (`scene|category|path`). `rust/parity-scenes/baseline.json`
 lists the known ones; the report marks new findings and lists those fixed since
@@ -232,9 +237,12 @@ Keep a scene focused on one area so its findings stay readable.
   every construct: `TextTrimming` values (no string converter for
   `AvnTextTrimming`), the `x:Null` markup extension, and
   `FontWeight="SemiBold"` (the Rust enum names it `DemiBold`).
-- Text rendering uses different font rasterizers, so glyph edges always
-  differ by a few pixels; a `pixels` finding on a TextBlock matters when its
-  `size` or `position` differs too, or when most of its area differs.
+- Text rendering uses different font rasterizers: on Windows the .NET core
+  draws ClearType (DirectWrite, coloured fringes) and the Rust core grayscale
+  antialiasing, so glyph edges always differ and a TextBlock can show 20% of
+  its area differing with nothing misplaced. A `pixels` finding on text
+  matters when its `size` or `position` differs too, or when a shift matches
+  better.
 - Events are subscribed to but not raised. A route of `advise` does not prove
   the core raises the event; `explain` lists where the core raises it, if
   anywhere.

@@ -3,7 +3,7 @@
 use crate::controls::{items, menu, table};
 use crate::geom::*;
 use crate::layout::{self, display_text, text_layout, text_style};
-use crate::props::p;
+use crate::props::{p, Prop};
 use crate::text::{self, Target};
 use crate::tree::{pseudo, NodeId, Ui};
 use crate::types::Kind;
@@ -349,6 +349,9 @@ fn blend_mode(mode: i64) -> tiny_skia::BlendMode {
         _ => B::SourceOver,
     }
 }
+
+/// Fluent's ComboBox `DropDownGlyph` data.
+const COMBO_BOX_GLYPH: &str = "M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z";
 
 /// `BackgroundSizing` values.
 const BACKGROUND_INNER: i64 = 0;
@@ -739,6 +742,14 @@ impl Renderer<'_> {
         text::draw(&mut target, layout, origin, t.sx, color, state.alpha);
     }
 
+    /// The colour of a brush property, else of the theme resource `key`.
+    fn brush_color(&self, id: NodeId, prop: Prop, key: &str) -> Color {
+        self.ui
+            .get_brush(id, prop)
+            .map(|b| b.approx_color())
+            .unwrap_or_else(|| theme_color(self.ui, id, key, Color::BLACK))
+    }
+
     fn foreground(&self, id: NodeId) -> Color {
         self.ui
             .get(id, p::FOREGROUND)
@@ -941,7 +952,7 @@ impl Renderer<'_> {
             (
                 ui.get_brush(id, p::BACKGROUND),
                 ui.get_brush(id, p::BORDER_BRUSH),
-                ui.get_thickness(id, p::BORDER_THICKNESS),
+                layout::drawn_border(ui, id),
                 ui.get_corner_radius(id, p::CORNER_RADIUS),
             )
         };
@@ -1046,16 +1057,33 @@ impl Renderer<'_> {
             Kind::ToggleSwitch => self.draw_toggle_switch(id, size, state),
             Kind::ComboBox => {
                 let (bg, bb, bt, cr) = box_props();
-                self.draw_box(size, bg, bb, bt, cr, state);
-                let fg = self.foreground(id);
-                let cx = size.width - 18.0;
-                let cy = size.height / 2.0;
-                self.stroke_polyline(
-                    &[(cx - 4.5, cy - 2.0), (cx, cy + 2.5), (cx + 4.5, cy - 2.0)],
-                    1.3,
-                    fg,
-                    state,
-                );
+                self.draw_box_sized(size, bg, bb, bt, cr, background_sizing(ui, id), state);
+                // Fluent's DropDownGlyph: its chevron fitted (Uniform) into a
+                // 12 x 12 icon, 10 from the right edge, vertically centred.
+                let key = if ui.get_bool(id, p::IS_ENABLED) {
+                    "ComboBoxDropDownGlyphForeground"
+                } else {
+                    "ComboBoxDropDownGlyphForegroundDisabled"
+                };
+                let fg = theme_color(ui, id, key, self.foreground(id));
+                if let Some(g) = crate::geometry::Geometry::parse(COMBO_BOX_GLYPH) {
+                    let b = g.bounds();
+                    let s = 12.0 / b.width.max(b.height);
+                    let (ox, oy) = (
+                        size.width - 22.0 + (12.0 - b.width * s) / 2.0,
+                        (size.height - b.height * s) / 2.0,
+                    );
+                    if let Some(path) =
+                        g.to_skia(|pt| Point::new(ox + (pt.x - b.x) * s, oy + (pt.y - b.y) * s))
+                    {
+                        self.fill_path(
+                            &path,
+                            &solid_paint(fg, state.alpha),
+                            state,
+                            FillRule::Winding,
+                        );
+                    }
+                }
             }
             Kind::Separator => {
                 let c = ui
@@ -1099,7 +1127,7 @@ impl Renderer<'_> {
             Kind::MenuItem => self.draw_menu_item(id, size, state),
             Kind::NumericUpDown => {
                 let (bg, bb, bt, cr) = box_props();
-                self.draw_box(size, bg, bb, bt, cr, state);
+                self.draw_box_sized(size, bg, bb, bt, cr, background_sizing(ui, id), state);
                 let style = text_style(ui, id);
                 let l = text::layout(
                     &layout::numeric_text(ui, id),
@@ -1349,10 +1377,10 @@ impl Renderer<'_> {
         let (bg, bb, bt, cr) = (
             ui.get_brush(id, p::BACKGROUND),
             ui.get_brush(id, p::BORDER_BRUSH),
-            ui.get_thickness(id, p::BORDER_THICKNESS),
+            layout::drawn_border(ui, id),
             ui.get_corner_radius(id, p::CORNER_RADIUS),
         );
-        self.draw_box(size, bg, bb, bt, cr, state);
+        self.draw_box_sized(size, bg, bb, bt, cr, background_sizing(ui, id), state);
         let focused = ui.has_pseudo(id, pseudo::FOCUS);
         if focused && !bt.is_zero() {
             // Fluent focus underline.
@@ -1368,13 +1396,12 @@ impl Renderer<'_> {
                 state,
             );
         }
-        let inset = ui.get_thickness(id, p::PADDING).add(bt);
+        let inset = layout::padding_of(ui, id).add(bt);
         let inner = layout::text_box_text_area(ui, id, size);
         // The text presenter bypasses the `FlowDirection` mirror: its text
         // reads left to right in its (mirrored) place.
         let state = &unmirrored(ui, id, state, inner.x, inner.width);
-        let floating = inner.y - inset.top;
-        if floating > 0.0 {
+        if layout::floating_placeholder_height(ui, id, inner.width) > 0.0 {
             // The floating placeholder, above the text.
             if let Value::Str(w) = ui.get(id, p::WATERMARK) {
                 let l = text::layout(
@@ -1401,15 +1428,7 @@ impl Renderer<'_> {
         let y0 = if multiline {
             inner.y
         } else {
-            match ui
-                .get(id, p::VERTICAL_CONTENT_ALIGNMENT)
-                .as_i64()
-                .unwrap_or(1)
-            {
-                1 => inner.y,
-                3 => inner.bottom() - layout.size.height,
-                _ => inner.y + (inner.height - layout.line_height) / 2.0,
-            }
+            layout::text_box_line_top(ui, id, inner, layout.line_height)
         };
         let origin = Point::new(inner.x - scroll_x, y0);
         if text.is_empty() {
@@ -1958,47 +1977,60 @@ impl Renderer<'_> {
                 }
             }
         }
-        if horizontal {
-            let y = size.height / 2.0;
-            let x0 = 10.0;
-            let w = (size.width - 20.0).max(0.0);
-            self.fill_round(Rect::new(x0, y - 2.0, w, 4.0), 2.0, track, state);
-            let pos = if reversed { 1.0 - frac } else { frac };
-            let fill = if reversed {
-                Rect::new(x0 + w * pos, y - 2.0, w * frac, 4.0)
-            } else {
-                Rect::new(x0, y - 2.0, w * frac, 4.0)
-            };
-            self.fill_round(fill, 2.0, accent, state);
-            let cx = x0 + w * pos;
-            self.fill_round(
-                Rect::new(cx - 10.0, y - 10.0, 20.0, 20.0),
-                10.0,
-                Color::WHITE,
-                state,
-            );
-            self.fill_round(Rect::new(cx - 6.0, y - 6.0, 12.0, 12.0), 6.0, accent, state);
+        // Fluent's Track: the decrease part, the 20 wide thumb, then the
+        // increase part, on a 2 high track centred in the thumb's row (15
+        // below the top: SliderPreContentMargin).
+        let pad = layout::padding_of(ui, id);
+        let value_fill = self.brush_color(id, p::FOREGROUND, "SliderTrackValueFill");
+        let track_fill = self.brush_color(id, p::BACKGROUND, "SliderTrackFill");
+        let key = if enabled {
+            "SliderThumbBackground"
         } else {
-            let x = size.width / 2.0;
-            let y0 = 10.0;
-            let h = (size.height - 20.0).max(0.0);
-            self.fill_round(Rect::new(x - 2.0, y0, 4.0, h), 2.0, track, state);
-            let pos = if reversed { 1.0 - frac } else { frac };
-            let fill = if reversed {
-                Rect::new(x - 2.0, y0, 4.0, h * frac)
-            } else {
-                Rect::new(x - 2.0, y0 + h * (1.0 - frac), 4.0, h * frac)
-            };
-            self.fill_round(fill, 2.0, accent, state);
-            let cy = y0 + h * (1.0 - pos);
-            self.fill_round(
-                Rect::new(x - 10.0, cy - 10.0, 20.0, 20.0),
-                10.0,
-                Color::WHITE,
-                state,
-            );
-            self.fill_round(Rect::new(x - 6.0, cy - 6.0, 12.0, 12.0), 6.0, accent, state);
+            "SliderThumbBackgroundDisabled"
+        };
+        let thumb_fill = theme_color(ui, id, key, accent);
+        let track_h = theme_f64(ui, id, "SliderTrackThemeHeight", 2.0);
+        let radius = 3.0_f64.min(track_h / 2.0);
+        let along = if horizontal {
+            size.width - pad.horizontal()
+        } else {
+            size.height - pad.vertical()
         }
+        .max(0.0);
+        let thumb = 20.0_f64.min(along);
+        let decrease = (along - thumb) * frac;
+        let increase = along - thumb - decrease;
+        // Where each piece starts along the track: the value grows from the
+        // left (or the bottom), or from the far end when reversed.
+        let from_start = horizontal != reversed;
+        let (dec_at, thumb_at, inc_at) = if from_start {
+            (0.0, decrease, decrease + thumb)
+        } else {
+            (increase + thumb, increase, 0.0)
+        };
+        // Each part is laid out with rounding: its start to the nearest
+        // device pixel, its length (and the track's height) up to the next.
+        let snap = layout::snap(ui, id);
+        let row = snap.round(15.0);
+        let track_h = snap.round_up(track_h);
+        let across = row + snap.round((20.0 - track_h) / 2.0);
+        let piece = |at: f64, len: f64| {
+            let (at, len) = (snap.round(at), snap.round_up(len));
+            if horizontal {
+                Rect::new(pad.left + at, pad.top + across, len, track_h)
+            } else {
+                Rect::new(pad.left + across, pad.top + at, track_h, len)
+            }
+        };
+        self.fill_round(piece(dec_at, decrease), radius, value_fill, state);
+        self.fill_round(piece(inc_at, increase), radius, track_fill, state);
+        let (thumb_at, thumb) = (snap.round(thumb_at), snap.round_up(thumb));
+        let t = if horizontal {
+            Rect::new(pad.left + thumb_at, pad.top + row, thumb, 20.0)
+        } else {
+            Rect::new(pad.left + row, pad.top + thumb_at, 20.0, thumb)
+        };
+        self.fill_round(t, 10.0, thumb_fill, state);
     }
 
     fn draw_toggle_switch(&mut self, id: NodeId, size: Size, state: &State) {
@@ -2252,6 +2284,13 @@ fn device_rect(t: &SkTransform, r: Rect) -> (i32, i32, i32, i32) {
         x1.ceil() as i32,
         y1.ceil() as i32,
     )
+}
+
+/// A theme number (an `x:Double` resource) with a fallback.
+fn theme_f64(ui: &Ui, id: NodeId, key: &str, fallback: f64) -> f64 {
+    crate::resources::find_resource(ui, id, key)
+        .and_then(|v| v.as_f64())
+        .unwrap_or(fallback)
 }
 
 /// A theme color (resource brush or color) with a fallback.

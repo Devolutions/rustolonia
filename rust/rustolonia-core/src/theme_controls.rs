@@ -77,7 +77,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
                 CornerRadius="{TemplateBinding CornerRadius}"
                 Padding="{TemplateBinding Padding}">
           <Grid ColumnDefinitions="*,Auto">
-            <ContentPresenter Name="PART_ContentPresenter"
+            <ContentPresenter Name="PART_ContentPresenter" RecognizesAccessKey="True"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -175,7 +175,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
       <ControlTemplate>
-        <ContentPresenter Name="PART_ContentPresenter"
+        <ContentPresenter Name="PART_ContentPresenter" RecognizesAccessKey="True"
                           Background="{TemplateBinding Background}"
                           CornerRadius="{TemplateBinding CornerRadius}"
                           Padding="{TemplateBinding Padding}"
@@ -257,6 +257,12 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
         </Panel>
       </ControlTemplate>
     </Setter>
+  </Style>
+  <!-- Lists inside popups show their container's background, as in
+       Fluent's AutoCompleteBox and picker templates. -->
+  <Style Selector="ListBox.autoCompleteList, ListBox.pickerList">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
   </Style>
   <Style Selector="ListBox.autoCompleteList ListBoxItem">
     <Setter Property="Padding" Value="11,5,11,7"/>
@@ -732,6 +738,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
       <ControlTemplate>
         <DockPanel>
           <ContentPresenter Name="PART_HeaderPresenter" DockPanel.Dock="Top" Margin="2,0,0,6"
+                            RecognizesAccessKey="True"
                             FontWeight="SemiBold"
                             Content="{TemplateBinding Header}"
                             ContentTemplate="{TemplateBinding HeaderTemplate}"/>
@@ -740,7 +747,7 @@ pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Padding="{TemplateBinding Padding}">
-            <ContentPresenter Name="PART_ContentPresenter"
+            <ContentPresenter Name="PART_ContentPresenter" RecognizesAccessKey="True"
                               Content="{TemplateBinding Content}"
                               ContentTemplate="{TemplateBinding ContentTemplate}"/>
           </Border>

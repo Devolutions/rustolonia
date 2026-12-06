@@ -2780,7 +2780,7 @@ fn text_index_at(ui: &Ui, tb: NodeId, pos: Point) -> usize {
     let y0 = if multiline {
         inner.y
     } else {
-        inner.y + (inner.height - l.line_height) / 2.0
+        layout::text_box_line_top(ui, tb, inner, l.line_height)
     };
     let text = layout::display_text(ui, tb);
     // The text reads left to right in a right-to-left text box.

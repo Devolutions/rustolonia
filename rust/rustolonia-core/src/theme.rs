@@ -172,7 +172,7 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="FontSize" Value="14"/>
   </Style>
 
-  <!-- Buttons, CheckBox, RadioButton and Separator: Fluent control themes (fluent.rs). -->
+  <!-- Buttons, CheckBox, RadioButton, Separator and ToggleSwitch: Fluent control themes (fluent.rs). -->
 
   <!-- Text input -->
   <Style Selector="TextBox, MaskedTextBox">
@@ -180,7 +180,7 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="10,5,6,6"/>
+    <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}"/>
     <Setter Property="MinHeight" Value="32"/>
     <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}"/>
     <Setter Property="CaretBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
@@ -204,16 +204,17 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="10,5,6,6"/>
+    <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}"/>
     <Setter Property="MinHeight" Value="32"/>
   </Style>
 
   <!-- ComboBox -->
   <Style Selector="ComboBox">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Foreground" Value="{DynamicResource ComboBoxForeground}"/>
+    <Setter Property="Background" Value="{DynamicResource ComboBoxBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource ComboBoxBorderThemeThickness}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}"/>
     <!-- Fluent's ComboBoxPadding; the drop-down glyph has a 32 wide column of its own. -->
     <Setter Property="Padding" Value="12,5,0,7"/>
     <Setter Property="MinHeight" Value="32"/>
@@ -222,28 +223,20 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="VerticalAlignment" Value="Top"/>
   </Style>
   <Style Selector="ComboBox:pointerover">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
+    <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPointerOver}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPointerOver}"/>
+  </Style>
+  <Style Selector="ComboBox:pressed">
+    <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPressed}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPressed}"/>
   </Style>
   <Style Selector="ComboBox:disabled">
-    <Setter Property="Opacity" Value="0.55"/>
+    <Setter Property="Foreground" Value="{DynamicResource ComboBoxForegroundDisabled}"/>
+    <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundDisabled}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushDisabled}"/>
   </Style>
 
-  <!-- Lists -->
-  <Style Selector="ListBox">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Name="border" Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{TemplateBinding CornerRadius}">
-          <ScrollViewer Name="PART_ScrollViewer">
-            <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}"/>
-          </ScrollViewer>
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
+  <!-- Lists: ListBox and ListBoxItem are Fluent control themes (fluent.rs). -->
   <Style Selector="TreeView">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Template">
@@ -258,37 +251,6 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
         </Border>
       </ControlTemplate>
     </Setter>
-  </Style>
-  <Style Selector="ListBoxItem">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="12,9,12,12"/>
-    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <ContentPresenter Name="PART_ContentPresenter"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}"
-                          Padding="{TemplateBinding Padding}"
-                          Content="{TemplateBinding Content}"
-                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListMediumBrush}"/>
-  </Style>
-  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
-  </Style>
-  <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentMediumBrush}"/>
   </Style>
   <Style Selector="ComboBoxItem">
     <Setter Property="Background" Value="Transparent"/>
@@ -372,15 +334,12 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="MinHeight" Value="4"/>
   </Style>
   <Style Selector="Slider">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"/>
-    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Foreground" Value="{DynamicResource SliderTrackValueFill}"/>
+    <Setter Property="Background" Value="{DynamicResource SliderTrackFill}"/>
   </Style>
-  <Style Selector="ToggleSwitch">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    <Setter Property="HorizontalAlignment" Value="Left"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-    <Setter Property="MinHeight" Value="32"/>
+  <Style Selector="Slider:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource SliderTrackValueFillDisabled}"/>
+    <Setter Property="Background" Value="{DynamicResource SliderTrackFillDisabled}"/>
   </Style>
 
   <!-- Menus and popups -->

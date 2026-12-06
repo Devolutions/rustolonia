@@ -63,6 +63,21 @@ const CONTROLS: &[(&str, &str, &[&str])] = &[
         include_str!("../fluent/Controls/Separator.xaml"),
         &["Separator"],
     ),
+    (
+        "ListBox",
+        include_str!("../fluent/Controls/ListBox.xaml"),
+        &["ListBox"],
+    ),
+    (
+        "ListBoxItem",
+        include_str!("../fluent/Controls/ListBoxItem.xaml"),
+        &["ListBoxItem"],
+    ),
+    (
+        "ToggleSwitch",
+        include_str!("../fluent/Controls/ToggleSwitch.xaml"),
+        &["ToggleSwitch"],
+    ),
 ];
 
 /// The types whose Fluent control theme is in use.

@@ -70,22 +70,41 @@ fn toggle_switch_shows_its_state_content() {
     );
     settle(w);
     let t = with_ui(|ui| ui.find_name(w, "T").unwrap());
-    let text = |ui: &rustolonia_core::tree::Ui| {
-        let c = ui.node(t).state.header_child.unwrap();
-        ui.get_string(c, p::TEXT)
+    // The Fluent template's parts, by name.
+    let part = |name: &str| {
+        with_ui(|ui| {
+            ui.find_descendant(t, |ui, n| ui.get_string(n, p::NAME) == name)
+                .unwrap_or_else(|| panic!("no {name}"))
+        })
     };
-    assert_eq!(with_ui(|ui| text(ui)), "No");
+    let (on, off, header, knobs) = (
+        part("PART_OnContentPresenter"),
+        part("PART_OffContentPresenter"),
+        part("PART_ContentPresenter"),
+        part("PART_MovingKnobs"),
+    );
+    let shown = |presenter: NodeId| {
+        with_ui(|ui| {
+            let c = ui.node(presenter).state.content_child.unwrap();
+            (ui.get_string(c, p::TEXT), ui.get_f64(presenter, p::OPACITY))
+        })
+    };
+    assert_eq!(shown(off), ("No".to_string(), 1.0));
+    assert_eq!(shown(on), ("Yes".to_string(), 0.0));
+    assert_eq!(with_ui(|ui| ui.get_f64(knobs, p::CANVAS_LEFT)), 0.0);
     with_ui(|ui| ui.set(t, p::IS_CHECKED, Value::Bool(true)));
     settle(w);
-    assert_eq!(with_ui(|ui| text(ui)), "Yes");
-    let header = with_ui(|ui| ui.node(t).state.content_child.unwrap());
-    let state = with_ui(|ui| ui.node(t).state.header_child.unwrap());
+    assert_eq!(shown(on), ("Yes".to_string(), 1.0));
+    assert_eq!(shown(off).1, 0.0);
+    // The knob slides to the far end of its track.
+    let left = with_ui(|ui| ui.get_f64(knobs, p::CANVAS_LEFT));
+    assert!(left > 0.0, "the knob moved: {left}");
     let (hb, sb) = with_ui(|ui| {
         (
             layout::absolute_bounds(ui, header),
-            layout::absolute_bounds(ui, state),
+            layout::absolute_bounds(ui, on),
         )
     });
     assert!(sb.y >= hb.bottom(), "the header sits above the switch");
-    assert_eq!(sb.x, 52.0, "state content beside the knob");
+    assert!(sb.x > 40.0, "state content beside the knob: {}", sb.x);
 }

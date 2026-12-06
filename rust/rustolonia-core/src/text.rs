@@ -1015,7 +1015,9 @@ pub fn draw(
             let mut guard = cell.borrow_mut();
             let cache = guard.get_or_insert_with(SwashCache::new);
             for line in &layout.lines {
-                let line_y = origin.1 + line.baseline as f32 * scale;
+                // Skia (Avalonia's renderer) positions horizontal text at
+                // subpixel x but on a whole-pixel baseline.
+                let line_y = (origin.1 + line.baseline as f32 * scale + 0.5).floor();
                 for g in &line.glyphs {
                     let run = layout.run_of(g);
                     if run.is_some_and(|r| r.object.is_some()) {

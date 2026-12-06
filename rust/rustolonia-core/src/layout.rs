@@ -58,6 +58,42 @@ fn round_up(v: f64) -> f64 {
     (v * s).ceil() / s
 }
 
+/// Layout rounding as a node has it, for drawing code that places parts of
+/// a control's template itself.
+#[derive(Clone, Copy, Debug)]
+pub struct Snap {
+    on: bool,
+    scale: f64,
+}
+
+impl Snap {
+    /// To the nearest device pixel ([`round`]).
+    pub fn round(self, v: f64) -> f64 {
+        if self.on {
+            (v * self.scale).round_ties_even() / self.scale
+        } else {
+            v
+        }
+    }
+
+    /// Up to the next device pixel ([`round_up`]).
+    pub fn round_up(self, v: f64) -> f64 {
+        if self.on && v.is_finite() {
+            ((v * 1e8).trunc() / 1e8 * self.scale).ceil() / self.scale
+        } else {
+            v
+        }
+    }
+}
+
+/// The layout rounding `id` uses (`UseLayoutRounding`, inherited).
+pub fn snap(ui: &Ui, id: NodeId) -> Snap {
+    Snap {
+        on: ui.get_bool(id, p::USE_LAYOUT_ROUNDING),
+        scale: SCALE.with(|s| s.get()),
+    }
+}
+
 fn round_up_size(s: Size) -> Size {
     Size::new(round_up(s.width), round_up(s.height))
 }
@@ -192,6 +228,20 @@ pub fn text_box_text_area(ui: &Ui, id: NodeId, size: Size) -> Rect {
     inner
 }
 
+/// Where a single line of a text box's text starts vertically in its text
+/// area `inner`: Avalonia's text presenter, as high as the line rounded up
+/// to device pixels, aligned by `VerticalContentAlignment` (a stretched
+/// presenter draws its text at the top).
+pub fn text_box_line_top(ui: &Ui, id: NodeId, inner: Rect, line_height: f64) -> f64 {
+    let snap = snap(ui, id);
+    let h = snap.round_up(line_height).min(inner.height.max(0.0));
+    match ui.get_i64(id, p::VERTICAL_CONTENT_ALIGNMENT) {
+        valign::CENTER => snap.round(inner.y + (inner.height - h) / 2.0),
+        valign::BOTTOM => snap.round(inner.bottom() - h),
+        _ => inner.y,
+    }
+}
+
 /// A text box's (or numeric up-down's) `InnerLeftContent` and
 /// `InnerRightContent` children.
 fn inner_content(ui: &Ui, id: NodeId) -> (Option<NodeId>, Option<NodeId>) {
@@ -262,13 +312,11 @@ fn margin(ui: &Ui, id: NodeId) -> Thickness {
 }
 
 /// Avalonia rounds padding and border thickness to device pixels where
-/// content is placed in a border (Border, ContentPresenter and the
-/// presenters the core draws natively); text keeps its exact padding.
+/// content is placed in a border (Border, ContentPresenter, the margins of
+/// the text box template and the presenters the core draws natively); a
+/// TextBlock keeps its exact padding.
 fn rounds_insets(ui: &Ui, id: NodeId) -> bool {
-    !matches!(
-        ui.kind(id),
-        Kind::TextBlock | Kind::TextBox | Kind::NumericUpDown | Kind::Decorator
-    )
+    !matches!(ui.kind(id), Kind::TextBlock | Kind::Decorator)
 }
 
 fn padding(ui: &Ui, id: NodeId) -> Thickness {
@@ -278,6 +326,23 @@ fn padding(ui: &Ui, id: NodeId) -> Thickness {
     } else {
         t
     }
+}
+
+/// The padding of `id`, rounded to device pixels as its layout rounds.
+pub fn padding_of(ui: &Ui, id: NodeId) -> Thickness {
+    let prev = enter_rounding(ui, id);
+    let t = padding(ui, id);
+    restore_rounding(prev);
+    t
+}
+
+/// The border thickness a control draws: rounded to device pixels as its
+/// layout rounds (Avalonia's `Border.LayoutThickness`), whatever it insets.
+pub fn drawn_border(ui: &Ui, id: NodeId) -> Thickness {
+    let prev = enter_rounding(ui, id);
+    let t = round_thickness(ui.get_thickness(id, p::BORDER_THICKNESS));
+    restore_rounding(prev);
+    t
 }
 
 fn border(ui: &Ui, id: NodeId) -> Thickness {
@@ -1564,7 +1629,70 @@ fn spread(content: &mut [f64], defs: &[GridLength], total: f64) {
 }
 
 fn resolve_final(defs: &[GridLength], content: &[f64], available: f64, spacing: f64) -> Vec<f64> {
-    resolve_tracks(defs, content, content, available, spacing)
+    let mut sizes = resolve_tracks(defs, content, content, available, spacing);
+    if rounding() && available.is_finite() {
+        let total = available - spacing * defs.len().saturating_sub(1) as f64;
+        round_tracks(defs, content, &mut sizes, total);
+    }
+    sizes
+}
+
+/// Avalonia's `Grid.SetFinalSize` layout rounding: each track to the
+/// nearest device pixel, then a pixel at a time back toward `total`, the
+/// tracks rounded furthest first, never below a track's minimum (a pixel
+/// track's own size, an auto track's content). Tracks that cannot shrink
+/// keep the rounded total over `total`, as Avalonia's do.
+fn round_tracks(defs: &[GridLength], content: &[f64], sizes: &mut [f64], total: f64) {
+    let scale = SCALE.with(|s| s.get());
+    let errors: Vec<f64> = sizes
+        .iter_mut()
+        .map(|s| {
+            let r = round(*s);
+            let e = r - *s;
+            *s = r;
+            e
+        })
+        .collect();
+    let taken: f64 = sizes.iter().sum();
+    if (taken - total).abs() < 1e-9 * taken.abs().max(1.0) {
+        return;
+    }
+    let min_of = |i: usize| {
+        let d = &defs[i];
+        match d.unit {
+            GridUnit::Pixel => d.value.clamp(d.min, d.max),
+            GridUnit::Auto => content.get(i).copied().unwrap_or(0.0).clamp(d.min, d.max),
+            GridUnit::Star => d.min,
+        }
+    };
+    let mut order: Vec<usize> = (0..sizes.len()).collect();
+    order.sort_by(|a, b| errors[*a].total_cmp(&errors[*b]));
+    let step = 1.0 / scale;
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9 * a.abs().max(1.0);
+    let mut adjusted = taken;
+    if taken > total {
+        for &i in order.iter().rev() {
+            if adjusted <= total || close(adjusted, total) {
+                break;
+            }
+            let next = (sizes[i] - step).max(min_of(i));
+            if next < sizes[i] {
+                adjusted -= step;
+            }
+            sizes[i] = next;
+        }
+    } else {
+        for &i in &order {
+            if adjusted >= total || close(adjusted, total) {
+                break;
+            }
+            let next = (sizes[i] + step).max(min_of(i));
+            if next > sizes[i] {
+                adjusted += step;
+            }
+            sizes[i] = next;
+        }
+    }
 }
 
 fn positions(sizes: &[f64], spacing: f64) -> Vec<f64> {

@@ -318,6 +318,22 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
                 items::apply_indicator_template(ui, id, c);
             }
         }
+        p::RECOGNIZES_ACCESS_KEY if kind == Kind::ContentPresenter => {
+            // A generated text child is a TextBlock or an AccessText: build
+            // it again rather than reuse it with new text.
+            let st = &mut ui.node_mut(id).state;
+            st.content_key = None;
+            if st.content_generated {
+                if let Some(c) = st.content_child.take() {
+                    st.content_generated = false;
+                    if ui.exists(c) && ui.parent(c) == Some(id) {
+                        ui.detach(c);
+                        ui.destroy(c);
+                    }
+                }
+            }
+            ui.invalidate_measure(id);
+        }
         p::ON_CONTENT | p::OFF_CONTENT | p::ON_CONTENT_TEMPLATE | p::OFF_CONTENT_TEMPLATE
             if kind == Kind::ToggleSwitch =>
         {
@@ -713,8 +729,12 @@ fn reconcile_node(ui: &mut Ui, id: NodeId) -> bool {
     if kind == Kind::SplitView && !has_template {
         changed |= update_split_view_pane(ui, id);
     }
-    if kind == Kind::ToggleSwitch && !has_template {
-        changed |= update_toggle_switch_state_content(ui, id);
+    if kind == Kind::ToggleSwitch {
+        if has_template {
+            place_toggle_knob(ui, id);
+        } else {
+            changed |= update_toggle_switch_state_content(ui, id);
+        }
     }
     if matches!(kind, Kind::TextBox | Kind::NumericUpDown) && !has_template {
         // `InnerLeftContent` in the content slot, `InnerRightContent` in
@@ -1055,8 +1075,15 @@ pub fn update_presenter(
             if let Some(t) = &template {
                 t.build(ui, Some(id), data).map(|n| (n, true))
             } else {
-                let access =
-                    matches!(data, Value::Str(_)) && menu::recognizes_access_key(ui, logical_owner);
+                // A template's presenter shows an access key when its
+                // `RecognizesAccessKey` says so (as the Fluent templates set
+                // it); content a control hosts itself, by the control's kind.
+                let access = matches!(data, Value::Str(_))
+                    && if own {
+                        menu::recognizes_access_key(ui, logical_owner)
+                    } else {
+                        ui.get_bool(id, p::RECOGNIZES_ACCESS_KEY)
+                    };
                 let tb = ui.create(if access { "AccessText" } else { "TextBlock" });
                 ui.set(tb, p::TEXT, Value::from(data.display_string()));
                 Some((tb, true))
@@ -1144,6 +1171,38 @@ fn update_split_view_pane(ui: &mut Ui, id: NodeId) -> bool {
     ui.insert_child(id, n, host);
     ui.node_mut(id).state.header_child = Some(host);
     true
+}
+
+/// `ToggleSwitch.UpdateKnobPos` and `UpdateKnobTransitions` for a templated
+/// switch: `PART_MovingKnobs` sits at the left of `PART_SwitchKnob` when off
+/// and past it when on, and slides there with `KnobTransitions` once laid
+/// out (so the first placement does not animate).
+fn place_toggle_knob(ui: &mut Ui, id: NodeId) {
+    let Some(knobs) = ui.template_part(id, "PART_MovingKnobs") else {
+        return;
+    };
+    let left = if ui.get(id, p::IS_CHECKED).as_bool() == Some(true) {
+        ui.template_part(id, "PART_SwitchKnob").map_or(0.0, |k| {
+            let laid_out = ui.node(k).bounds.width;
+            // Before the first layout, the width it asks for.
+            if laid_out > 0.0 {
+                laid_out
+            } else {
+                ui.get_f64(k, p::WIDTH).max(0.0)
+            }
+        })
+    } else {
+        0.0
+    };
+    if ui.get_f64(knobs, p::CANVAS_LEFT) != left {
+        ui.set(knobs, p::CANVAS_LEFT, Value::Double(left));
+    }
+    if ui.node(knobs).bounds.width > 0.0 {
+        let transitions = ui.get(id, p::KNOB_TRANSITIONS);
+        if !ui.get(knobs, p::TRANSITIONS).same(&transitions) {
+            ui.set(knobs, p::TRANSITIONS, transitions);
+        }
+    }
 }
 
 /// A `ToggleSwitch`'s `OnContent` or `OffContent` (through

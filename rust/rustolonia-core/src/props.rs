@@ -274,6 +274,8 @@ props! {
     RESIZE_DIRECTION = "ResizeDirection": T::Enum(&GRID_RESIZE_DIRECTION), false, Def::Int(0);
     ON_CONTENT = "OnContent": T::Object, false, Def::Str("On");
     OFF_CONTENT = "OffContent": T::Object, false, Def::Str("Off");
+    KNOB_TRANSITIONS = "KnobTransitions": T::Object, false, Def::Null;
+    RECOGNIZES_ACCESS_KEY = "RecognizesAccessKey": T::Bool, false, Def::Bool(false);
     IS_OPEN = "IsOpen": T::Bool, false, Def::Bool(false);
     PLACEMENT = "Placement": T::Enum(&PLACEMENT_MODE), false, Def::Int(1);
     PLACEMENT_TARGET = "PlacementTarget": T::Object, false, Def::Null;

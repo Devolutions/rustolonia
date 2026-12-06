@@ -808,9 +808,24 @@ impl<'a> Loader<'a> {
                 } else {
                     "Width"
                 };
+                // A length may come from a resource (Fluent's
+                // `{DynamicResource ToggleSwitchPreContentMargin}`): a
+                // `GridLength` or a number of pixels.
+                let length = |s: &str| -> Option<GridLength> {
+                    let Some(m) = parse_markup(s)
+                        .filter(|m| matches!(&*m.name, "StaticResource" | "DynamicResource"))
+                    else {
+                        return GridLength::parse(s);
+                    };
+                    let key = m.first().or_else(|| m.get("ResourceKey"))?.as_str()?;
+                    match self.lookup_resource(ctx_node, key)? {
+                        Value::Any(a) => a.downcast_ref::<GridLength>().copied(),
+                        v => v.as_f64().map(GridLength::pixel),
+                    }
+                };
                 let mut gl = el
                     .attr(key)
-                    .and_then(GridLength::parse)
+                    .and_then(length)
                     .unwrap_or(GridLength::star(1.0));
                 if let Some(m) = el
                     .attr(if name == "RowDefinition" {

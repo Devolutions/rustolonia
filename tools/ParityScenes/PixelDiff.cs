@@ -54,7 +54,8 @@ internal static class PixelDiff
             var area = Math.Max(1, (int)Math.Round(node.Bounds.Width * node.Bounds.Height));
             findings.Add(new Finding(scene, Category.Pixels, node.Path,
                 node.Bounds.ToString(), $"{count} px differ",
-                $"{100.0 * count / area:0.#}% of the visual's area")
+                $"{100.0 * count / area:0.#}% of the visual's area; "
+                + Analyze(reference, candidate, node.Bounds, options.Threshold, width, height))
             {
                 Image = image,
                 Weight = count,
@@ -63,11 +64,76 @@ internal static class PixelDiff
         return new PixelResult(width * height, differing, findings);
     }
 
-    /// <summary>Largest channel difference after compositing both pixels over white.</summary>
-    private static int Distance(Rgba a, Rgba b, int x, int y)
+    /// <summary>
+    /// What kind of difference a visual has: the shift of the candidate
+    /// (within <see cref="MaxShift"/> pixels) that best matches the reference
+    /// over the visual's bounds, how many pixels still differ then, and how
+    /// many of those differ in luminance (the rest differ only in colour, as
+    /// subpixel-antialiased text does against greyscale).
+    /// </summary>
+    private static string Analyze(Rgba reference, Rgba candidate, Box bounds, int threshold, int width, int height)
     {
-        var oa = a.Offset(x, y);
-        var ob = b.Offset(x, y);
+        var x0 = Math.Clamp((int)Math.Floor(bounds.X), 0, width);
+        var y0 = Math.Clamp((int)Math.Floor(bounds.Y), 0, height);
+        var x1 = Math.Clamp((int)Math.Ceiling(bounds.Right), x0, width);
+        var y1 = Math.Clamp((int)Math.Ceiling(bounds.Bottom), y0, height);
+        int Count(int dx, int dy, bool luminance)
+        {
+            var n = 0;
+            for (var y = y0; y < y1; y++)
+                for (var x = x0; x < x1; x++)
+                {
+                    int cx = x + dx, cy = y + dy;
+                    if (cx < 0 || cy < 0 || cx >= candidate.Width || cy >= candidate.Height)
+                    {
+                        n++;
+                        continue;
+                    }
+                    var d = luminance
+                        ? Math.Abs(Luma(reference, x, y) - Luma(candidate, cx, cy))
+                        : Distance(reference, x, y, candidate, cx, cy);
+                    if (d > threshold)
+                        n++;
+                }
+            return n;
+        }
+        var unshifted = Count(0, 0, false);
+        var (bx, by, best) = (0, 0, unshifted);
+        for (var dy = -MaxShift; dy <= MaxShift; dy++)
+            for (var dx = -MaxShift; dx <= MaxShift; dx++)
+            {
+                if (dx == 0 && dy == 0)
+                    continue;
+                var n = Count(dx, dy, false);
+                // A shift has to explain a good part of the difference to count.
+                if (n < best && n < unshifted * 0.7)
+                    (bx, by, best) = (dx, dy, n);
+            }
+        var shift = bx == 0 && by == 0
+            ? "no shift matches better"
+            : $"shifting Rust by ({bx}, {by}) px leaves {best}";
+        var luma = Count(bx, by, true);
+        return $"{unshifted} px differ over its bounds; {shift}; {luma} differ in luminance";
+    }
+
+    private const int MaxShift = 3;
+
+    /// <summary>Rec. 601 luma after compositing over white.</summary>
+    private static int Luma(Rgba image, int x, int y)
+    {
+        var o = image.Offset(x, y);
+        var a = image.Pixels[o + 3];
+        return (299 * OverWhite(image.Pixels[o], a) + 587 * OverWhite(image.Pixels[o + 1], a)
+            + 114 * OverWhite(image.Pixels[o + 2], a)) / 1000;
+    }
+
+    /// <summary>Largest channel difference after compositing both pixels over white.</summary>
+    private static int Distance(Rgba a, Rgba b, int x, int y) => Distance(a, x, y, b, x, y);
+
+    private static int Distance(Rgba a, int ax, int ay, Rgba b, int bx, int by)
+    {
+        var oa = a.Offset(ax, ay);
+        var ob = b.Offset(bx, by);
         var max = 0;
         for (var c = 0; c < 3; c++)
             max = Math.Max(max, Math.Abs(OverWhite(a.Pixels[oa + c], a.Pixels[oa + 3]) - OverWhite(b.Pixels[ob + c], b.Pixels[ob + 3])));
@@ -99,12 +165,15 @@ internal static class PixelDiff
         var x1 = Math.Clamp((int)Math.Ceiling(bounds.Right) + pad, x0 + 1, width);
         var y1 = Math.Clamp((int)Math.Ceiling(bounds.Bottom) + pad, y0 + 1, height);
         int w = x1 - x0, h = y1 - y0;
-        var panels = new Rgba(3 * w + 2 * Gap, h);
+        // A wide visual (a line of text) stacks the panels, so they can be magnified.
+        var stacked = w > h;
+        var (sx, sy) = stacked ? (0, h + Gap) : (w + Gap, 0);
+        var panels = stacked ? new Rgba(w, 3 * h + 2 * Gap) : new Rgba(3 * w + 2 * Gap, h);
         Fill(panels, 128);
         Blit(reference, panels, 0, 0, x0, y0, w, h);
-        Blit(candidate, panels, w + Gap, 0, x0, y0, w, h);
-        Heat(reference, mask, width, panels, 2 * (w + Gap), 0, x0, y0, w, h);
-        var scale = Math.Clamp(480 / Math.Max(w, h), 1, 4);
+        Blit(candidate, panels, sx, sy, x0, y0, w, h);
+        Heat(reference, mask, width, panels, 2 * sx, 2 * sy, x0, y0, w, h);
+        var scale = Math.Clamp(960 / Math.Max(panels.Width, panels.Height), 1, 4);
         return Scale(panels, scale);
     }
 
