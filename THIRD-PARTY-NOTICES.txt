@@ -15,3 +15,10 @@ local additions. They are attributed to the Rustolonia project in the repository
 LICENSE and do not replace, revoke, or reassign the upstream Avalonia copyright
 and MIT notice. The upstream notices remain in their original source tree and are
 preserved alongside the pinned producer source.
+
+The browser build of rust/rustolonia-core embeds the Inter typeface (version
+3.019, as shipped by Avalonia.Fonts.Inter):
+  Inter (https://github.com/rsms/inter)
+  Copyright 2020 The Inter Project Authors
+  SIL Open Font License, Version 1.1; the full license is in
+  rust/rustolonia-core/fonts/OFL.txt.

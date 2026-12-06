@@ -21,6 +21,16 @@ pub fn with_fonts<R>(f: impl FnOnce(&mut FontSystem) -> R) -> R {
         let mut guard = cell.borrow_mut();
         let fs = guard.get_or_insert_with(|| {
             let mut fs = FontSystem::new();
+            // The browser has no system fonts: Inter (fonts/OFL.txt) is
+            // built in, as Avalonia's browser apps use it by default.
+            #[cfg(target_os = "emscripten")]
+            for data in [
+                &include_bytes!("../fonts/Inter-Regular.ttf")[..],
+                &include_bytes!("../fonts/Inter-SemiBold.ttf")[..],
+                &include_bytes!("../fonts/Inter-Bold.ttf")[..],
+            ] {
+                fs.db_mut().load_font_data(data.to_vec());
+            }
             let db = fs.db_mut();
             for family in default_family_names() {
                 if db

@@ -334,8 +334,18 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 }));
                 // Tear the UI down while thread-locals are alive: dropping it
                 // releases view-model adapters, which call back into the app.
-                crate::presentation::shutdown();
-                drop(rustolonia_core::tree::take_ui());
+                let teardown = || {
+                    crate::presentation::shutdown();
+                    drop(rustolonia_core::tree::take_ui());
+                };
+                // The browser's `run` returns once started and the page keeps
+                // running, as Avalonia's browser lifetime does: the UI goes
+                // when the loop stops.
+                if cfg!(target_os = "emscripten") && platform::is_running() {
+                    platform::on_exit(Box::new(teardown));
+                } else {
+                    teardown();
+                }
                 started.get()
             }
             "shutdown" => {

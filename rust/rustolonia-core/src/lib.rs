@@ -34,6 +34,11 @@ pub mod gpu;
 pub mod input;
 pub mod layout;
 pub mod pixel;
+#[cfg(not(target_os = "emscripten"))]
+pub mod platform;
+/// The browser has no winit backend: its own single-view platform.
+#[cfg(target_os = "emscripten")]
+#[path = "platform_web.rs"]
 pub mod platform;
 pub mod props;
 pub mod render;

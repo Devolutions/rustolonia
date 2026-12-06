@@ -1026,6 +1026,40 @@ version from the upstream emsdk, builds `samples/browser-standalone` from it
 with a `dotnet` shim on `PATH` that fails if anything runs it, and loads the
 site in headless Chrome until the app logs that its view is up.
 
+### Pure Rust core
+
+With the `rustolonia` crate's `rust-host` feature, the browser app links
+`rustolonia-host` and `rustolonia-core` instead of the .NET runtime: the same
+COM ABI is served in process, so no `dotnet.native.wasm` and no
+`build-browser.ps1` step are needed. The core draws into a `<canvas>` it
+creates in the `out` element (or the page body) and reads pointer, wheel,
+keyboard, focus, resize and colour-scheme events from it. Inter is embedded
+for text, because the page exposes no system fonts.
+
+The app is then an Emscripten executable rather than a staticlib.
+`rust/browser-sample` has a `browser-sample-rust` binary for this:
+
+```sh
+# with Emscripten 3.1.56 on PATH (the .NET wasm-tools workload's copy works)
+export CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_LINKER=emcc
+export CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS="-C panic=abort   -C link-arg=-sALLOW_MEMORY_GROWTH=1 -C link-arg=-sSTACK_SIZE=4MB -C link-arg=-O0"
+cargo build -p browser-sample --features rust-host --bin browser-sample-rust   --target wasm32-unknown-emscripten --release
+```
+
+Serve `browser-sample-rust.js` and `browser_sample_rust.wasm` from
+`target/wasm32-unknown-emscripten/release/` with a page that has
+`<div id="out"></div>` and loads the script. On Windows, point the linker at
+`emcc.bat`.
+
+- `-O0` keeps Emscripten 3.1.56's `wasm-opt` from running: it does not know
+  the feature flags current Rust emits. Rust code is still optimized by
+  `--release`.
+- Don't enable Closure (`--closure 1`): the core's JavaScript glue refers to
+  `HEAP32` and `HEAPU8` by name.
+- Text arrives through key events only. There is no IME composition or
+  on-screen keyboard, and the clipboard stays inside the page.
+- File and folder pickers return `E_NOTIMPL`, as on Android and iOS.
+
 ### Limitations
 
 - The page has a single view: windows, the tray icon and other

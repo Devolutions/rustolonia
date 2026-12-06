@@ -120,7 +120,10 @@ pub type GetHostInfoFn = unsafe extern "C" fn(*mut HostInfoNative) -> i32;
 // Browser builds link the Rust app into the .NET WebAssembly host, and the
 // `static-host` feature links the NativeAOT host archive into a desktop app;
 // either way these symbols come from `host/Exports.cs`.
-#[cfg(any(target_os = "emscripten", rustolonia_static_host))]
+#[cfg(any(
+    all(target_os = "emscripten", not(feature = "in-process-host")),
+    rustolonia_static_host
+))]
 extern "C" {
     fn avn_get_activation_factory(factory: *mut *mut c_void) -> i32;
     fn avn_free(ptr: *mut c_void);
@@ -475,7 +478,7 @@ impl Host {
     }
 
     /// Binds the host statically linked into a browser (wasm) app.
-    #[cfg(target_os = "emscripten")]
+    #[cfg(all(target_os = "emscripten", not(feature = "in-process-host")))]
     pub fn load_static() -> std::result::Result<Self, HostLoadError> {
         let exports = ResolvedHostExports {
             get_activation_factory: avn_get_activation_factory,
@@ -519,7 +522,10 @@ impl Host {
 
     /// Fails: no host is linked into this binary without the `static-host`
     /// feature. Check [`STATIC_HOST`] first.
-    #[cfg(not(any(target_os = "emscripten", rustolonia_static_host)))]
+    #[cfg(any(
+        all(target_os = "emscripten", feature = "in-process-host"),
+        not(any(target_os = "emscripten", rustolonia_static_host))
+    ))]
     pub fn load_static() -> std::result::Result<Self, HostLoadError> {
         Err(HostLoadError::MissingExport(
             "statically linked host (enable the `static-host` feature)",
@@ -614,9 +620,9 @@ impl Host {
             _lib: None,
             #[cfg(not(target_os = "emscripten"))]
             _dependencies: ManuallyDrop::new(Vec::new()),
-            get_activation_factory,
-            free,
-            get_last_error,
+            get_activation_factory: resolved.get_activation_factory,
+            free: resolved.free,
+            get_last_error: resolved.get_last_error,
             info,
         })
     }

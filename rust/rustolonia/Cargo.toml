@@ -43,7 +43,7 @@ linux-drm = ["rustolonia-sys/linux-drm"]
 static-host = ["rustolonia-sys/static-host"]
 # Serve the host ABI in-process from the Rust port of the Avalonia core
 # (`rustolonia-host`) instead of loading the managed host.
-rust-host = ["dep:rustolonia-host", "rustolonia-sys/no-download"]
+rust-host = ["dep:rustolonia-host", "rustolonia-sys/no-download", "rustolonia-sys/in-process-host"]
 # With `rust-host`: present frames through the GPU (wgpu) instead of a CPU blit.
 gpu = ["rust-host", "rustolonia-host/gpu"]
 
