@@ -147,6 +147,63 @@ rust/target/release/rustolonia-parity coverage coverage.jsonl
 The summary lists the members the application relies on that are not
 implemented, fail, or are silent. Fix those first.
 
+## Scene comparison: layout, templates and pixels
+
+The probe checks members one at a time on detached objects. Scenes check what
+an application actually sees: the same window built on both cores, laid out,
+styled and rendered.
+
+```powershell
+pwsh ./rust/parity-scenes.ps1                    # every scene
+pwsh ./rust/parity-scenes.ps1 -Scene Buttons     # one or more scenes
+pwsh ./rust/parity-scenes.ps1 -FailOnNew         # gate: fail on findings not in the baseline
+pwsh ./rust/parity-scenes.ps1 -UpdateBaseline    # accept the current findings
+pwsh ./rust/parity-scenes.ps1 -SkipRun           # re-compare the last dumps
+```
+
+Each scene is an AXAML file in `rust/parity-scenes/scenes/` whose `x:Class` is
+its file name. `rust/parity-scenes` compiles them with rustolonia-bindgen, so
+both cores receive the identical sequence of COM calls, then for each scene:
+
+1. builds and shows the window, and waits until two consecutive visual-tree
+   dumps match (layout and templates have settled);
+2. writes `<scene>.json` with `IAvnApplication.DescribeVisualTree`: every
+   visual's type, name, classes, pseudo-classes, bounds in window
+   coordinates, visibility, opacity and text, and which visual is the
+   window's content;
+3. writes `<scene>.png` with `IAvnApplication.CaptureWindow`, rendered at
+   scale 1 without a caret.
+
+The script runs it with `RUSTOLONIA_CORE=dotnet` (the reference) and
+`RUSTOLONIA_CORE=rust` into `rust/target/parity-scenes/{dotnet,rust}`, then
+`tools/ParityScenes` (C#) compares them and writes `report.md`, `report.json`,
+`<scene>.diff.png` (.NET | Rust | differing pixels in red) and crops of the
+visuals that differ most. The .NET host must include `DescribeVisualTree`, so
+the script uses a host published from this revision (it publishes one on
+Windows when none is found, or pass `-DotnetHost`/`-PublishHost`).
+
+The comparison:
+
+- starts at the window's content. The window chrome (the .NET window
+  template, the overlay layers) differs by design and is only compared in
+  pixels;
+- aligns children by type and name (a longest common subsequence), so a
+  missing template part is one `missing` finding, not a cascade;
+- reports `size` and `position` (relative to the parent, 0.5 px tolerance) at
+  the visual where a difference starts, plus `visibility`, `opacity`,
+  `classes`, `pseudo` (ignoring `:pointerover` and focus) and `text`;
+- charges each differing pixel (largest channel difference above 24 over
+  white) to the deepest reference visual covering it, and reports `pixels`
+  per visual, heaviest first.
+
+Findings have stable ids (`scene|category|path`). `rust/parity-scenes/baseline.json`
+lists the known ones; the report marks new findings and lists those fixed since
+the baseline, and `-FailOnNew` fails on any new one.
+
+To cover more of Avalonia, add a scene: a `Window` of a fixed size with the
+controls to compare, no animations and no time- or machine-dependent content.
+Keep a scene focused on one area so its findings stay readable.
+
 ## Workflow for closing gaps
 
 1. Run `pwsh ./rust/parity.ps1`. Pick a group from `report.md` or `report.json`.
@@ -165,9 +222,16 @@ implemented, fail, or are silent. Fix those first.
 - Only projected interfaces are probed (those in `avalonia-rust-abi.h`). The
   hand-written ones in `rustolonia-sys/src` (application, dispatcher,
   clipboard, storage, view models) are not covered yet.
-- Objects are probed detached from any window. Layout results (`Bounds`,
-  `DesiredSize`), templates applied on attach and rendering are not compared.
-  The Jiffshot self-test on both hosts covers those end to end.
+- The probe works on objects detached from any window. Layout results
+  (`Bounds`, `DesiredSize`), templates applied on attach and rendering are
+  compared by the scenes instead, for the controls the scenes use.
+- Scenes compile AXAML with rustolonia-bindgen, which does not yet support
+  every construct: `TextTrimming` values (no string converter for
+  `AvnTextTrimming`), the `x:Null` markup extension, and
+  `FontWeight="SemiBold"` (the Rust enum names it `DemiBold`).
+- Text rendering uses different font rasterizers, so glyph edges always
+  differ by a few pixels; a `pixels` finding on a TextBlock matters when its
+  `size` or `position` differs too, or when most of its area differs.
 - Events are subscribed to but not raised. A route of `advise` does not prove
   the core raises the event; `explain` lists where the core raises it, if
   anywhere.

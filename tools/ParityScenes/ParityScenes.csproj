@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compares the scene dumps rust/parity-scenes writes on the .NET core (the
+    reference) and the Rust core (the candidate): visual trees, layout and
+    pixels. Driven by rust/parity-scenes.ps1; see rust/PARITY.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(AvsCurrentTargetFramework)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>Rustolonia.ParityScenes</RootNamespace>
+  </PropertyGroup>
+</Project>

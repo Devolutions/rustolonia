@@ -1244,6 +1244,17 @@ impl Ui {
         1 << (self.pseudo_names.len() - 1)
     }
 
+    /// The pseudo-classes set on `id`, without the leading `:`.
+    pub fn pseudo_classes(&self, id: NodeId) -> Vec<Rc<str>> {
+        let bits = self.try_node(id).map_or(0, |n| n.pseudo);
+        self.pseudo_names
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| bits & (1u64 << i) != 0)
+            .map(|(_, name)| name.clone())
+            .collect()
+    }
+
     pub fn pseudo_bit_lookup(&self, name: &str) -> Option<u64> {
         self.pseudo_names
             .iter()

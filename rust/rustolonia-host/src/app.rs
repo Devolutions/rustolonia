@@ -873,6 +873,31 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 rustolonia_core::controls::invalidate_dynamic_resources();
                 S_OK
             }
+            "describe_visual_tree" => {
+                let Some(w) = window_of(&args[0]) else {
+                    return E_INVALIDARG;
+                };
+                let text = with_host_ui(|ui| crate::diagnostics::describe(ui, w));
+                out(args[1].ptr() as *mut *mut u16, alloc_str(&text));
+                S_OK
+            }
+            "capture_window" => {
+                let Some(w) = window_of(&args[0]) else {
+                    return E_INVALIDARG;
+                };
+                let Some(path) = read_str(args[1].str_ptr()).filter(|p| !p.is_empty()) else {
+                    return E_INVALIDARG;
+                };
+                match with_host_ui(|ui| {
+                    crate::diagnostics::capture(ui, w, std::path::Path::new(&path))
+                }) {
+                    Ok(()) => S_OK,
+                    Err(e) => {
+                        eprintln!("rustolonia-host: capture_window failed: {e}");
+                        E_FAIL
+                    }
+                }
+            }
             "create_pixel_surface" => {
                 crate::pixel::create(args[0].ptr(), args[1].ptr() as *mut *mut c_void)
             }

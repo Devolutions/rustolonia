@@ -1009,6 +1009,20 @@ impl AppContext {
             .set_application_resource(&key, *abi_value)?)
     }
 
+    /// The laid-out visual tree of `window` as JSON, in the same shape on
+    /// both cores (see `rustolonia_sys::IAvnApplication::describe_visual_tree`).
+    /// For comparing the cores (rust/PARITY.md). UI thread only.
+    pub fn describe_visual_tree(&self, window: &crate::Window) -> Result<String> {
+        Ok(self.application.describe_visual_tree(&window.raw)?)
+    }
+
+    /// Renders `window` at scale 1, without a caret, to a PNG at `path`. For
+    /// comparing the cores (rust/PARITY.md). UI thread only.
+    pub fn capture_window(&self, window: &crate::Window, path: &std::path::Path) -> Result<()> {
+        let path: Vec<u16> = path.to_string_lossy().encode_utf16().collect();
+        Ok(self.application.capture_window(&window.raw, &path)?)
+    }
+
     /// Removes an entry previously set in `Application.Current.Resources`. UI thread only.
     pub fn remove_resource(&self, key: impl AsRef<str>) -> Result<()> {
         self.set_resource(key, crate::Variant::None)

@@ -1,0 +1,9 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Inputs" Width="360" Height="300">
+  <StackPanel Margin="12" Spacing="8">
+    <TextBox Text="Some text" />
+    <TextBox PlaceholderText="Placeholder" />
+    <TextBox Text="Disabled" IsEnabled="False" />
+    <Slider Minimum="0" Maximum="100" Value="30" />
+    <ProgressBar Minimum="0" Maximum="100" Value="60" />
+  </StackPanel>
+</Window>

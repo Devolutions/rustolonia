@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Layout" Width="360" Height="300">
+  <Grid Margin="8" RowDefinitions="Auto,*,40" ColumnDefinitions="100,*">
+    <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#E3F2FD" Padding="6" CornerRadius="4">
+      <TextBlock Text="Header" />
+    </Border>
+    <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,8,8,8">
+      <Border DockPanel.Dock="Top" Height="24" Background="#FFCDD2" />
+      <Border DockPanel.Dock="Bottom" Height="16" Background="#C8E6C9" />
+      <Border Background="#FFF9C4" />
+    </DockPanel>
+    <WrapPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,8">
+      <Border Width="60" Height="30" Margin="2" Background="#D1C4E9" />
+      <Border Width="60" Height="30" Margin="2" Background="#B2DFDB" />
+      <Border Width="60" Height="30" Margin="2" Background="#FFE0B2" />
+      <Border Width="60" Height="30" Margin="2" Background="#F8BBD0" />
+    </WrapPanel>
+    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+      <Border Width="40" Height="40" BorderBrush="#424242" BorderThickness="2" CornerRadius="20" />
+      <Border Width="80" Height="40" BorderBrush="#1565C0" BorderThickness="1" />
+    </StackPanel>
+  </Grid>
+</Window>

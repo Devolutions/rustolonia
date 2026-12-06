@@ -19,6 +19,7 @@ pub mod com;
 mod composite;
 pub mod convert;
 pub mod coverage;
+mod diagnostics;
 pub mod dispatch;
 mod pixel;
 pub mod presentation;

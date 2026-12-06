@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Lists" Width="360" Height="280">
+  <StackPanel Margin="12" Spacing="8">
+    <ListBox Height="120">
+      <ListBoxItem Content="First item" />
+      <ListBoxItem Content="Second item" IsSelected="True" />
+      <ListBoxItem Content="Third item" />
+    </ListBox>
+    <Separator />
+    <ComboBox SelectedIndex="0" Width="200">
+      <ComboBoxItem Content="Choice A" />
+      <ComboBoxItem Content="Choice B" />
+    </ComboBox>
+  </StackPanel>
+</Window>
