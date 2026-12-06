@@ -12,6 +12,11 @@ fn main() {
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", header.display()));
     let abi_fingerprint = host::sha256_hex(&bytes);
     println!("cargo:rustc-env=RUSTOLONIA_ABI_FINGERPRINT={abi_fingerprint}");
+    // Dependents' build scripts read it as DEP_RUSTOLONIA_HOST_ABI_HEADER: the
+    // Rust host generates its side of the ABI from the same header.
+    let manifest_dir =
+        PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    println!("cargo:abi_header={}", manifest_dir.join(&header).display());
 
     let target = env::var("TARGET").expect("TARGET");
     let linux_drm = env::var_os("CARGO_FEATURE_LINUX_DRM").is_some();

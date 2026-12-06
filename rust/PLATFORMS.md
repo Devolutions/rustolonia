@@ -39,7 +39,8 @@ libraries remain dynamic. Linux musl targets instead select a separate
 fully static X11 host; see [static host packaging](PRODUCTIZATION.md#prebuilt-host-tarballs).
 The Linux GNU graphics build continues to target the glibc 2.35 baseline.
 
-`build.ps1` publishes the host and runs `cargo test --workspace`. It requires
+`build.ps1` publishes the host and runs `cargo test` on the workspace's
+default members, which leave out the opt-in Rust core. It requires
 the requested architecture to match `RuntimeInformation.OSArchitecture` on
 all three operating systems. `regenerate-and-build.ps1` regenerates sources,
 builds managed code unless skipped, and runs tests only with `-Test`.

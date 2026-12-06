@@ -13,7 +13,7 @@ include = ["/src/**", "/build.rs", "/hand-abi.h", "/tools/**"]
 
 [dependencies]
 rustolonia-core = { version = "=12.2.2", path = "../rustolonia-core" }
-rustolonia-sys = { version = "=12.2.2", path = "../rustolonia-sys", default-features = false, features = ["no-download", "in-process-host"] }
+rustolonia-sys = { version = "=12.2.2", path = "../rustolonia-sys", default-features = false, features = ["in-process-host"] }
 serde_json = "1"
 tiny-skia = "0.11"
 

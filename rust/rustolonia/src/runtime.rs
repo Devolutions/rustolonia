@@ -1161,8 +1161,8 @@ pub enum Core {
 
 impl Core {
     /// Every core, in order of preference when both are compiled in and
-    /// nothing selects one.
-    pub const ALL: [Core; 2] = [Core::Rust, Core::Dotnet];
+    /// nothing selects one: the .NET core is the default.
+    pub const ALL: [Core; 2] = [Core::Dotnet, Core::Rust];
 
     /// Whether this core is compiled in. The .NET core is when the
     /// `dotnet-core` feature is on or `rust-core` is off; in browser builds
@@ -1203,16 +1203,12 @@ impl Core {
     ///    non-empty value; an unknown name or a core that is not compiled in
     ///    is an error;
     /// 2. the only core compiled in;
-    /// 3. with both, the .NET core if `RUSTOLONIA_HOST_LIB` names a host
-    ///    library, otherwise the Rust core.
+    /// 3. with both, the .NET core.
     pub fn select() -> Result<Core> {
-        Self::select_from(
-            std::env::var(CORE_ENV_VAR).ok().as_deref(),
-            std::env::var_os(HOST_NATIVE_LIB_ENV_VAR).is_some_and(|value| !value.is_empty()),
-        )
+        Self::select_from(std::env::var(CORE_ENV_VAR).ok().as_deref())
     }
 
-    fn select_from(requested: Option<&str>, host_lib: bool) -> Result<Core> {
+    fn select_from(requested: Option<&str>) -> Result<Core> {
         if let Some(name) = requested.map(str::trim).filter(|name| !name.is_empty()) {
             let core = name.parse::<Core>()?;
             if !core.is_available() {
@@ -1224,12 +1220,7 @@ impl Core {
             }
             return Ok(core);
         }
-        let mut available = Core::available();
-        match (available.next(), available.next()) {
-            (Some(_), Some(_)) if host_lib => Ok(Core::Dotnet),
-            (Some(core), _) => Ok(core),
-            (None, _) => Ok(Core::Dotnet),
-        }
+        Ok(Core::available().next().unwrap_or(Core::Dotnet))
     }
 }
 
@@ -1261,7 +1252,8 @@ impl App {
     /// Loads the host for the core [`Core::select`] picks: with the `rust-core`
     /// feature alone the in-process Rust host, with `dotnet-core` alone (the
     /// default) the native .NET host, and with both the one
-    /// `RUSTOLONIA_CORE` names. See [`App::load_core`].
+    /// `RUSTOLONIA_CORE` names, the .NET host when it is unset. See
+    /// [`App::load_core`].
     pub fn load_from_env() -> Result<Self> {
         Self::load_core(Core::select()?)
     }
@@ -2009,20 +2001,14 @@ mod core_tests {
         let dotnet = Core::Dotnet.is_available();
         let rust = Core::Rust.is_available();
         assert!(dotnet || rust, "a core is always compiled in");
-        let unset = Core::select_from(None, false).unwrap();
-        let with_host_lib = Core::select_from(Some(""), true).unwrap();
-        match (dotnet, rust) {
-            (true, true) => {
-                assert_eq!(unset, Core::Rust);
-                assert_eq!(with_host_lib, Core::Dotnet);
-            }
-            (true, false) => assert_eq!((unset, with_host_lib), (Core::Dotnet, Core::Dotnet)),
-            (false, _) => assert_eq!((unset, with_host_lib), (Core::Rust, Core::Rust)),
-        }
+        let unset = Core::select_from(None).unwrap();
+        let empty = Core::select_from(Some(" ")).unwrap();
+        let expected = if dotnet { Core::Dotnet } else { Core::Rust };
+        assert_eq!((unset, empty), (expected, expected));
         for core in Core::ALL {
-            let selected = Core::select_from(Some(core.name()), !core.is_available());
+            let selected = Core::select_from(Some(core.name()));
             assert_eq!(selected.ok(), core.is_available().then_some(core));
         }
-        assert!(Core::select_from(Some("java"), false).is_err());
+        assert!(Core::select_from(Some("java")).is_err());
     }
 }

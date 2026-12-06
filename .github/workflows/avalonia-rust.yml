@@ -118,7 +118,36 @@ jobs:
         working-directory: rust
         # Verify against the matching unpublished sys/macros sources, not a released
         # crate with the same version but an older API.
-        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+
+  # The opt-in Rust core (`rustolonia/rust-core`): rustolonia-core and the
+  # in-process rustolonia-host. No other job builds it; the .NET core jobs
+  # build the workspace's default members only.
+  rust-core:
+    name: Rust core (opt-in)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        shell: pwsh
+        run: |
+          rustup show
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test rustolonia-core and rustolonia-host
+        working-directory: rust
+        run: cargo test --locked -p rustolonia-core -p rustolonia-host
+
+      - name: Test rustolonia on the Rust core alone, without a .NET host
+        working-directory: rust
+        run: cargo test --locked -p rustolonia --no-default-features --features rust-core --lib
+
+      - name: Check rustolonia with both cores
+        working-directory: rust
+        env:
+          RUSTOLONIA_NO_DOWNLOAD: '1'
+        run: cargo check --locked -p rustolonia --features rust-core
 
   ubuntu-apt-mirror:
     name: Ubuntu 22.04 APT mirror

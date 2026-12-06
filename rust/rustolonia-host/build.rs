@@ -28,7 +28,12 @@ fn main() {
         println!("cargo:rustc-cfg=desktop");
     }
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let header = manifest.join("../rustolonia-sys/include/avalonia-rust-abi.h");
+    // The header ships in rustolonia-sys, which reports its path; this also
+    // works when the crates come from a registry rather than this repository.
+    let header = PathBuf::from(
+        std::env::var_os("DEP_RUSTOLONIA_HOST_ABI_HEADER")
+            .expect("rustolonia-sys reports its ABI header (DEP_RUSTOLONIA_HOST_ABI_HEADER)"),
+    );
     println!("cargo:rerun-if-changed={}", header.display());
     let text = std::fs::read_to_string(&header).expect("read ABI header");
     let hand = manifest.join("hand-abi.h");

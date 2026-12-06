@@ -53,9 +53,6 @@ dev-host-path = ["rustolonia-sys/dev-host-path"]
 linux-drm = ["dotnet-core", "rustolonia-sys/linux-drm"]
 # See rustolonia-sys: link the .NET core statically instead of loading it.
 static-host = ["dotnet-core", "rustolonia-sys/static-host"]
-# Earlier name: both cores, the Rust one preferred unless
-# `RUSTOLONIA_HOST_LIB` names a host library, and no host downloaded.
-rust-host = ["rust-core", "dotnet-core", "no-download"]
 # With `rust-core`: present frames through the GPU (wgpu) instead of a CPU blit.
 gpu = ["rust-core", "rustolonia-host/gpu"]
 

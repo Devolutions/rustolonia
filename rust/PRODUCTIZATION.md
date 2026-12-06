@@ -146,8 +146,8 @@ previously separate, manually copy-pasted commands from README.md's
    with `--external-rust`).
 4. Build the code-first host (no sample presentation), then the
    sample-composed host (`AvaloniaRustPresentationProjects` +
-   `AvaloniaRustViewRegistryFile`), then the Rust workspace
-   (`cargo build --workspace`).
+   `AvaloniaRustViewRegistryFile`), then the Rust workspace's default members
+   (`cargo build`), which leave out the opt-in Rust core.
 
 ```powershell
 .\rust\regenerate-and-build.ps1
@@ -180,7 +180,7 @@ Useful switches (the same PowerShell arguments work on Windows, Linux, and macOS
 | --- | --- |
 | `-Configuration Debug` | Build configuration for the .NET regeneration tools and managed build (default `Release`). |
 | `-SkipManagedBuild` | Skip the code-first and sample-composed `dotnet build` calls; generation and the Rust workspace build still run. |
-| `-Test` | Run `cargo test --workspace` instead of `cargo build --workspace`. Requires a host discoverable per [Host discovery](#host-discovery) below (`rust/build.ps1` publishes one; set `RUSTOLONIA_HOST_LIB` otherwise). |
+| `-Test` | Run `cargo test` instead of `cargo build` (the workspace's default members). Requires a host discoverable per [Host discovery](#host-discovery) below (`rust/build.ps1` publishes one; set `RUSTOLONIA_HOST_LIB` otherwise). |
 | `-ValidateTemplate` | Scaffold a temporary external consumer, generate its view-model sources, run `cargo check`, and remove it on success. |
 | `-PackageRid <rid>` | Additionally run [`package.ps1`](#deterministic-per-rid-artifact-layout) for that RID. |
 
@@ -191,7 +191,7 @@ pwsh ./rust/regenerate-and-build.ps1 -SkipManagedBuild -ValidateTemplate
 ```
 
 This script intentionally does not replace `rust/build.ps1`
-(full RID publish plus `cargo test --workspace` against the exact published
+(full RID publish plus `cargo test` against the exact published
 host) or `package.ps1` (below): it is the fast inner
 regenerate/compile loop, and delegates to those for anything that needs a
 real NativeAOT publish.
@@ -335,8 +335,9 @@ not signing inputs. Missing explicitly requested signing inputs fail the build.
 ## Releases and crate publishing
 
 The first release is **12.1.0**, backed by upstream Avalonia **12.1.3**.
-Keep all four crates (`rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
-`rustolonia-bindgen`) and the native host at that version. Major/minor
+Keep all the crates (`rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
+`rustolonia-bindgen`, and the opt-in Rust core's `rustolonia-core` and
+`rustolonia-host`) and the native host at that version. Major/minor
 identify the Avalonia line; the patch starts at zero and counts Rustolonia
 releases independently, not upstream patches. The exact upstream revision
 remains recorded in `release-manifest.json` and the producer submodule.
@@ -360,11 +361,12 @@ Cargo discovers `rustolonia` in the nested workspace and resolves its
 for code-first apps; compiled AXAML/view-model apps still build their own host.
 Release tags and host assets must remain immutable after publication.
 
-Optionally, `rustolonia`, `rustolonia-macros`, `rustolonia-sys`, and
-`rustolonia-bindgen` can be published to crates.io at the same version as the
-NativeAOT host tarballs attached to the GitHub release `v<version>`.
-`rustolonia` pins `rustolonia-sys = "=<version>"` and
-`rustolonia-macros = "=<version>"`, and `rustolonia-sys` embeds
+Optionally, `rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
+`rustolonia-bindgen`, `rustolonia-core` and `rustolonia-host` can be published
+to crates.io at the same version as the NativeAOT host tarballs attached to the
+GitHub release `v<version>`. `rustolonia` pins `rustolonia-sys = "=<version>"`,
+`rustolonia-macros = "=<version>"` and its optional (`rust-core`)
+`rustolonia-host = "=<version>"`, which pins `rustolonia-core`, and `rustolonia-sys` embeds
 `host-checksums.txt` (the SHA-256 of every RID tarball), so a published crate
 can only ever load the host it was released with. `avalonia-sample` stays
 `publish = false`.
@@ -377,7 +379,7 @@ host. Packaging is checked in CI with:
 
 ```bash
 cd rust
-cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia \
+cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen   -p rustolonia-core -p rustolonia-host -p rustolonia \
   --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' \
   --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 ```
@@ -555,7 +557,7 @@ pwsh rust/tests/test-standalone-app.ps1      # add -Distributable to ship the ho
 ```
 
 The script packs the published host into the release tarball
-(`package-host.ps1`), runs `cargo package` on the three crates, and generates a
+(`package-host.ps1`), runs `cargo package` on the crates, and generates a
 new Cargo project outside the repository that depends on
 `rustolonia = "=X.Y.Z"`. A `[patch.crates-io]` section points that dependency
 at the extracted `.crate` files, which are exactly what crates.io would serve.

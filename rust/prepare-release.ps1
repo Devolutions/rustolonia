@@ -8,8 +8,8 @@ Prepares a rustolonia release.
 Two steps, each followed by a commit:
 
   1. -Version <x.y.z>
-     Sets the version of rustolonia, rustolonia-sys and rustolonia-bindgen,
-     the exact `rustolonia-sys` pin in rustolonia, `rustoloniaVersion` in
+     Sets the version of the Rustolonia crates (including the opt-in Rust core
+     crates), the exact pins between them, `rustoloniaVersion` in
      rust/release-manifest.json and <Version> in build/SharedVersion.props,
      clears rust/rustolonia-sys/host-checksums.txt and refreshes Cargo.lock
      (and the crates' entries in the in-repository apps' and samples' lock files).
@@ -82,11 +82,20 @@ function Set-Content-Replace([string]$Path, [string]$Pattern, [string]$Replaceme
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'Version') {
-    foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-apk')) {
+    foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-apk', 'rustolonia-core', 'rustolonia-host', 'rustolonia-parity')) {
         Set-Content-Replace (Join-Path $root 'rust' $crate 'Cargo.toml') '^version\s*=\s*"[^"]+"' "version = `"$Version`""
     }
-    Set-Content-Replace (Join-Path $root 'rust' 'rustolonia' 'Cargo.toml') '^(rustolonia-macros\s*=\s*\{\s*version\s*=\s*)"=[^"]+"' "`${1}`"=$Version`""
-    Set-Content-Replace (Join-Path $root 'rust' 'rustolonia' 'Cargo.toml') '^(rustolonia-sys\s*=\s*\{\s*version\s*=\s*)"=[^"]+"' "`${1}`"=$Version`""
+    # The exact pins between the crates, which are released together.
+    $pins = [ordered]@{
+        'rustolonia'        = @('rustolonia-macros', 'rustolonia-sys', 'rustolonia-host')
+        'rustolonia-host'   = @('rustolonia-core', 'rustolonia-sys')
+        'rustolonia-parity' = @('rustolonia-host', 'rustolonia-sys')
+    }
+    foreach ($crate in $pins.Keys) {
+        foreach ($dependency in $pins[$crate]) {
+            Set-Content-Replace (Join-Path $root 'rust' $crate 'Cargo.toml') "^($dependency\s*=\s*\{\s*version\s*=\s*)`"=[^`"]+`"" "`${1}`"=$Version`""
+        }
+    }
     Set-Content-Replace (Join-Path $root 'rust' 'release-manifest.json') '("rustoloniaVersion"\s*:\s*)"[^"]+"' "`${1}`"$Version`""
     Set-Content-Replace (Join-Path $root 'build' 'SharedVersion.props') '<Version>[^<]+</Version>' "<Version>$Version</Version>"
     Write-Utf8Lf $checksumFile "$checksumHeader`n"
@@ -100,7 +109,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Version') {
             $manifest = Join-Path $root (Split-Path -Parent $lock) 'Cargo.toml'
             $usesRustolonia = Select-String -LiteralPath (Join-Path $root $lock) -Pattern '^name = "rustolonia"$' -Quiet
             if ($usesRustolonia -and (Test-Path -LiteralPath $manifest)) {
-                & cargo update -p rustolonia -p rustolonia-sys --manifest-path $manifest
+                # rustolonia-core and rustolonia-host are present when the app has
+                # an opt-in `rust-core` feature.
+                $packages = @('rustolonia', 'rustolonia-sys', 'rustolonia-macros', 'rustolonia-core', 'rustolonia-host') |
+                    Where-Object { Select-String -LiteralPath (Join-Path $root $lock) -Pattern "^name = `"$_`"$" -Quiet }
+                & cargo update @($packages | ForEach-Object { '-p'; $_ }) --manifest-path $manifest
             }
         }
     }

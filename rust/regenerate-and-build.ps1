@@ -94,7 +94,8 @@ if (-not $SkipManagedBuild)
 }
 
 Write-Host "==> [3/4] Building the Rust workspace"
-$cargoArgs = @('--manifest-path', (Join-Path $repositoryRoot 'rust' 'Cargo.toml'), '--workspace')
+# The workspace's default members: the opt-in Rust core is built on its own.
+$cargoArgs = @('--manifest-path', (Join-Path $repositoryRoot 'rust' 'Cargo.toml'))
 if ($Test)
 {
     cargo test @cargoArgs
