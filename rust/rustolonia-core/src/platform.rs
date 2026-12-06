@@ -2268,6 +2268,7 @@ fn take_focus_from_native_control(owner: &Window) {
     }
 }
 
+#[cfg(windows)]
 fn no_activate(window: &Window) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,

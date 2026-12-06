@@ -171,6 +171,12 @@ pub fn complete_empty(completion: &Arg, op_arg: &Arg) -> i32 {
 }
 
 pub fn start_picker(member: &str, args: &mut [Arg]) -> i32 {
+    // Mobile and browser pickers belong to the platform's own storage
+    // provider, which the Rust host does not drive yet.
+    if !cfg!(desktop) {
+        crate::set_last_error("File and folder pickers are not available on this platform.");
+        return E_NOTIMPL;
+    }
     let options = unsafe { obj_ref(args[1].ptr()) }
         .and_then(|o| match &o.target {
             Target::Other(d) => d
@@ -189,71 +195,82 @@ pub fn start_picker(member: &str, args: &mut [Arg]) -> i32 {
     platform::set_timer(
         Duration::ZERO,
         Box::new(move || {
-            let mut dialog = rfd::FileDialog::new();
-            if let Some(t) = &options.title {
-                dialog = dialog.set_title(t);
-            }
-            if let Some(dir) = options
-                .start_location
-                .as_ref()
-                .map(|s| s.trim_start_matches("file:///").to_string())
-            {
-                dialog = dialog.set_directory(dir);
-            }
-            if let Some(name) = &options.suggested_file_name {
-                dialog = dialog.set_file_name(name);
-            }
-            for (name, exts) in &options.file_types {
-                if !exts.is_empty() {
-                    dialog = dialog.add_filter(name, exts);
-                }
-            }
-            let file = |p: PathBuf| StorageItem {
-                folder: false,
-                path: p,
-            };
-            let result: Option<Vec<StorageItem>> = match kind.as_str() {
-                "start_open_folder_picker" => {
-                    if options.allow_multiple {
-                        dialog.pick_folders().map(|v| {
-                            v.into_iter()
-                                .map(|p| StorageItem {
-                                    folder: true,
-                                    path: p,
-                                })
-                                .collect()
-                        })
-                    } else {
-                        dialog.pick_folder().map(|p| {
-                            vec![StorageItem {
-                                folder: true,
-                                path: p,
-                            }]
-                        })
-                    }
-                }
-                "start_save_file_picker" => dialog.save_file().map(|mut p| {
-                    if p.extension().is_none() {
-                        if let Some(ext) = &options.default_extension {
-                            p.set_extension(ext.trim_start_matches('.'));
-                        }
-                    }
-                    vec![file(p)]
-                }),
-                _ => {
-                    if options.allow_multiple {
-                        dialog
-                            .pick_files()
-                            .map(|v| v.into_iter().map(file).collect())
-                    } else {
-                        dialog.pick_file().map(|p| vec![file(p)])
-                    }
-                }
-            };
+            let result = run_dialog(&kind, &options);
             complete(&completion, op, result);
         }),
     );
     S_OK
+}
+
+/// Shows the native file or folder dialog `kind` names (desktops only).
+#[cfg(desktop)]
+fn run_dialog(kind: &str, options: &PickerOptions) -> Option<Vec<StorageItem>> {
+    let mut dialog = rfd::FileDialog::new();
+    if let Some(t) = &options.title {
+        dialog = dialog.set_title(t);
+    }
+    if let Some(dir) = options
+        .start_location
+        .as_ref()
+        .map(|s| s.trim_start_matches("file:///").to_string())
+    {
+        dialog = dialog.set_directory(dir);
+    }
+    if let Some(name) = &options.suggested_file_name {
+        dialog = dialog.set_file_name(name);
+    }
+    for (name, exts) in &options.file_types {
+        if !exts.is_empty() {
+            dialog = dialog.add_filter(name, exts);
+        }
+    }
+    let file = |p: PathBuf| StorageItem {
+        folder: false,
+        path: p,
+    };
+    match kind {
+        "start_open_folder_picker" => {
+            if options.allow_multiple {
+                dialog.pick_folders().map(|v| {
+                    v.into_iter()
+                        .map(|p| StorageItem {
+                            folder: true,
+                            path: p,
+                        })
+                        .collect()
+                })
+            } else {
+                dialog.pick_folder().map(|p| {
+                    vec![StorageItem {
+                        folder: true,
+                        path: p,
+                    }]
+                })
+            }
+        }
+        "start_save_file_picker" => dialog.save_file().map(|mut p| {
+            if p.extension().is_none() {
+                if let Some(ext) = &options.default_extension {
+                    p.set_extension(ext.trim_start_matches('.'));
+                }
+            }
+            vec![file(p)]
+        }),
+        _ => {
+            if options.allow_multiple {
+                dialog
+                    .pick_files()
+                    .map(|v| v.into_iter().map(file).collect())
+            } else {
+                dialog.pick_file().map(|p| vec![file(p)])
+            }
+        }
+    }
+}
+
+#[cfg(not(desktop))]
+fn run_dialog(_kind: &str, _options: &PickerOptions) -> Option<Vec<StorageItem>> {
+    None
 }
 
 /// Delivers a dropped file to a file-drop handler (enter, then drop).

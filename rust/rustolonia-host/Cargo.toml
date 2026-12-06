@@ -14,9 +14,13 @@ include = ["/src/**", "/build.rs", "/hand-abi.h", "/tools/**"]
 [dependencies]
 rustolonia-core = { version = "=12.2.2", path = "../rustolonia-core" }
 rustolonia-sys = { version = "=12.2.2", path = "../rustolonia-sys", default-features = false, features = ["no-download"] }
-rfd = "0.15"
 serde_json = "1"
 tiny-skia = "0.11"
+
+# Native file dialogs on desktops; mobile and browser pickers return
+# E_NOTIMPL (see build.rs for the `desktop` cfg).
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))'.dependencies]
+rfd = "0.15"
 
 [features]
 # Present frames through a wgpu swapchain (see rustolonia-core).

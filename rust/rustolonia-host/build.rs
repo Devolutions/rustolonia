@@ -20,6 +20,13 @@ struct Iface {
 }
 
 fn main() {
+    // `desktop`: the targets with native file dialogs (`rfd`).
+    println!("cargo::rustc-check-cfg=cfg(desktop)");
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let family = std::env::var("CARGO_CFG_TARGET_FAMILY").unwrap_or_default();
+    if !matches!(os.as_str(), "android" | "ios") && !family.split(',').any(|f| f == "wasm") {
+        println!("cargo:rustc-cfg=desktop");
+    }
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let header = manifest.join("../rustolonia-sys/include/avalonia-rust-abi.h");
     println!("cargo:rerun-if-changed={}", header.display());
