@@ -4,6 +4,11 @@ target_os = "win"
 target_cpu = "x64"
 is_official_build = true
 is_static_skiasharp = true
+# clang-cl, like SkiaSharp's own Windows builds: Skia's SIMD code (SkVx, the
+# raster pipeline, skcms) is only vectorized under clang and runs scalar when
+# MSVC compiles it, which made CPU mipmap generation about 10x slower. The
+# build script replaces this path with LLVM_HOME when that is set.
+clang_win = "C:/Program Files/LLVM"
 
 skia_enable_tools = false
 skia_enable_fontmgr_win_gdi = false

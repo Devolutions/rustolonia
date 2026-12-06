@@ -430,7 +430,10 @@ both GNU ld and LLD section garbage collection. All static graphics and ANGLE
 archives are built from pinned upstream sources in-repository via
 `.github/workflows/build-skiasharp.yml` and `.github/workflows/build-angle.yml`
 and cached as content-addressed immutable GitHub Releases (`native-skiasharp-<hash>`
-and `native-angle-<hash>`). Version pins in `rust/static-deps/*/source.json` and
+and `native-angle-<hash>`). Windows Skia is compiled with clang-cl, as
+SkiaSharp's own Windows builds are, from `LLVM_HOME` or `C:\Program Files\LLVM`:
+under MSVC Skia's SIMD code (SkVx, the raster pipeline, skcms) runs scalar.
+Version pins in `rust/static-deps/*/source.json` and
 `rust/build-linux-static-graphics.sh` are validated against
 `avalonia-src/Directory.Packages.props` in CI (`./rust/static-deps/artifacts.ps1 check-sync`),
 and can be bumped after an Avalonia submodule update with
