@@ -360,8 +360,31 @@ pub fn property_changed(ui: &mut Ui, id: NodeId, kind: Kind, prop: Prop, old: &V
                 synced(|| set_if_changed(ui, tb, p::TEXT, Value::str(&text)));
             }
             ui.raise(id, "TextChanged", EventArgs::None);
+            // Text set by the application searches as typing would, without
+            // opening the drop-down.
+            let text = new.as_str().unwrap_or("").to_string();
+            let min = ui.get_i64(id, p::MINIMUM_PREFIX_LENGTH);
+            let search = if min >= 0 && text.chars().count() as i64 >= min {
+                text
+            } else {
+                String::new()
+            };
+            set_if_changed(ui, id, p::SEARCH_TEXT, Value::str(&search));
         }
         ("AutoCompleteBox", p::SELECTED_ITEM) => {
+            // The selected item's text becomes the text, without a search.
+            if !new.is_null() && !syncing() {
+                let text = item_text(ui, id, "", new);
+                if ui.get_string(id, p::TEXT) != text {
+                    synced(|| {
+                        if let Some(tb) = part(ui, id, "PART_TextBox") {
+                            set_if_changed(ui, tb, p::TEXT, Value::str(&text));
+                        }
+                        ui.set_from_ui(id, p::TEXT, Value::str(&text));
+                    });
+                    ui.raise(id, "TextChanged", EventArgs::None);
+                }
+            }
             ui.raise(
                 id,
                 "SelectionChanged",
@@ -767,20 +790,22 @@ fn auto_complete_show(ui: &mut Ui, id: NodeId, search: &str) {
         .unwrap_or_default();
     let mode = ui.get_i64(id, p::FILTER_MODE);
     let item_filter = any_of::<ItemFilter>(&ui.get(id, p::ITEM_FILTER));
-    let text_filter = any_of::<TextFilter>(&ui.get(id, p::TEXT_FILTER));
+    // Avalonia's rules: a `TextFilter` (set, or the `FilterMode`'s) filters
+    // by text; without one, `Custom` filters with the `ItemFilter`. A
+    // `TextFilter` set to null filters nothing.
+    let text_filter = match ui.get_set_value(id, p::TEXT_FILTER) {
+        Some(v) => any_of::<TextFilter>(&v).map(Some),
+        None => Some(None),
+    };
     let found: Vec<Value> = all
         .into_iter()
-        .filter(|item| {
-            if mode == 13 {
-                if let Some(f) = &item_filter {
-                    return (f.0)(search, item);
-                }
-                if let Some(f) = &text_filter {
-                    return (f.0)(search, &item_text(ui, id, search, item));
-                }
-                return true;
+        .filter(|item| match &text_filter {
+            Some(Some(f)) => (f.0)(search, &item_text(ui, id, search, item)),
+            Some(None) if mode != 13 => {
+                filter_matches(mode, search, &item_text(ui, id, search, item))
             }
-            filter_matches(mode, search, &item_text(ui, id, search, item))
+            _ if mode == 13 => item_filter.as_ref().is_none_or(|f| (f.0)(search, item)),
+            _ => true,
         })
         .collect();
     ui.raise(id, "Populated", EventArgs::None);

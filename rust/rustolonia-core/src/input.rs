@@ -544,17 +544,42 @@ pub fn try_focus(ui: &mut Ui, id: NodeId, keyboard: bool) -> bool {
 }
 
 fn focusable(ui: &Ui, id: NodeId) -> bool {
-    ui.get_bool(id, p::FOCUSABLE) && enabled(ui, id) && ui.get_bool(id, p::IS_VISIBLE)
+    // The core draws an expander's header itself: the expander takes the
+    // focus Avalonia gives the header's toggle button.
+    (ui.get_bool(id, p::FOCUSABLE) || ui.kind(id) == Kind::Expander)
+        && enabled(ui, id)
+        && ui.get_bool(id, p::IS_VISIBLE)
+}
+
+/// A control that passes its focus on to its text box, as Avalonia's
+/// AutoCompleteBox and CalendarDatePicker do.
+fn focus_delegate(ui: &Ui, id: NodeId) -> Option<NodeId> {
+    let ty = ui.type_name(id);
+    if !matches!(ty, "AutoCompleteBox" | "CalendarDatePicker") {
+        return None;
+    }
+    ui.find_descendant(id, |ui, n| ui.kind(n) == Kind::TextBox && focusable(ui, n))
 }
 
 fn focus_target_from(ui: &Ui, id: NodeId) -> Option<NodeId> {
-    route(ui, id).into_iter().find(|n| focusable(ui, *n))
+    let target = route(ui, id).into_iter().find(|n| focusable(ui, *n))?;
+    Some(focus_delegate(ui, target).unwrap_or(target))
+}
+
+/// The list control (ListBox, TableView, TreeView) `id` is an item of.
+fn list_owner(ui: &Ui, id: NodeId) -> Option<NodeId> {
+    route(ui, id).into_iter().skip(1).find(|n| {
+        matches!(
+            ui.kind(*n),
+            Kind::ListBox | Kind::TableView | Kind::TreeView
+        )
+    })
 }
 
 /// Focuses `root` if it can take focus, else the first tab stop in it.
 pub fn focus_first_in(ui: &mut Ui, root: NodeId) {
     let target = if focusable(ui, root) {
-        Some(root)
+        Some(focus_delegate(ui, root).unwrap_or(root))
     } else {
         tab_order(ui, root).into_iter().next()
     };
@@ -596,6 +621,7 @@ fn tab_order(ui: &Ui, window: NodeId) -> Vec<NodeId> {
             && focusable(ui, n)
             && ui.get_bool(n, p::IS_TAB_STOP)
             && ui.kind(n) != Kind::OverlayLayer
+            && focus_delegate(ui, n).is_none()
         {
             out.push(n);
         }
@@ -604,9 +630,23 @@ fn tab_order(ui: &Ui, window: NodeId) -> Vec<NodeId> {
             ui.kind(n),
             Kind::ListBox | Kind::TableView | Kind::TreeView | Kind::ComboBox
         ) && n != window
-            && focusable(ui, n)
         {
-            continue;
+            if focusable(ui, n) {
+                continue;
+            }
+            // `TabNavigation` Once: one stop, at the selected item or the
+            // first.
+            if ui.kind(n) != Kind::ComboBox {
+                let stop = ui
+                    .find_descendant(n, |ui, c| {
+                        focusable(ui, c) && ui.get_bool(c, p::IS_SELECTED)
+                    })
+                    .or_else(|| ui.find_descendant(n, |ui, c| focusable(ui, c)));
+                if let Some(stop) = stop {
+                    out.push(stop);
+                }
+                continue;
+            }
         }
         stack.extend(ui.children(n).iter().rev().copied());
     }
@@ -622,6 +662,11 @@ fn move_focus(ui: &mut Ui, window: NodeId, backwards: bool) {
         order
             .iter()
             .position(|n| *n == f || ui.is_ancestor_or_self(*n, f))
+            .or_else(|| {
+                // Another item of the list whose stop is in the order.
+                let owner = list_owner(ui, f)?;
+                order.iter().position(|n| list_owner(ui, *n) == Some(owner))
+            })
     });
     let next = match (current, backwards) {
         (None, false) => 0,

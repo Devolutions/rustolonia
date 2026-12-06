@@ -6,6 +6,7 @@ pub mod chrome;
 pub mod composite;
 pub mod items;
 pub mod menu;
+pub mod pseudo_classes;
 pub mod table;
 
 use crate::props::{self, p, Prop};
@@ -61,6 +62,38 @@ pub fn on_created(ui: &mut Ui, id: NodeId) {
     }
 }
 
+/// Per-type default values (Avalonia's `OverrideDefaultValue`) for types
+/// that share a kind with others; checked before [`kind_default`].
+/// .NET's `decimal.MaxValue`, `NumericUpDown`'s range.
+pub const DECIMAL_MAX: f64 = 79_228_162_514_264_337_593_543_950_335.0;
+
+/// [`DECIMAL_MAX`] as .NET prints it.
+pub const DECIMAL_MAX_TEXT: &str = "79228162514264337593543950335";
+
+pub fn type_default(type_name: &str, prop: Prop) -> Option<Value> {
+    Some(match (type_name, prop) {
+        ("Window", p::TITLE) => Value::str("Window"),
+        ("AutoCompleteBox", p::MAX_DROP_DOWN_HEIGHT) => Value::Double(f64::INFINITY),
+        ("AutoCompleteBox" | "ComboBox", p::TEXT) => Value::str(""),
+        ("CalendarDatePicker", p::IS_TODAY_HIGHLIGHTED) => Value::Bool(false),
+        ("AutoCompleteBox" | "CalendarDatePicker" | "SelectableTextBlock", p::FOCUSABLE) => {
+            Value::Bool(true)
+        }
+        // `Shape`'s default; open shapes (`Line`, `Polyline`, `Arc`,
+        // `Sector`) override it to 1.
+        ("Ellipse" | "Rectangle" | "Path" | "Polygon", p::STROKE_THICKNESS) => Value::Double(0.0),
+        ("TableViewColumn", p::WIDTH) => Value::str("1*"),
+        ("TableViewColumn", p::HORIZONTAL_CONTENT_ALIGNMENT) => Value::Int(1),
+        ("TableViewColumn", x) if x == crate::props::prop("ActualWidth") => Value::Double(f64::NAN),
+        ("ThemeVariantScope", p::REQUESTED_THEME_VARIANT) => Value::str("Default"),
+        // `TopLevel`'s default, before the theme styles it.
+        ("Window", p::BACKGROUND) => Value::Brush(crate::value::Brush::solid(
+            crate::value::Color::from_u32(0xFFFFFFFF),
+        )),
+        _ => return None,
+    })
+}
+
 /// Per-kind default values that differ from the property registry default.
 pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
     Some(match prop {
@@ -86,16 +119,38 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
         },
         p::MAXIMUM => match kind {
             Kind::ProgressBar | Kind::Slider | Kind::ScrollBar => Value::Double(100.0),
-            Kind::NumericUpDown => Value::Double(f64::MAX),
+            Kind::NumericUpDown => Value::Double(DECIMAL_MAX),
             _ => return None,
         },
-        p::MINIMUM if kind == Kind::NumericUpDown => Value::Double(f64::MIN),
+        p::MINIMUM if kind == Kind::NumericUpDown => Value::Double(-DECIMAL_MAX),
+        // A `decimal?`: empty until set.
+        p::VALUE if kind == Kind::NumericUpDown => Value::Null,
         p::INCREMENT if kind == Kind::NumericUpDown => Value::Double(1.0),
         p::IS_TEXT_SEARCH_ENABLED if kind == Kind::ComboBox => Value::Bool(true),
         // Context menus and tool tips open at the pointer.
         p::PLACEMENT if matches!(kind, Kind::ContextMenu | Kind::ToolTip) => Value::Int(0),
         p::VERTICAL_OFFSET if kind == Kind::ToolTip => Value::Double(20.0),
+        // `ScrollViewer.SmallChange` is a size: a 16 pixel line.
+        p::SMALL_CHANGE if kind == Kind::ScrollViewer => {
+            Value::Size(crate::geom::Size::new(16.0, 16.0))
+        }
         p::SMALL_CHANGE => Value::Double(1.0),
+        // A shape draws its geometry as it is unless told to stretch.
+        p::STRETCH
+            if matches!(
+                kind,
+                Kind::Rectangle
+                    | Kind::Ellipse
+                    | Kind::Path
+                    | Kind::Polygon
+                    | Kind::Polyline
+                    | Kind::Line
+                    | Kind::Arc
+                    | Kind::Sector
+            ) =>
+        {
+            Value::Int(0)
+        }
         p::LARGE_CHANGE => Value::Double(10.0),
         p::CLIP_TO_BOUNDS => match kind {
             Kind::ScrollViewer | Kind::ScrollContentPresenter | Kind::TextBox | Kind::TableView => {
@@ -110,12 +165,10 @@ pub fn kind_default(kind: Kind, prop: Prop) -> Option<Value> {
             _ => return None,
         },
         p::SIZE_TO_CONTENT => Value::Int(0),
-        p::MAX_DROP_DOWN_HEIGHT => Value::Double(400.0),
         p::LAST_CHILD_FILL => Value::Bool(true),
         p::IS_TAB_STOP => Value::Bool(true),
         p::SHOW_IN_TASKBAR => Value::Bool(true),
         p::CAN_RESIZE => Value::Bool(true),
-        p::TEXT if matches!(kind, Kind::TextBox | Kind::TextBlock) => Value::str(""),
         p::TICK_FREQUENCY => Value::Double(0.0),
         _ => return None,
     })
@@ -147,6 +200,15 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
         }
         p::IS_ENABLED => {
             ui.render_dirty = true;
+        }
+        p::EXTEND_CLIENT_AREA_TO_DECORATIONS_HINT
+        | p::EXTEND_CLIENT_AREA_TITLE_BAR_HEIGHT_HINT
+        | p::WINDOW_DECORATIONS
+        | p::WINDOW_STATE
+            if kind == Kind::Window =>
+        {
+            chrome::update_state(ui, id);
+            ui.invalidate_measure(id);
         }
         p::IS_SHARED_SIZE_SCOPE => {
             // The grids below join or leave the scope's shared size groups.
@@ -191,6 +253,10 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
             ui.set_pseudo(id, pseudo::SUBMENUOPEN, new.is_truthy());
             ui.set_pseudo(id, pseudo::OPEN, new.is_truthy());
             if new.is_truthy() {
+                // Avalonia selects a menu item whose submenu opens.
+                if kind == Kind::MenuItem && !ui.get_bool(id, p::IS_SELECTED) {
+                    ui.set(id, p::IS_SELECTED, Value::Bool(true));
+                }
                 ui.raise(id, "SubmenuOpened", EventArgs::None);
             }
         }

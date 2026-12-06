@@ -166,9 +166,10 @@ fn toggle_maximized(ui: &mut Ui, window: NodeId) {
     }
 }
 
-/// Creates, updates or removes `window`'s drawn decorations; returns
-/// whether its children changed.
-pub fn sync(ui: &mut Ui, window: NodeId) -> bool {
+/// Updates `IsExtendedIntoWindowDecorations` and `WindowDecorationMargin`
+/// from the window's hints, as Avalonia does when they change; returns the
+/// title bar height (0 without a drawn title bar).
+pub fn update_state(ui: &mut Ui, window: NodeId) -> f64 {
     let extended = ui.get_bool(window, p::EXTEND_CLIENT_AREA_TO_DECORATIONS_HINT);
     let state = ui.get_i64(window, p::WINDOW_STATE);
     // The title bar is drawn for full decorations, out of full screen.
@@ -179,7 +180,7 @@ pub fn sync(ui: &mut Ui, window: NodeId) -> bool {
         p::IS_EXTENDED_INTO_WINDOW_DECORATIONS,
         Value::Bool(extended),
     );
-    let scale = crate::platform::window_scale_or_one(window);
+    let scale = crate::platform::scale_or_primary(window);
     let height = if title_bar {
         title_bar_height(ui, window, scale)
     } else {
@@ -191,6 +192,15 @@ pub fn sync(ui: &mut Ui, window: NodeId) -> bool {
         p::WINDOW_DECORATION_MARGIN,
         Value::Thickness(Thickness::new(0.0, height, 0.0, 0.0)),
     );
+    height
+}
+
+/// Creates, updates or removes `window`'s drawn decorations; returns
+/// whether its children changed.
+pub fn sync(ui: &mut Ui, window: NodeId) -> bool {
+    let height = update_state(ui, window);
+    let title_bar = height > 0.0;
+    let state = ui.get_i64(window, p::WINDOW_STATE);
     let existing = CHROME.with(|c| c.borrow().get(&window).copied());
     let existing = existing.filter(|c| ui.exists(c.underlay) && ui.exists(c.overlay));
     if !title_bar {

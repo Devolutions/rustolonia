@@ -7,7 +7,7 @@ use crate::props::p;
 use crate::tree::{self, modifiers, EventArgs, KeyArgs, NodeId, RoutedEvent};
 use crate::value::Value;
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::num::NonZeroU32;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,6 +74,11 @@ struct Platform {
     /// Popup roots shown in windows of their own.
     popups: HashMap<NodeId, WindowId>,
     pending_show: Vec<NodeId>,
+    /// Windows opened this turn: `Loaded` follows on the next, as
+    /// Avalonia posts it.
+    pending_loaded: Vec<NodeId>,
+    /// Windows that raised `Loaded` and have not closed.
+    loaded: HashSet<NodeId>,
     pending_close: Vec<(NodeId, bool)>,
     pending_activate: Vec<NodeId>,
     /// `Window.Position` set by the application, in desktop pixels.
@@ -101,6 +106,8 @@ thread_local! {
         by_node: HashMap::new(),
         popups: HashMap::new(),
         pending_show: Vec::new(),
+        pending_loaded: Vec::new(),
+        loaded: HashSet::new(),
         pending_close: Vec::new(),
         pending_activate: Vec::new(),
         positions: HashMap::new(),
@@ -489,8 +496,15 @@ pub fn set_window_position(window: NodeId, x: i32, y: i32) {
 /// The window's top-left corner in desktop pixels.
 pub fn window_position(window: NodeId) -> (i32, i32) {
     let live = with_native(window, |w| w.window.outer_position().ok()).flatten();
+    // Before it is shown, the position Windows will give it, kept so the
+    // window opens there (Avalonia creates the native window up front).
     let position = live
         .or_else(|| with_platform(|p| p.positions.get(&window).copied()))
+        .or_else(|| {
+            let default = system_default_position()?;
+            with_platform(|p| p.positions.insert(window, default));
+            Some(default)
+        })
         .unwrap_or_default();
     (position.x, position.y)
 }
@@ -503,6 +517,57 @@ pub fn is_window_shown(window: NodeId) -> bool {
                 .and_then(|id| p.windows.get(id))
                 .is_some_and(|w| !w.hidden)
     })
+}
+
+/// Whether `window` has raised `Loaded` (the turn after it opened) and
+/// not closed since.
+pub fn is_window_loaded(window: NodeId) -> bool {
+    with_platform(|p| p.loaded.contains(&window))
+}
+
+/// Where Windows puts a new top-level window that asks for the default
+/// position (`CW_USEDEFAULT`), in desktop pixels.
+fn system_default_position() -> Option<PhysicalPosition<i32>> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, GetWindowRect, CW_USEDEFAULT, WS_OVERLAPPEDWINDOW,
+        };
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        // SAFETY: a hidden window of a system class, destroyed before
+        // returning; the class name outlives the call.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                std::ptr::null(),
+                WS_OVERLAPPEDWINDOW,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            if hwnd.is_null() {
+                return None;
+            }
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            let ok = GetWindowRect(hwnd, &mut rect) != 0;
+            DestroyWindow(hwnd);
+            return ok.then(|| PhysicalPosition::new(rect.left, rect.top));
+        }
+    }
+    #[cfg(not(windows))]
+    None
 }
 
 fn with_native<R>(window: NodeId, f: impl FnOnce(&NativeWindow) -> R) -> Option<R> {
@@ -558,6 +623,40 @@ pub fn set_cursor_visible_for(window: NodeId, visible: bool) {
 
 pub fn window_scale(window: NodeId) -> f64 {
     with_native(window, |w| w.window.scale_factor()).unwrap_or(1.0)
+}
+
+/// The scale `window` renders at: its own once shown, else the primary
+/// screen's (Avalonia's default for a window not yet shown). Safe to call
+/// while the platform is busy.
+pub fn scale_or_primary(window: NodeId) -> f64 {
+    let own = PLATFORM.with(|p| {
+        let p = p.try_borrow().ok()?;
+        let id = p.by_node.get(&window)?;
+        p.windows.get(id).map(|w| w.window.scale_factor())
+    });
+    own.unwrap_or_else(primary_scale)
+}
+
+/// The primary screen's scale factor.
+pub fn primary_scale() -> f64 {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Graphics::Gdi::{GetDC, GetDeviceCaps, ReleaseDC, LOGPIXELSX};
+        // SAFETY: the screen DC is released before returning.
+        let dpi = unsafe {
+            let dc = GetDC(std::ptr::null_mut());
+            if dc.is_null() {
+                return 1.0;
+            }
+            let dpi = GetDeviceCaps(dc, LOGPIXELSX as i32);
+            ReleaseDC(std::ptr::null_mut(), dc);
+            dpi
+        };
+        if dpi > 0 {
+            return f64::from(dpi) / 96.0;
+        }
+    }
+    1.0
 }
 
 /// [`window_scale`] that is safe to call while the platform is busy
@@ -764,6 +863,7 @@ impl ApplicationHandler<()> for App {
                                 p::CLIENT_SIZE,
                                 Value::Size(Size::new(logical.width, logical.height)),
                             );
+                            follow_client_size(ui, node, Size::new(logical.width, logical.height));
                             ui.invalidate_measure(node);
                             ui.layout_dirty = true;
                             ui.render_dirty = true;
@@ -947,6 +1047,7 @@ impl ApplicationHandler<()> for App {
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         let _active = ActiveLoop::enter(el);
+        raise_loaded();
         run_posted();
         pump(el);
         if let Some(code) = with_platform(|p| p.exit) {
@@ -1290,6 +1391,31 @@ fn layout_windows() {
     }
 }
 
+/// Raises `Loaded` for the windows opened on an earlier turn.
+fn raise_loaded() {
+    let opened = with_platform(|p| std::mem::take(&mut p.pending_loaded));
+    if opened.is_empty() {
+        return;
+    }
+    for node in opened {
+        let open = with_platform(|p| {
+            let open = p.by_node.contains_key(&node);
+            if open {
+                p.loaded.insert(node);
+            }
+            open
+        });
+        if open {
+            tree::with_ui(|ui| {
+                if ui.exists(node) {
+                    ui.raise(node, "Loaded", EventArgs::None);
+                }
+            });
+        }
+    }
+    tree::flush_effects();
+}
+
 fn realize_windows(el: &ActiveEventLoop) {
     let pending = with_platform(|p| std::mem::take(&mut p.pending_show));
     for node in pending {
@@ -1376,6 +1502,19 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
     if with_platform(|p| p.by_node.contains_key(&node)) {
         return Ok(());
     }
+    // Without a size, the system's default size, as Avalonia's Win32
+    // backend gets it (winit would make it 800x600).
+    let system_sized = tree::with_ui(|ui| {
+        stc == 0
+            && !ui.get_f64(node, p::WIDTH).is_finite()
+            && !ui.get_f64(node, p::HEIGHT).is_finite()
+    });
+    let size = if system_sized {
+        let scale = el.primary_monitor().map_or(1.0, |m| m.scale_factor());
+        system_default_client_size(scale).unwrap_or(size)
+    } else {
+        size
+    };
     let mut attrs = Window::default_attributes()
         .with_title(title.clone())
         .with_inner_size(LogicalSize::new(size.width, size.height))
@@ -1482,8 +1621,8 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
     window.request_redraw();
     tree::with_ui(|ui| {
         ui.set(node, p::CLIENT_SIZE, Value::Size(size));
+        follow_client_size(ui, node, size);
         ui.raise(node, "Opened", EventArgs::None);
-        ui.raise(node, "Loaded", EventArgs::None);
         ui.render_dirty = true;
         ui.layout_dirty = true;
         // Focus the first focusable control.
@@ -1509,6 +1648,72 @@ fn window_icon(node: NodeId) -> Option<winit::window::Icon> {
 }
 
 /// Pushes window property changes (title, resizability, topmost, state) to the OS.
+/// The client size Windows gives a new top-level window that asks for the
+/// default (`CW_USEDEFAULT`), in logical pixels at `scale`.
+fn system_default_client_size(scale: f64) -> Option<Size> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, GetClientRect, CW_USEDEFAULT, WS_OVERLAPPEDWINDOW,
+        };
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        // SAFETY: a hidden window of a system class, destroyed before
+        // returning; the class name outlives the call.
+        unsafe {
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                std::ptr::null(),
+                WS_OVERLAPPEDWINDOW,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            if hwnd.is_null() {
+                return None;
+            }
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+            };
+            let ok = GetClientRect(hwnd, &mut rect) != 0;
+            DestroyWindow(hwnd);
+            let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
+            if ok && w > 0 && h > 0 {
+                let scale = if scale > 0.0 { scale } else { 1.0 };
+                return Some(Size::new(f64::from(w) / scale, f64::from(h) / scale));
+            }
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = scale;
+        None
+    }
+}
+
+/// Avalonia's `Window.HandleResized`: a window sized by hand (no
+/// `SizeToContent`) reports its client size as its `Width` and `Height`.
+fn follow_client_size(ui: &mut tree::Ui, node: NodeId, size: Size) {
+    if ui.get_i64(node, p::SIZE_TO_CONTENT) != 0 || ui.get_i64(node, p::WINDOW_STATE) != 0 {
+        return;
+    }
+    for (prop, v) in [(p::WIDTH, size.width), (p::HEIGHT, size.height)] {
+        if !((ui.get_f64(node, prop) - v).abs() <= 0.01) {
+            ui.set_from_ui(node, prop, Value::Double(v));
+        }
+    }
+}
+
 fn sync_windows() {
     let ids: Vec<(WindowId, NodeId)> = with_platform(|p| {
         p.windows
@@ -1541,6 +1746,7 @@ fn sync_windows() {
                 native_decorations(ui, node),
                 !ui.get_bool(node, p::SHOW_IN_TASKBAR),
                 window_buttons(ui, node),
+                Size::new(ui.get_f64(node, p::WIDTH), ui.get_f64(node, p::HEIGHT)),
             ))
         });
         let Some((
@@ -1554,12 +1760,31 @@ fn sync_windows() {
             decorations,
             skip_taskbar,
             buttons,
+            wanted,
         )) = props
         else {
             continue;
         };
         let icon_changed = with_platform(|p| {
             let w = p.windows.get_mut(&id)?;
+            // `Width` / `Height` set on a shown window resize it.
+            if stc == 0
+                && state == 0
+                && wanted.width.is_finite()
+                && wanted.height.is_finite()
+                && wanted != w.last_desired
+            {
+                let scale = w.window.scale_factor();
+                let current: LogicalSize<f64> = w.window.inner_size().to_logical(scale);
+                w.last_desired = wanted;
+                if (current.width - wanted.width).abs() > 0.5
+                    || (current.height - wanted.height).abs() > 0.5
+                {
+                    let _ = w
+                        .window
+                        .request_inner_size(LogicalSize::new(wanted.width, wanted.height));
+                }
+            }
             if w.title != title {
                 w.window.set_title(&title);
                 w.title = title;
@@ -1766,7 +1991,13 @@ fn destroy_window(node: NodeId) {
             ui.captured = None;
             ui.node_mut(node).is_root = false;
             ui.raise(node, "Closed", EventArgs::None);
-            ui.raise(node, "Unloaded", EventArgs::None);
+            let was_loaded = with_platform(|p| {
+                p.pending_loaded.retain(|n| *n != node);
+                p.loaded.remove(&node)
+            });
+            if was_loaded {
+                ui.raise(node, "Unloaded", EventArgs::None);
+            }
         }
     });
     tree::flush_effects();

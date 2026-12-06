@@ -474,7 +474,26 @@ impl Renderer<'_> {
         sizing: i64,
         state: &State,
     ) {
+        self.draw_box_sized_with_shadows(size, bg, border_brush, bt, cr, sizing, &[], state);
+    }
+
+    /// [`Self::draw_box_sized`] with a `Border`'s `BoxShadow`s, drawn as
+    /// Avalonia does: outer shadows, the background, inset shadows, then
+    /// the border.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_box_sized_with_shadows(
+        &mut self,
+        size: Size,
+        bg: Option<Brush>,
+        border_brush: Option<Brush>,
+        bt: Thickness,
+        cr: CornerRadius,
+        sizing: i64,
+        shadows: &[crate::shadow::BoxShadow],
+        state: &State,
+    ) {
         let outer = Rect::from_size(size);
+        self.draw_box_shadows(size, cr, shadows, false, state);
         if let Some(bg) = bg {
             let has_border = border_brush.is_some() && !bt.is_zero();
             let (area, radius) = match sizing {
@@ -497,6 +516,7 @@ impl Renderer<'_> {
                 self.fill_path(&path, &paint, state, FillRule::Winding);
             }
         }
+        self.draw_box_shadows(size, cr, shadows, true, state);
         if bt.is_zero() {
             return;
         }
@@ -528,6 +548,121 @@ impl Renderer<'_> {
             if let Some(path) = pb.finish() {
                 self.fill_path(&path, &paint, state, FillRule::EvenOdd);
             }
+        }
+    }
+
+    /// Draws the outer (or inset) `BoxShadow`s of a box: each its shape
+    /// grown (or shrunk) by the spread and moved by the offset, blurred, in
+    /// its color, and kept outside (or inside) the box.
+    fn draw_box_shadows(
+        &mut self,
+        size: Size,
+        cr: CornerRadius,
+        shadows: &[crate::shadow::BoxShadow],
+        inset: bool,
+        state: &State,
+    ) {
+        use crate::shadow::{blur_alpha, blur_sigma};
+        let Some(shape) = rounded_rect(Rect::from_size(size), cr) else {
+            return;
+        };
+        let t = state.transform;
+        let scale = f64::from((t.sx * t.sx + t.ky * t.ky).sqrt());
+        let (pw, ph) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
+        for s in shadows.iter().filter(|s| s.inset == inset) {
+            if s.color.a == 0 {
+                continue;
+            }
+            let grow = if inset { -s.spread } else { s.spread };
+            let rect = Rect::new(
+                s.offset_x - grow,
+                s.offset_y - grow,
+                (size.width + 2.0 * grow).max(0.0),
+                (size.height + 2.0 * grow).max(0.0),
+            );
+            let corner = |r: f64| (r + grow).max(0.0);
+            let radius = CornerRadius {
+                top_left: corner(cr.top_left),
+                top_right: corner(cr.top_right),
+                bottom_right: corner(cr.bottom_right),
+                bottom_left: corner(cr.bottom_left),
+            };
+            let path = rounded_rect(rect, radius);
+            let sigma = blur_sigma(s.blur * scale);
+            let margin = (3.0 * sigma).ceil() as i32 + 1;
+            // The device area the shadow can reach.
+            let reach = if inset { Some(&shape) } else { path.as_ref() };
+            let Some(b) = reach
+                .and_then(|p| p.clone().transform(t))
+                .map(|p| p.bounds())
+            else {
+                continue;
+            };
+            let c = state.clip_rect;
+            let x0 = (b.left().floor() as i32 - margin).max(c.0).max(0);
+            let y0 = (b.top().floor() as i32 - margin).max(c.1).max(0);
+            let x1 = (b.right().ceil() as i32 + margin).min(c.2).min(pw);
+            let y1 = (b.bottom().ceil() as i32 + margin).min(c.3).min(ph);
+            if x1 <= x0 || y1 <= y0 {
+                continue;
+            }
+            let (rw, rh) = ((x1 - x0) as u32, (y1 - y0) as u32);
+            let Some(mut coverage) = Mask::new(rw, rh) else {
+                continue;
+            };
+            let local = t.post_translate(-x0 as f32, -y0 as f32);
+            if let Some(p) = &path {
+                coverage.fill_path(p, FillRule::Winding, true, local);
+            }
+            if inset {
+                // The shadow is everything outside the shrunk shape.
+                coverage.invert();
+            }
+            blur_alpha(coverage.data_mut(), rw as usize, rh as usize, sigma);
+            let Some(mut layer) = Pixmap::new(rw, rh) else {
+                continue;
+            };
+            let alpha = f32::from(s.color.a) / 255.0 * state.alpha;
+            for (px, &cov) in layer.pixels_mut().iter_mut().zip(coverage.data()) {
+                let a = (f32::from(cov) * alpha).round().clamp(0.0, 255.0);
+                let channel = |v: u8| ((f32::from(v) * a / 255.0).round() as u8).min(a as u8);
+                if let Some(c) = tiny_skia::PremultipliedColorU8::from_rgba(
+                    channel(s.color.r),
+                    channel(s.color.g),
+                    channel(s.color.b),
+                    a as u8,
+                ) {
+                    *px = c;
+                }
+            }
+            // Outer shadows show outside the box, inset ones inside it,
+            // within the current clip.
+            let Some(mut keep) = Mask::new(pw as u32, ph as u32) else {
+                continue;
+            };
+            keep.fill_path(&shape, FillRule::Winding, true, t);
+            if !inset {
+                keep.invert();
+            }
+            let local_reach =
+                Self::path_bounds(reach.unwrap_or(&shape), f64::from(margin) / scale.max(0.01));
+            match self.clip_for(state, local_reach) {
+                Clip::Hidden => continue,
+                Clip::Draw(Some(clip)) => {
+                    for (k, m) in keep.data_mut().iter_mut().zip(clip.data()) {
+                        *k = ((u16::from(*k) * u16::from(*m) + 127) / 255) as u8;
+                    }
+                }
+                Clip::Draw(None) => {}
+            }
+            self.pixmap.draw_pixmap(
+                x0,
+                y0,
+                layer.as_ref(),
+                &PixmapPaint::default(),
+                SkTransform::identity(),
+                Some(&keep),
+            );
         }
     }
 
@@ -823,7 +958,15 @@ impl Renderer<'_> {
             | Kind::SplitView => {
                 let (bg, bb, bt, cr) = box_props();
                 let sizing = background_sizing(ui, id);
-                self.draw_box_sized(size, bg, bb, bt, cr, sizing, state);
+                let shadows = if kind == Kind::Border {
+                    match ui.get(id, p::BOX_SHADOW) {
+                        Value::Str(s) => crate::shadow::parse(&s).unwrap_or_default(),
+                        _ => Vec::new(),
+                    }
+                } else {
+                    Vec::new()
+                };
+                self.draw_box_sized_with_shadows(size, bg, bb, bt, cr, sizing, &shadows, state);
                 let preview = ui.node(id).state.offset;
                 if kind == Kind::GridSplitter && preview != Point::default() {
                     let r = Rect::new(

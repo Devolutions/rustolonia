@@ -364,7 +364,7 @@ impl GridLength {
     pub fn to_avalonia_string(&self) -> String {
         match self.unit {
             GridUnit::Auto => "Auto".into(),
-            GridUnit::Star if self.value == 1.0 => "*".into(),
+            // `GridLength.ToString` writes the factor, 1 included.
             GridUnit::Star => format!("{}*", format_double(self.value)),
             GridUnit::Pixel => format_double(self.value),
         }

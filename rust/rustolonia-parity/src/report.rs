@@ -210,28 +210,8 @@ fn compare_member(
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string();
-    match (hr_failed(r), hr_failed(c)) {
-        (false, true) => {
-            let category = if hr_of(c) == "0x80004001" {
-                "not-implemented"
-            } else {
-                "fails"
-            };
-            push(category, json!(hr_of(r)), json!(hr_of(c)), error);
-            return;
-        }
-        (true, false) => {
-            let e = r
-                .get("error")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string();
-            push("reference-fails", json!(hr_of(r)), json!(hr_of(c)), e);
-            return;
-        }
-        (true, true) => return,
-        (false, false) => {}
-    }
+    // Whether the core acts on what a setter stores does not depend on the
+    // probe's value being valid: check it before comparing outcomes.
     if kind == "set" && route == "prop-declared" {
         if let Some(constant) = unread(iface, member) {
             match REFERENCE_STORES_ONLY.iter().find(|(c, _)| *c == constant) {
@@ -259,6 +239,29 @@ fn compare_member(
             format!("sent {}", short(c.get("sent").unwrap_or(&Value::Null))),
         );
     }
+    match (hr_failed(r), hr_failed(c)) {
+        (false, true) => {
+            let category = if hr_of(c) == "0x80004001" {
+                "not-implemented"
+            } else {
+                "fails"
+            };
+            push(category, json!(hr_of(r)), json!(hr_of(c)), error);
+            return;
+        }
+        (true, false) => {
+            let e = r
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            push("reference-fails", json!(hr_of(r)), json!(hr_of(c)), e);
+            return;
+        }
+        (true, true) => return,
+        (false, false) => {}
+    }
+
     match kind {
         "get" => {
             let volatile = r.get("volatile").is_some() || c.get("volatile").is_some();

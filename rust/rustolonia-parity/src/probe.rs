@@ -190,6 +190,32 @@ impl Env<'_> {
                 let mut n = 0i32;
                 if obj.call(slot, &[(&mut n as *mut i32).cast()]) >= 0 {
                     m.insert("count".into(), json!(n));
+                    // A string list (`Classes`): its strings, sorted, so
+                    // two lists with the same count still differ by name.
+                    if declared == "IAvnStringList" && n > 0 {
+                        if let Some(at) = desc.slot("get_at").filter(|s| s.params.len() == 2) {
+                            let mut items = Vec::new();
+                            for i in 0..n.min(32) {
+                                let mut i = i;
+                                let mut text: *mut u16 = std::ptr::null_mut();
+                                if obj.call(
+                                    at,
+                                    &[
+                                        (&mut i as *mut i32).cast(),
+                                        (&mut text as *mut *mut u16).cast(),
+                                    ],
+                                ) >= 0
+                                {
+                                    if let Some(s) = read_utf16(text).as_str() {
+                                        items.push(s.to_string());
+                                    }
+                                    rustolonia_sys::free_utf16(text);
+                                }
+                            }
+                            items.sort();
+                            m.insert("items".into(), json!(items));
+                        }
+                    }
                 }
             }
             // A value object (a brush, a geometry) rather than a control:

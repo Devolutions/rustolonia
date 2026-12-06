@@ -101,7 +101,7 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
           <Color x:Key="SystemAccentColorDark1">#005A9E</Color>
           <Color x:Key="SystemAltHighColor">#000000</Color>
           <Color x:Key="SystemBaseHighColor">#FFFFFF</Color>
-          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#202020"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#000000"/>
           <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#202020"/>
           <SolidColorBrush x:Key="CaptionButtonForeground" Color="White"/>
           <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ff1d170f"/>
@@ -160,6 +160,9 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
 
   <!-- Window and text -->
   <Style Selector="Window">
+    <!-- Fluent's ContentControlThemeFontFamily (Inter, else the default),
+         as Avalonia reports it. -->
+    <Setter Property="FontFamily" Value="compositefont:fonts:Inter#Inter, $Default#Inter, $Default"/>
     <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
     <Setter Property="FontSize" Value="14"/>

@@ -442,6 +442,10 @@ pub unsafe fn iface_value(p: *mut c_void, iface: &'static str) -> Value {
         return match &o.target {
             Target::Node(n) => Value::Node(*n),
             Target::Brush(b) => Value::Brush(b.borrow().clone()),
+            Target::ValueList(list) => Value::List(list.clone()),
+            Target::Other(data) => {
+                crate::composite::host_value(data.as_ref()).unwrap_or(Value::Null)
+            }
             _ => Value::Null,
         };
     }
@@ -454,6 +458,17 @@ pub unsafe fn iface_value(p: *mut c_void, iface: &'static str) -> Value {
             .unwrap_or(Value::Null),
         _ => crate::composite::iface_value(p, iface).unwrap_or(Value::Null),
     }
+}
+
+/// The name of enum value `i` of property `prop_name`, else the number.
+fn enum_text(prop_name: &str, i: i64) -> String {
+    use rustolonia_core::props::{self, PropType};
+    if let Some(PropType::Enum(def)) = props::find_prop(prop_name).map(props::prop_type) {
+        if let Some((name, _)) = def.values.iter().find(|(_, v)| *v == i) {
+            return name.to_string();
+        }
+    }
+    i.to_string()
 }
 
 fn is_nullable_bool(prop: &str) -> bool {
@@ -498,7 +513,25 @@ pub unsafe fn write_value(prop_name: &str, arg: &Arg, value: &Value) -> bool {
         Arg::OutStr(p) => crate::com::out(
             p,
             match value {
+                // Collections Avalonia never leaves null read as empty.
+                Value::Null
+                    if matches!(prop_name, "ColumnDefinitions" | "RowDefinitions" | "Points") =>
+                {
+                    alloc_str("")
+                }
                 Value::Null => ptr::null_mut(),
+                // An enum the ABI passes as text (`TextTrimming`): its name.
+                Value::Int(i) => alloc_str(&enum_text(prop_name, *i)),
+                // `decimal.MinValue` / `MaxValue`, exactly.
+                Value::Double(d) if d.abs() == rustolonia_core::controls::DECIMAL_MAX => {
+                    let sign = if *d < 0.0 { "-" } else { "" };
+                    alloc_str(&format!(
+                        "{sign}{}",
+                        rustolonia_core::controls::DECIMAL_MAX_TEXT
+                    ))
+                }
+                // Avalonia parses path data into a stream geometry.
+                Value::Geometry(_) => alloc_str("Avalonia.Media.StreamGeometry"),
                 v => alloc_str(&v.display_string()),
             },
         ),

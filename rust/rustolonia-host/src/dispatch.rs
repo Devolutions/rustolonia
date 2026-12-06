@@ -296,11 +296,217 @@ fn brush(b: &Brush, member: &str, args: &mut [Arg]) -> i32 {
 
 /// Sets a property from the API (local value), treating NaN sizes as "unset".
 pub fn set_prop(ui: &mut Ui, n: NodeId, prop: Prop, value: Value) {
+    let value = coerce(ui, n, prop, value);
+    if rustolonia_core::types::is_a(ui.node(n).ty, "AutoCompleteBox") {
+        // A null `TextFilter` is kept: it turns string filtering off.
+        if prop == props::p::TEXT_FILTER && value.is_null() {
+            ui.set(n, prop, Value::Null);
+            return;
+        }
+        // A new `FilterMode` brings its own filter.
+        if prop == props::p::FILTER_MODE {
+            ui.clear(n, props::p::TEXT_FILTER);
+        }
+    }
     match value {
         Value::Double(d) if d.is_nan() => ui.clear(n, prop),
         Value::Null => ui.clear(n, prop),
         v => ui.set(n, prop, v),
     }
+}
+
+/// .NET's `FormatException`, `InvalidOperationException` and
+/// `FileNotFoundException` as HRESULTs.
+const COR_E_FORMAT: i32 = 0x8013_1537_u32 as i32;
+const COR_E_INVALIDOPERATION: i32 = 0x8013_1509_u32 as i32;
+const COR_E_FILENOTFOUND: i32 = 0x8007_0002_u32 as i32;
+
+/// The error the .NET host returns for text it cannot convert to the
+/// property's type, as an HRESULT and message; `None` when it converts.
+fn rejects(ui: &Ui, n: NodeId, prop: Prop, value: &Value) -> Option<(i32, String)> {
+    use props::{p, PropType};
+    let Value::Str(s) = value else {
+        return None;
+    };
+    let text = s.trim();
+    let name = props::name(prop);
+    let format = || Some((COR_E_FORMAT, format!("'{s}' is not a valid {name}.")));
+    let ty = ui.node(n).ty;
+    let is = |base| rustolonia_core::types::is_a(ty, base);
+    match props::prop_type(prop) {
+        PropType::Enum(def) if def.parse(text).is_none() => return format(),
+        // `decimal` text (`NumericUpDown`); empty is null.
+        PropType::Double if !text.is_empty() && text.parse::<f64>().is_err() => return format(),
+        _ => {}
+    }
+    let date = matches!(
+        prop,
+        p::DISPLAY_DATE
+            | p::DISPLAY_DATE_START
+            | p::DISPLAY_DATE_END
+            | p::SELECTED_DATE
+            | p::MIN_YEAR
+            | p::MAX_YEAR
+    );
+    if date && !text.is_empty() && rustolonia_core::date::date_of(value).is_none() {
+        return format();
+    }
+    if prop == p::SELECTED_TIME
+        && !text.is_empty()
+        && rustolonia_core::date::time_of(value).is_none()
+    {
+        return format();
+    }
+    if prop == p::BOX_SHADOW && rustolonia_core::shadow::parse(text).is_none() {
+        return format();
+    }
+    if prop == p::WIDTH
+        && is("TableViewColumn")
+        && rustolonia_core::value::GridLength::parse(text).is_none()
+    {
+        return format();
+    }
+    if prop == p::REQUESTED_THEME_VARIANT
+        && !text.is_empty()
+        && !["Default", "Light", "Dark"]
+            .iter()
+            .any(|v| v.eq_ignore_ascii_case(text))
+    {
+        return format();
+    }
+    if prop == p::CLOCK_IDENTIFIER && !matches!(text, "12HourClock" | "24HourClock") {
+        return Some((
+            E_INVALIDARG,
+            format!("'{s}' is not a clock identifier: use 12HourClock or 24HourClock."),
+        ));
+    }
+    if prop == p::SOURCE
+        && is("Image")
+        && !text.is_empty()
+        && rustolonia_core::resources::load_image(text).is_none()
+    {
+        return Some((
+            COR_E_FILENOTFOUND,
+            format!("Could not find or load image '{s}'."),
+        ));
+    }
+    None
+}
+
+/// Avalonia's coercions of values set through the ABI.
+fn coerce(ui: &Ui, n: NodeId, prop: Prop, value: Value) -> Value {
+    use props::p;
+    let ty = ui.node(n).ty;
+    let is = |base| rustolonia_core::types::is_a(ty, base);
+    // Opening needs a place to show in: a flyout's target, a tooltip's
+    // owner, an attached drop-down.
+    let opens = value.as_bool() == Some(true)
+        && (prop == p::IS_OPEN && is("FlyoutBase")
+            || prop == p::IS_DROP_DOWN_OPEN && is("AutoCompleteBox")
+            || prop == p::TOOLTIP_IS_OPEN);
+    if opens {
+        let anchor = match ui.get(n, p::PLACEMENT_TARGET) {
+            Value::Node(t) if ui.exists(t) => t,
+            _ => ui.node(n).inheritance_parent.unwrap_or(n),
+        };
+        if attached_root(ui, anchor).is_none() {
+            return Value::Bool(false);
+        }
+    }
+    let int = |v: &Value| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64));
+    // `SelectedPageIndex` stays within the pages.
+    if prop == p::SELECTED_PAGE_INDEX && is("PipsPager") {
+        if let Some(i) = int(&value) {
+            let pages = ui.get_i64(n, p::NUMBER_OF_PAGES);
+            return Value::Int(i.min(pages - 1).max(0));
+        }
+    }
+    // Text that does not parse as the property's type reads back as
+    // Avalonia's parse of it: an empty collection, or null.
+    if let Value::Str(s) = &value {
+        use rustolonia_core::props::{prop_type, PropType};
+        match prop_type(prop) {
+            PropType::Points | PropType::Doubles
+                if rustolonia_core::geom::parse_numbers(s).is_none() =>
+            {
+                return Value::str("");
+            }
+            _ => {}
+        }
+        if prop == p::FONT_FEATURES {
+            return Value::str(&font_features(s));
+        }
+        if prop == p::FONT_VARIATIONS && !valid_font_variations(s) {
+            return Value::Null;
+        }
+        // An icon is a file or resource that loads.
+        if prop == p::ICON && (is("Window") || is("TrayIcon")) {
+            let loads = s.contains("://") || std::path::Path::new(&**s).is_file();
+            if !loads {
+                return Value::Null;
+            }
+        }
+    }
+    // A scroll offset stays within the scrollable extent.
+    if prop == p::OFFSET && is("ScrollViewer") {
+        if let Value::Point(pt) = &value {
+            let size = |prop| match ui.get(n, prop) {
+                Value::Size(s) => s,
+                _ => rustolonia_core::geom::Size::new(0.0, 0.0),
+            };
+            let (extent, viewport) = (size(p::EXTENT), size(p::VIEWPORT));
+            let max_x = (extent.width - viewport.width).max(0.0);
+            let max_y = (extent.height - viewport.height).max(0.0);
+            return Value::Point(rustolonia_core::geom::Point::new(
+                pt.x.clamp(0.0, max_x),
+                pt.y.clamp(0.0, max_y),
+            ));
+        }
+    }
+    // A selection stays within the text.
+    if (prop == p::SELECTION_START || prop == p::SELECTION_END) && is("SelectableTextBlock") {
+        if let Some(i) = int(&value) {
+            let len = ui.get_string(n, p::TEXT).encode_utf16().count() as i64;
+            return Value::Int(i.clamp(0, len));
+        }
+    }
+    value
+}
+
+/// `FontFeatureCollection` text as Avalonia parses and prints it: each
+/// feature (`liga`, `+kern`, `-calt`, `ss01=2`), one empty entry for each
+/// word that is not one.
+fn font_features(s: &str) -> String {
+    let feature = |t: &str| {
+        let t = t.trim_start_matches(['+', '-']);
+        let (tag, value) = t.split_once('=').unwrap_or((t, "1"));
+        tag.len() == 4
+            && tag.chars().all(|c| c.is_ascii_alphanumeric())
+            && (value.parse::<i64>().is_ok() || matches!(value, "on" | "off"))
+    };
+    s.split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .map(|t| if feature(t) { t } else { "" })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Whether `s` holds at least one `tag=value` font variation.
+fn valid_font_variations(s: &str) -> bool {
+    s.split(',').any(|item| {
+        item.split_once('=').is_some_and(|(tag, v)| {
+            let tag = tag.trim().trim_matches(['"', '\'']);
+            tag.len() == 4 && v.trim().parse::<f64>().is_ok_and(f64::is_finite)
+        })
+    })
+}
+
+/// The window `n` is in (itself for a window), through popups' owners.
+fn attached_root(ui: &rustolonia_core::tree::Ui, n: NodeId) -> Option<NodeId> {
+    if ui.node(n).is_root {
+        return Some(n);
+    }
+    ui.ancestors(n).into_iter().find(|a| ui.node(*a).is_root)
 }
 
 fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
@@ -319,8 +525,10 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 out(args[0].ptr() as *mut i64, n.to_u64() as i64);
                 return S_OK;
             }
+            // Initialized once in a logical tree (a window is its own).
             "get_is_initialized" => {
-                out(args[0].ptr() as *mut i32, 1);
+                let initialized = with_host_ui(|ui| attached_root(ui, n).is_some());
+                out(args[0].ptr() as *mut i32, initialized as i32);
                 return S_OK;
             }
             "get_parent" | "get_templated_parent" | "get_visual_parent" => {
@@ -339,13 +547,27 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 );
                 return S_OK;
             }
+            // Inherited from the tree: none while detached.
             "get_actual_theme_variant" => {
-                let v = with_host_ui(|ui| rustolonia_core::resources::theme_variant(ui, n));
-                out(args[0].ptr() as *mut *mut u16, alloc_str(&v));
+                let v = with_host_ui(|ui| {
+                    attached_root(ui, n)
+                        .map(|_| rustolonia_core::resources::theme_variant(ui, n).to_string())
+                });
+                out(
+                    args[0].ptr() as *mut *mut u16,
+                    v.map_or(ptr::null_mut(), |v| alloc_str(&v)),
+                );
                 return S_OK;
             }
-            "get_is_loaded" | "get_is_attached_to_visual_tree" => {
-                let loaded = with_host_ui(|ui| ui.window_of(n).is_some_and(|w| ui.node(w).is_root));
+            "get_is_attached_to_visual_tree" => {
+                let attached = with_host_ui(|ui| attached_root(ui, n).is_some());
+                out(args[0].ptr() as *mut i32, attached as i32);
+                return S_OK;
+            }
+            // Loaded once its window has opened.
+            "get_is_loaded" => {
+                let root = with_host_ui(|ui| attached_root(ui, n));
+                let loaded = root.is_some_and(platform::is_window_loaded);
                 out(args[0].ptr() as *mut i32, loaded as i32);
                 return S_OK;
             }
@@ -419,7 +641,14 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 return S_OK;
             }
             "get_actual_width" => {
-                let w = with_host_ui(|ui| ui.node(n).bounds.width);
+                let w = with_host_ui(|ui| {
+                    // A column is not a visual: the table sets its width.
+                    if ui.type_name(n) == "TableViewColumn" {
+                        ui.get_f64(n, props::prop("ActualWidth"))
+                    } else {
+                        ui.node(n).bounds.width
+                    }
+                });
                 out(args[0].ptr() as *mut f64, w);
                 return S_OK;
             }
@@ -442,6 +671,10 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
             coverage::mark_prop(&name);
             let prop = props::prop(&name);
             let value = arg_value(&name, &args[0]);
+            if let Some((hr, message)) = with_host_ui(|ui| rejects(ui, n, prop, &value)) {
+                crate::set_last_error(&message);
+                return hr;
+            }
             with_host_ui(|ui| set_prop(ui, n, prop, value));
             return S_OK;
         }
@@ -467,10 +700,49 @@ unsafe fn get(n: NodeId, rest: &str, arg: &Arg) -> i32 {
             let target = if iface == "IAvnControlList" || iface == "IAvnItemList" {
                 Target::ControlList { node: n, prop }
             } else {
+                // A source collection is null until one is set.
+                if with_host_ui(|ui| {
+                    nullable_list(ui, n, &name) && ui.get(n, props::prop(prop)).is_null()
+                }) {
+                    out(p, ptr::null_mut::<c_void>());
+                    return S_OK;
+                }
                 Target::ValueList(list_of(n, props::prop(prop)))
             };
             out(p, new_obj(iface, target));
             coverage::mark(Route::List);
+            return S_OK;
+        }
+    }
+    if let Arg::OutIface(p, iface) = *arg {
+        // Avalonia's filter for the `FilterMode`, unless one is set.
+        if iface == "IAvnTextFilter" {
+            coverage::mark_prop(&name);
+            let filter = with_host_ui(|ui| crate::composite::text_filter_of(ui, n));
+            out(
+                p,
+                filter.map_or(ptr::null_mut(), |f| {
+                    new_obj(iface, Target::Other(Box::new(f)))
+                }),
+            );
+            return S_OK;
+        }
+        // A flyout's popup, created on first use.
+        if iface == "IAvnPopup" && name == "Popup" {
+            coverage::mark_prop(&name);
+            let popup = with_host_ui(|ui| {
+                let prop = props::prop("Popup");
+                if let Value::Node(pp) = ui.get(n, prop) {
+                    if ui.exists(pp) {
+                        return pp;
+                    }
+                }
+                let pp = ui.create("Popup");
+                ui.node_mut(pp).logical_parent = Some(n);
+                ui.set(n, prop, Value::Node(pp));
+                pp
+            });
+            out(p, new_obj(iface, Target::Node(popup)));
             return S_OK;
         }
     }
@@ -479,6 +751,16 @@ unsafe fn get(n: NodeId, rest: &str, arg: &Arg) -> i32 {
     let value = with_host_ui(|ui| ui.get(n, prop));
     write_value(&name, arg, &value);
     S_OK
+}
+
+/// Source collections Avalonia leaves null until the application sets one
+/// (a `CalendarDatePicker`'s blackout dates until its calendar exists).
+fn nullable_list(ui: &Ui, n: NodeId, name: &str) -> bool {
+    match name {
+        "ItemsSource" => true,
+        "BlackoutDates" => rustolonia_core::types::is_a(ui.node(n).ty, "CalendarDatePicker"),
+        _ => false,
+    }
 }
 
 /// Members with behaviour beyond a property. `None` when not one of them.
@@ -537,6 +819,15 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
         "select_all"
             if with_host_ui(|ui| rustolonia_core::controls::items::is_selecting(ui.kind(n))) =>
         {
+            // `SelectionMode.Multiple` is the first flag; a `TreeView`
+            // selects what its mode allows instead of throwing.
+            if with_host_ui(|ui| {
+                ui.kind(n) != rustolonia_core::types::Kind::TreeView
+                    && ui.get_i64(n, props::p::SELECTION_MODE) & 1 == 0
+            }) {
+                crate::set_last_error("Can only select all items in multiple selection mode.");
+                return Some(COR_E_INVALIDOPERATION);
+            }
             with_host_ui(|ui| rustolonia_core::controls::items::select_all(ui, n));
             ok
         }
@@ -638,10 +929,98 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
             with_host_ui(|ui| rustolonia_core::input::text_box_command(ui, n, command));
             ok
         }
+        // Set by the `TabControl` the item is in; null outside one.
+        "get_tab_strip_placement"
+            if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "TabItem")) =>
+        {
+            let v = with_host_ui(|ui| {
+                let prop = props::p::TAB_STRIP_PLACEMENT;
+                ui.get_set_value(n, prop).unwrap_or_else(|| {
+                    ui.ancestors(n)
+                        .into_iter()
+                        .find(|a| ui.kind(*a) == rustolonia_core::types::Kind::TabControl)
+                        .map_or(Value::Null, |tc| ui.get(tc, prop))
+                })
+            });
+            write_value("TabStripPlacement", &args[0], &v);
+            ok
+        }
+        // Today until set (or the selected date's), as Avalonia's
+        // constructor sets it.
+        "get_display_date"
+            if with_host_ui(|ui| {
+                let ty = ui.node(n).ty;
+                rustolonia_core::types::is_a(ty, "Calendar")
+                    || rustolonia_core::types::is_a(ty, "CalendarDatePicker")
+            }) =>
+        {
+            let v = with_host_ui(|ui| match ui.get(n, props::p::DISPLAY_DATE) {
+                Value::Null => match ui.get(n, props::p::SELECTED_DATE) {
+                    Value::Null => Value::str(&rustolonia_core::date::Date::today().iso()),
+                    selected => selected,
+                },
+                v => v,
+            });
+            write_value("DisplayDate", &args[0], &v);
+            ok
+        }
+        // A hundred years either side of today until set.
+        "get_min_year" | "get_max_year"
+            if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "DatePicker")) =>
+        {
+            let min = member == "get_min_year";
+            let prop = if min {
+                props::p::MIN_YEAR
+            } else {
+                props::p::MAX_YEAR
+            };
+            let v = with_host_ui(|ui| ui.get(n, prop));
+            let v = if v.is_null() {
+                let year = rustolonia_core::date::Date::today().year + if min { -100 } else { 100 };
+                let off = rustolonia_core::date::local_offset_seconds() / 60;
+                let sign = if off < 0 { '-' } else { '+' };
+                let (h, m) = (off.abs() / 60, off.abs() % 60);
+                let day = if min { "01-01" } else { "12-31" };
+                Value::str(&format!(
+                    "{year:04}-{day}T00:00:00.0000000{sign}{h:02}:{m:02}"
+                ))
+            } else {
+                v
+            };
+            write_value(if min { "MinYear" } else { "MaxYear" }, &args[0], &v);
+            ok
+        }
+        // A border clips to its corner radius.
+        "get_clip_to_bounds_radius" => {
+            let v = with_host_ui(|ui| ui.get(n, props::p::CORNER_RADIUS));
+            write_value("ClipToBoundsRadius", &args[0], &v);
+            ok
+        }
+        // Pasting needs an editable box.
+        "get_can_paste" => {
+            let can = with_host_ui(|ui| !ui.get_bool(n, props::prop("IsReadOnly")));
+            out(args[0].ptr() as *mut i32, can as i32);
+            ok
+        }
+        // A window that can't resize can't maximize.
+        "get_can_maximize" => {
+            let can = with_host_ui(|ui| {
+                ui.get_bool(n, props::p::CAN_MAXIMIZE) && ui.get_bool(n, props::p::CAN_RESIZE)
+            });
+            out(args[0].ptr() as *mut i32, can as i32);
+            ok
+        }
+        // -1 until the text box has been laid out, as in Avalonia.
         "get_line_count" => {
-            let lines =
-                with_host_ui(|ui| ui.get_string(n, props::prop("Text")).split('\n').count());
-            out(args[0].ptr() as *mut i32, lines as i32);
+            let lines = with_host_ui(|ui| {
+                let node = ui.node(n);
+                if !node.measure_valid && node.bounds.width <= 0.0 && node.bounds.height <= 0.0 {
+                    -1
+                } else {
+                    ui.get_string(n, props::prop("Text")).split('\n').count() as i32
+                }
+            });
+            out(args[0].ptr() as *mut i32, lines);
             ok
         }
         "scroll_to_line_with_int32" => ok,
@@ -1079,19 +1458,29 @@ fn children(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
     S_OK
 }
 
+/// Avalonia's `Classes`: its pseudo-classes (`:pointerover`, `:empty`, as
+/// the control sets them) then the style classes. Only style classes can
+/// be added or removed.
+fn class_list(ui: &rustolonia_core::tree::Ui, n: NodeId) -> Vec<String> {
+    rustolonia_core::controls::pseudo_classes::avalonia_pseudo_classes(ui, n)
+        .into_iter()
+        .map(str::to_string)
+        .chain(ui.node(n).classes.iter().map(|c| c.to_string()))
+        .collect()
+}
+
 fn classes(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
     unsafe {
         match member {
             "get_count" => {
-                let c = with_host_ui(|ui| ui.node(n).classes.len());
+                let c = with_host_ui(|ui| class_list(ui, n).len());
                 out(args[0].ptr() as *mut i32, c as i32);
             }
             "get_at" => {
                 let c = with_host_ui(|ui| {
-                    ui.node(n)
-                        .classes
+                    class_list(ui, n)
                         .get(args[0].i32().max(0) as usize)
-                        .map(|c| c.to_string())
+                        .cloned()
                 });
                 out(
                     args[1].ptr() as *mut *mut u16,
@@ -1100,24 +1489,29 @@ fn classes(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
             }
             "add" | "insert" => {
                 let text = read_str(args.last().unwrap().str_ptr()).unwrap_or_default();
+                if text.starts_with(':') {
+                    return fail("Classes: pseudo-classes cannot be added".to_string());
+                }
                 with_host_ui(|ui| ui.add_class(n, &text));
             }
             "index_of" => {
                 let text = read_str(args[0].str_ptr()).unwrap_or_default();
-                let i = with_host_ui(|ui| ui.node(n).classes.iter().position(|c| **c == *text));
+                let i = with_host_ui(|ui| class_list(ui, n).iter().position(|c| *c == text));
                 out(args[1].ptr() as *mut i32, i.map_or(-1, |i| i as i32));
             }
             "remove_at" => {
-                with_host_ui(|ui| {
-                    if let Some(c) = ui
-                        .node(n)
-                        .classes
+                let c = with_host_ui(|ui| {
+                    class_list(ui, n)
                         .get(args[0].i32().max(0) as usize)
                         .cloned()
-                    {
-                        ui.remove_class(n, &c);
-                    }
                 });
+                match c {
+                    Some(c) if c.starts_with(':') => {
+                        return fail("Classes: pseudo-classes cannot be removed".to_string());
+                    }
+                    Some(c) => with_host_ui(|ui| ui.remove_class(n, &c)),
+                    None => {}
+                }
             }
             "clear" => with_host_ui(|ui| ui.set_classes(n, Vec::new())),
             _ => return E_NOTIMPL,

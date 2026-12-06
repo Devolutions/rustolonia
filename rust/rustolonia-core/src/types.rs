@@ -420,19 +420,15 @@ impl Kind {
             || matches!(
                 self,
                 Kind::TextBox
-                    | Kind::ListBox
                     | Kind::ListBoxItem
+                    | Kind::ComboBoxItem
+                    | Kind::TableViewRow
                     | Kind::ComboBox
-                    | Kind::TreeView
                     | Kind::TreeViewItem
                     | Kind::Slider
-                    | Kind::Expander
                     | Kind::TabItem
                     | Kind::MenuItem
                     | Kind::NumericUpDown
-                    | Kind::TableView
-                    | Kind::ScrollViewer
-                    | Kind::Carousel
             )
     }
 }

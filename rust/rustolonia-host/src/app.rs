@@ -86,6 +86,7 @@ pub(crate) fn dispatch_hand(
             clipboard_data(data.downcast_ref::<ClipboardData>().unwrap(), member, args)
         }
         "IAvnPixelSurface" => crate::pixel::dispatch(data, member, args),
+        "IAvnTextFilter" => crate::composite::text_filter(data, member, args),
         "IAvnShellTray" => crate::composite::shell_tray(data, member, args),
         "IAvnNativeMenu" => {
             native_menu(data.downcast_ref::<Rc<NativeMenu>>().unwrap(), member, args)

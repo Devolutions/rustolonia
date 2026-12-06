@@ -175,6 +175,11 @@ implemented, fail, or are silent. Fix those first.
   that open windows or popups (`show`, `open`, `close`, `run`, ...).
 - `unread` is a static check: a property counts as read when its constant
   appears anywhere outside `props.rs`, even if that code only handles it
-  partly. `explain` lists those places.
+  partly. `explain` lists those places. It is reported whatever either host
+  returned for the probe's value: a setter that rejects the probe's text on
+  both hosts still stores what an application sends it.
+- `reference-fails` is informational but usually worth fixing: when .NET
+  rejects the probe's value (a `FormatException` for text it cannot convert),
+  the Rust host should return the same HRESULT.
 - Event probing assumes the caller cleans the stack, as on 64-bit targets.
   It is skipped on 32-bit x86.

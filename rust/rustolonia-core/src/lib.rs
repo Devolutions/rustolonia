@@ -38,6 +38,7 @@ pub mod platform;
 pub mod props;
 pub mod render;
 pub mod resources;
+pub mod shadow;
 pub mod style;
 pub mod template;
 pub mod text;

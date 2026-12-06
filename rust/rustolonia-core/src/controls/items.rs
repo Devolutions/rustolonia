@@ -942,8 +942,12 @@ pub fn on_selection_property(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, n
     sync_selection(ui, id);
     if prop == p::SELECTED_ITEM || kind != Kind::TreeView {
         let item = ui.get(id, p::SELECTED_ITEM);
+        // An item that is not among the items selects nothing yet, so
+        // `SelectedValue` keeps its value.
+        let selected =
+            kind == Kind::TreeView || item.is_null() || ui.get_i64(id, p::SELECTED_INDEX) >= 0;
         let value = selected_value_of(ui, id, &item);
-        if !ui.get(id, p::SELECTED_VALUE).same(&value) {
+        if selected && !ui.get(id, p::SELECTED_VALUE).same(&value) {
             ui.set(id, p::SELECTED_VALUE, value);
         }
     }

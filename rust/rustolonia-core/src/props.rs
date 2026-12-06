@@ -121,12 +121,12 @@ props! {
     TOOLTIP_TIP = "ToolTip.Tip": T::Object, false, Def::Null;
     CONTEXT_MENU = "ContextMenu": T::Object, false, Def::Null;
     CONTEXT_FLYOUT = "ContextFlyout": T::Object, false, Def::Null;
-    FONT_FAMILY = "FontFamily": T::Str, true, Def::Null;
-    FONT_SIZE = "FontSize": T::Double, true, Def::F64(14.0);
+    FONT_FAMILY = "FontFamily": T::Str, true, Def::Str("$Default");
+    FONT_SIZE = "FontSize": T::Double, true, Def::F64(12.0);
     FONT_WEIGHT = "FontWeight": T::Enum(&FONT_WEIGHT), true, Def::Int(400);
     FONT_STYLE = "FontStyle": T::Enum(&FONT_STYLE), true, Def::Int(0);
     FONT_STRETCH = "FontStretch": T::Int, true, Def::Int(5);
-    FOREGROUND = "Foreground": T::Brush, true, Def::Null;
+    FOREGROUND = "Foreground": T::Brush, true, Def::Color(0xFF000000);
     TEXT = "Text": T::Str, false, Def::Null;
     TEXT_WRAPPING = "TextWrapping": T::Enum(&TEXT_WRAPPING), false, Def::Int(0);
     TEXT_TRIMMING = "TextTrimming": T::Enum(&TEXT_TRIMMING), false, Def::Int(0);
@@ -141,7 +141,7 @@ props! {
     CORNER_RADIUS = "CornerRadius": T::CornerRadius, false, Def::Null;
     PADDING = "Padding": T::Thickness, false, Def::Thickness;
     CHILD = "Child": T::Object, false, Def::Null;
-    BOX_SHADOW = "BoxShadow": T::Object, false, Def::Null;
+    BOX_SHADOW = "BoxShadow": T::Object, false, Def::Str("none");
     TEMPLATE = "Template": T::Template, false, Def::Null;
     HORIZONTAL_CONTENT_ALIGNMENT = "HorizontalContentAlignment": T::Enum(&HALIGN), false, Def::Int(0);
     VERTICAL_CONTENT_ALIGNMENT = "VerticalContentAlignment": T::Enum(&VALIGN), false, Def::Int(0);
@@ -237,7 +237,7 @@ props! {
     STRETCH_DIRECTION = "StretchDirection": T::Enum(&STRETCH_DIRECTION), false, Def::Int(2);
     FILL = "Fill": T::Brush, false, Def::Null;
     STROKE = "Stroke": T::Brush, false, Def::Null;
-    STROKE_THICKNESS = "StrokeThickness": T::Double, false, Def::F64(0.0);
+    STROKE_THICKNESS = "StrokeThickness": T::Double, false, Def::F64(1.0);
     STROKE_DASH_ARRAY = "StrokeDashArray": T::Doubles, false, Def::Null;
     STROKE_LINE_CAP = "StrokeLineCap": T::Enum(&PEN_LINE_CAP), false, Def::Int(0);
     STROKE_JOIN = "StrokeJoin": T::Enum(&PEN_LINE_JOIN), false, Def::Int(1);
@@ -338,7 +338,7 @@ props! {
     ASYNC_POPULATOR = "AsyncPopulator": T::Object, false, Def::Null;
     VALUE_MEMBER_BINDING = "ValueMemberBinding": T::Object, false, Def::Null;
     SEARCH_TEXT = "SearchText": T::Str, false, Def::Str("");
-    MASK = "Mask": T::Str, false, Def::Null;
+    MASK = "Mask": T::Str, false, Def::Str("");
     PROMPT_CHAR = "PromptChar": T::Str, false, Def::Str("_");
     HIDE_PROMPT_ON_LEAVE = "HidePromptOnLeave": T::Bool, false, Def::Bool(false);
     RESET_ON_PROMPT = "ResetOnPrompt": T::Bool, false, Def::Bool(true);
@@ -356,7 +356,7 @@ props! {
     IS_IN_OVERFLOW = "IsInOverflow": T::Bool, false, Def::Bool(false);
     DYNAMIC_OVERFLOW_ORDER = "DynamicOverflowOrder": T::Int, false, Def::Int(0);
     OVERFLOW_BUTTON_VISIBILITY = "OverflowButtonVisibility": T::Enum(&OVERFLOW_VISIBILITY), false, Def::Int(0);
-    IS_DYNAMIC_OVERFLOW_ENABLED = "IsDynamicOverflowEnabled": T::Bool, false, Def::Bool(true);
+    IS_DYNAMIC_OVERFLOW_ENABLED = "IsDynamicOverflowEnabled": T::Bool, false, Def::Bool(false);
     IS_STICKY = "IsSticky": T::Bool, false, Def::Bool(false);
     ALLOW_SPIN = "AllowSpin": T::Bool, false, Def::Bool(true);
     SHOW_BUTTON_SPINNER = "ShowButtonSpinner": T::Bool, false, Def::Bool(true);
@@ -389,7 +389,7 @@ props! {
     FLEX_BASIS = "Flex.Basis": T::Object, false, Def::Null;
     FLEX_ALIGN_SELF = "Flex.AlignSelf": T::Enum(&FLEX_ALIGN_ITEMS), false, Def::Null;
     START_ANGLE = "StartAngle": T::Double, false, Def::F64(0.0);
-    SWEEP_ANGLE = "SweepAngle": T::Double, false, Def::F64(90.0);
+    SWEEP_ANGLE = "SweepAngle": T::Double, false, Def::F64(0.0);
     // drag and drop
     ALLOW_DROP = "DragDrop.AllowDrop": T::Bool, true, Def::Bool(false);
     LAYOUT_TRANSFORM = "LayoutTransform": T::Transform, false, Def::Null;

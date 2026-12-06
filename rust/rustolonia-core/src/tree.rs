@@ -935,7 +935,9 @@ impl Ui {
                 cur = self.inheritance_parent(c);
             }
         }
-        crate::controls::kind_default(node.kind, prop).unwrap_or_else(|| props::default_value(prop))
+        crate::controls::type_default(node.ty.name, prop)
+            .or_else(|| crate::controls::kind_default(node.kind, prop))
+            .unwrap_or_else(|| props::default_value(prop))
     }
 
     /// The effective value of `prop` on `id`.
@@ -953,7 +955,9 @@ impl Ui {
             }
         }
         if let Some(n) = self.try_node(id) {
-            if let Some(v) = crate::controls::kind_default(n.kind, prop) {
+            if let Some(v) = crate::controls::type_default(n.ty.name, prop)
+                .or_else(|| crate::controls::kind_default(n.kind, prop))
+            {
                 return v;
             }
         }

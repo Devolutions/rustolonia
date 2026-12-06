@@ -39,7 +39,7 @@ fn settle(window: NodeId) {
 }
 
 const BAR: &str = r#"<StackPanel>
-<CommandBar Name="B" Width="300" HorizontalAlignment="Left">
+<CommandBar Name="B" IsDynamicOverflowEnabled="True" Width="300" HorizontalAlignment="Left">
   <CommandBar.PrimaryCommands>
     <CommandBarButton Name="A" Label="A"/>
     <CommandBarButton Name="C" Label="C"/>

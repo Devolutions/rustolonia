@@ -95,6 +95,6 @@ fn track_strings_carry_the_group() {
     let l = GridLength::parse_list("Auto@Label,*,100@Wide").unwrap();
     assert_eq!(
         Value::GridLengths(Rc::new(l)).display_string(),
-        "Auto@Label,*,100@Wide"
+        "Auto@Label,1*,100@Wide"
     );
 }

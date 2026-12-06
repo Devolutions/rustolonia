@@ -201,6 +201,52 @@ unsafe fn take_str(p: *mut u16) -> String {
     s
 }
 
+/// A text filter the host hands out: `AutoCompleteBox.TextFilter`.
+pub struct HostTextFilter(pub Rc<dyn Any>);
+
+/// `AutoCompleteBox.TextFilter` as Avalonia reports it: the one set, else
+/// the predefined filter of its `FilterMode` (none for `None` and `Custom`).
+pub fn text_filter_of(ui: &rustolonia_core::tree::Ui, n: NodeId) -> Option<HostTextFilter> {
+    use rustolonia_core::props::p;
+    match ui.get_set_value(n, p::TEXT_FILTER) {
+        Some(Value::Any(a)) if a.is::<c::TextFilter>() => return Some(HostTextFilter(a)),
+        Some(_) => return None,
+        None => {}
+    }
+    let mode = ui.get_i64(n, p::FILTER_MODE);
+    (1..=12).contains(&mode).then(|| {
+        let f: Rc<dyn Any> = Rc::new(c::TextFilter(Box::new(move |search, text| {
+            c::filter_matches(mode, search, text)
+        })));
+        HostTextFilter(f)
+    })
+}
+
+/// The core value behind a host-implemented object, if it carries one.
+pub fn host_value(data: &dyn Any) -> Option<Value> {
+    data.downcast_ref::<HostTextFilter>()
+        .map(|f| Value::Any(f.0.clone()))
+}
+
+/// `IAvnTextFilter` on a host filter.
+pub fn text_filter(data: &dyn Any, member: &str, args: &mut [Arg]) -> i32 {
+    let Some(f) = data
+        .downcast_ref::<HostTextFilter>()
+        .and_then(|f| f.0.clone().downcast::<c::TextFilter>().ok())
+    else {
+        return E_NOTIMPL;
+    };
+    if member != "invoke" {
+        return E_NOTIMPL;
+    }
+    unsafe {
+        let search = crate::com::read_str(args[0].str_ptr()).unwrap_or_default();
+        let text = crate::com::read_str(args[1].str_ptr()).unwrap_or_default();
+        crate::com::out(args[2].ptr() as *mut i32, (f.0)(&search, &text) as i32);
+    }
+    S_OK
+}
+
 /// Wraps an application filter, selector or populator as the core value
 /// the `AutoCompleteBox` property holds. `None` for other interfaces.
 ///
