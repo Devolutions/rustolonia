@@ -35,9 +35,16 @@ scratch="$(mktemp -d "${TMPDIR:-/tmp}/rustolonia-ios-consumer.XXXXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 work="$scratch/external consumer"
 mkdir -p "$work/crates" "$work/app/src"
+# rustolonia-core and rustolonia-host back rustolonia's opt-in `rust-core`
+# feature: packaging rustolonia needs them, though this app does not build them.
+crates="rustolonia-sys rustolonia-macros rustolonia-bindgen rustolonia-core rustolonia-host rustolonia"
+package_args=()
+for crate in $crates; do
+    package_args+=(-p "$crate")
+done
 cargo package --locked --allow-dirty --no-verify --manifest-path "$root/rust/Cargo.toml" \
-    -p rustolonia-sys -p rustolonia-macros -p rustolonia --target-dir "$work/package-target"
-for crate in rustolonia-sys rustolonia-macros rustolonia; do
+    "${package_args[@]}" --target-dir "$work/package-target"
+for crate in $crates; do
     tar -xzf "$work/package-target/package/$crate-$version.crate" -C "$work/crates"
 done
 
@@ -76,6 +83,9 @@ rustolonia = { version = "=$version", default-features = false }
 rustolonia = { path = "../crates/rustolonia-$version" }
 rustolonia-macros = { path = "../crates/rustolonia-macros-$version" }
 rustolonia-sys = { path = "../crates/rustolonia-sys-$version" }
+rustolonia-bindgen = { path = "../crates/rustolonia-bindgen-$version" }
+rustolonia-core = { path = "../crates/rustolonia-core-$version" }
+rustolonia-host = { path = "../crates/rustolonia-host-$version" }
 
 [workspace]
 EOF
