@@ -251,7 +251,7 @@ public unsafe class GridDefinitionComTests
         Assert.True(grid.IsMeasureValid);
     }
 
-    private sealed class LayoutHandler : IAvnGridLayoutUpdatedHandler
+    private sealed class LayoutHandler : IAvnControlLayoutUpdatedHandler
     {
         public int Count { get; private set; }
 

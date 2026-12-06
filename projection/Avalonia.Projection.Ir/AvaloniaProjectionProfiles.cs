@@ -154,6 +154,15 @@ public static class AvaloniaProjectionProfiles
                 "PointerWheelChanged", "Focus", "Focusable",
                 "ContextMenu", "ContextFlyout", "IsLoaded", "Loaded", "Unloaded",
                 "SizeChanged", "Tag",
+                // Visual, Layoutable and InputElement members.
+                "ClipToBounds", "ZIndex", "IsHitTestVisible", "IsTabStop", "TabIndex",
+                "IsFocused", "IsPointerOver", "IsKeyboardFocusWithin", "IsEffectivelyEnabled",
+                "IsEffectivelyVisible", "Bounds", "DesiredSize", "RenderTransformOrigin",
+                "RenderTransform", "Cursor",
+                "PointerPressed", "PointerMoved", "PointerReleased", "PointerCaptureLost",
+                "TextInput", "RightTapped", "Holding", "AttachedToVisualTree",
+                "DetachedFromVisualTree", "LayoutUpdated",
+                "InvalidateVisual", "InvalidateMeasure", "InvalidateArrange", "UpdateLayout",
             ],
             ["Avalonia.Controls.ContentControl"] =
                 ["Content", "HorizontalContentAlignment", "VerticalContentAlignment", "ContentTemplate"],
@@ -172,8 +181,7 @@ public static class AvaloniaProjectionProfiles
                  "ClipToBoundsRadius", "BoxShadow"],
             ["Avalonia.Controls.Panel"] = ["Background", "Children"],
             ["Avalonia.Controls.Grid"] =
-                ["ShowGridLines", "RowSpacing", "ColumnSpacing", "ColumnDefinitions", "RowDefinitions",
-                 "IsEffectivelyVisible", "LayoutUpdated", "UpdateLayout"],
+                ["ShowGridLines", "RowSpacing", "ColumnSpacing", "ColumnDefinitions", "RowDefinitions"],
             ["Avalonia.Controls.Canvas"] = [],
             ["Avalonia.Controls.DockPanel"] = ["LastChildFill", "HorizontalSpacing", "VerticalSpacing"],
             ["Avalonia.Controls.Window"] =
@@ -185,6 +193,10 @@ public static class AvaloniaProjectionProfiles
                 "ExtendClientAreaTitleBarHeightHint", "IsExtendedIntoWindowDecorations",
                 "WindowDecorationMargin", "OffScreenMargin", "IsDialog", "Closing", "Position",
                 "Icon",
+                // TopLevel and WindowBase members.
+                "ClientSize", "FrameSize", "Topmost", "IsActive", "RenderScaling", "DesktopScaling",
+                "RequestedThemeVariant", "TransparencyBackgroundFallback", "Activate",
+                "Opened", "Closed", "Activated", "Deactivated", "Resized", "ScalingChanged",
             ],
             ["Avalonia.Controls.StackPanel"] =
                 ["Orientation", "Spacing", "AreHorizontalSnapPointsRegular", "AreVerticalSnapPointsRegular"],
@@ -1147,6 +1159,33 @@ public static class AvaloniaProjectionProfiles
                 StringConverterTypeName = "Avalonia.Host.Com.AvnThemeVariant",
                 IsNullable = true,
             },
+            // Visual members whose types have no ABI shape cross as text: a transform
+            // as Avalonia's transform syntax (reading back as its matrix), the origin
+            // as RelativePoint text, the cursor as its standard cursor name.
+            ["Avalonia.Controls.Control.RenderTransform"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnRenderTransform",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Control.RenderTransformOrigin"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnRelativePointText",
+                IsNullable = false,
+            },
+            ["Avalonia.Controls.Control.Cursor"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnCursor",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Window.RequestedThemeVariant"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnThemeVariant",
+                IsNullable = true,
+            },
             // BoxShadows prints and parses through its own ToString; the host converter
             // owns both halves because the struct pair has no single static Parse.
             ["Avalonia.Controls.Border.BoxShadow"] = new()
@@ -1277,10 +1316,6 @@ public static class AvaloniaProjectionProfiles
         },
         EventOverrides = new Dictionary<string, EventProjection>(StringComparer.Ordinal)
         {
-            ["Avalonia.Controls.Grid.LayoutUpdated"] = new()
-            {
-                PayloadKind = EventPayloadKind.None,
-            },
             ["Avalonia.Controls.Button.Click"] = new()
             {
                 PayloadKind = EventPayloadKind.None,
@@ -1780,6 +1815,97 @@ public static class AvaloniaProjectionProfiles
                     new() { Name = "Delta" },
                     new() { Name = "KeyModifiers" },
                 ],
+            },
+            // Pointer presses and releases carry the device-independent scalars, as
+            // PointerEntered does, and can be handled to stop their routing.
+            ["Avalonia.Controls.Control.PointerPressed"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "ClickCount" },
+                    new() { Name = "KeyModifiers" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.PointerMoved"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "KeyModifiers" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.PointerReleased"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "InitialPressMouseButton" },
+                    new() { Name = "KeyModifiers" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.TextInput"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "Text" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.RightTapped"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters = [new() { Name = "KeyModifiers" }],
+            },
+            ["Avalonia.Controls.Control.Holding"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters = [new() { Name = "HoldingState" }],
+            },
+            ["Avalonia.Controls.Window.Resized"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters = [new() { Name = "ClientSize" }, new() { Name = "Reason" }],
+            },
+            ["Avalonia.Controls.Control.PointerCaptureLost"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Control.AttachedToVisualTree"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Control.DetachedFromVisualTree"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Control.LayoutUpdated"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Opened"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Closed"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Activated"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Deactivated"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.ScalingChanged"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
             },
         },
         AttachedProperties = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)

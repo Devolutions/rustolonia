@@ -1778,6 +1778,34 @@
       "isConstructible": true,
       "methods": [
         {
+          "name": "InvalidateVisual",
+          "managedName": "InvalidateVisual",
+          "returnKind": "I32",
+          "preserveSig": true,
+          "parameters": []
+        },
+        {
+          "name": "UpdateLayout",
+          "managedName": "UpdateLayout",
+          "returnKind": "I32",
+          "preserveSig": true,
+          "parameters": []
+        },
+        {
+          "name": "InvalidateMeasure",
+          "managedName": "InvalidateMeasure",
+          "returnKind": "I32",
+          "preserveSig": true,
+          "parameters": []
+        },
+        {
+          "name": "InvalidateArrange",
+          "managedName": "InvalidateArrange",
+          "returnKind": "I32",
+          "preserveSig": true,
+          "parameters": []
+        },
+        {
           "name": "FocusWithNavigationMethodAndKeyModifiers",
           "managedName": "Focus",
           "returnKind": "I32",
@@ -1809,6 +1837,30 @@
       ],
       "properties": [
         {
+          "name": "Bounds",
+          "kind": "Rect",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "Avalonia.Rect",
+          "isNullable": false
+        },
+        {
+          "name": "ClipToBounds",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "IsEffectivelyVisible",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
           "name": "IsVisible",
           "kind": "Bool",
           "canRead": true,
@@ -1825,11 +1877,37 @@
           "isNullable": false
         },
         {
+          "name": "RenderTransform",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Media.ITransform",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnRenderTransform"
+        },
+        {
+          "name": "RenderTransformOrigin",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.RelativePoint",
+          "isNullable": false,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnRelativePointText"
+        },
+        {
           "name": "FlowDirection",
           "kind": "I32",
           "canRead": true,
           "canWrite": true,
           "managedTypeName": "Avalonia.Media.FlowDirection",
+          "isNullable": false
+        },
+        {
+          "name": "ZIndex",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Int32",
           "isNullable": false
         },
         {
@@ -1939,6 +2017,14 @@
           "isNullable": false
         },
         {
+          "name": "DesiredSize",
+          "kind": "Size",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "Avalonia.Size",
+          "isNullable": false
+        },
+        {
           "name": "Focusable",
           "kind": "Bool",
           "canRead": true,
@@ -1953,9 +2039,90 @@
           "canWrite": true,
           "managedTypeName": "System.Boolean",
           "isNullable": false
+        },
+        {
+          "name": "Cursor",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Input.Cursor",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnCursor"
+        },
+        {
+          "name": "IsKeyboardFocusWithin",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "IsFocused",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "IsHitTestVisible",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "IsPointerOver",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "IsTabStop",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "IsEffectivelyEnabled",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "TabIndex",
+          "kind": "I32",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Int32",
+          "isNullable": false
         }
       ],
       "events": [
+        {
+          "name": "AttachedToVisualTree",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlAttachedToVisualTreeHandler",
+          "handlerInterfaceIid": "6570560E-F266-5762-9799-553D679A1555",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.VisualTreeAttachmentEventArgs\u003E",
+          "parameters": []
+        },
+        {
+          "name": "DetachedFromVisualTree",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlDetachedFromVisualTreeHandler",
+          "handlerInterfaceIid": "A41DD0D7-702B-532F-8BC0-442A37A8E1CA",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.VisualTreeAttachmentEventArgs\u003E",
+          "parameters": []
+        },
         {
           "name": "Loaded",
           "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlLoadedHandler",
@@ -1994,6 +2161,14 @@
               "isNullable": false
             }
           ]
+        },
+        {
+          "name": "LayoutUpdated",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlLayoutUpdatedHandler",
+          "handlerInterfaceIid": "E783DD19-2BE3-54D7-BF17-7CF8E1423BD4",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler",
+          "parameters": []
         },
         {
           "name": "GotFocus",
@@ -2115,6 +2290,29 @@
           ]
         },
         {
+          "name": "TextInput",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlTextInputHandler",
+          "handlerInterfaceIid": "610E1FD5-3854-5564-BA82-0D517E237E76",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.TextInputEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "Text",
+              "kind": "StringUtf16",
+              "direction": "In",
+              "managedTypeName": "System.String",
+              "isNullable": true
+            },
+            {
+              "name": "Handled",
+              "kind": "Bool",
+              "direction": "InOut",
+              "managedTypeName": "System.Boolean",
+              "isNullable": false
+            }
+          ]
+        },
+        {
           "name": "PointerEntered",
           "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlPointerEnteredHandler",
           "handlerInterfaceIid": "F516BCBF-327B-5E65-A138-26878718D4A9",
@@ -2145,6 +2343,97 @@
               "isNullable": false
             }
           ]
+        },
+        {
+          "name": "PointerMoved",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlPointerMovedHandler",
+          "handlerInterfaceIid": "C401B954-5A44-543E-A62A-AC0750779149",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.PointerEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "KeyModifiers",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Input.KeyModifiers",
+              "isNullable": false
+            },
+            {
+              "name": "Handled",
+              "kind": "Bool",
+              "direction": "InOut",
+              "managedTypeName": "System.Boolean",
+              "isNullable": false
+            }
+          ]
+        },
+        {
+          "name": "PointerPressed",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlPointerPressedHandler",
+          "handlerInterfaceIid": "54681E62-7454-5B26-9C46-725C17E47298",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.PointerPressedEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "ClickCount",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "System.Int32",
+              "isNullable": false
+            },
+            {
+              "name": "KeyModifiers",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Input.KeyModifiers",
+              "isNullable": false
+            },
+            {
+              "name": "Handled",
+              "kind": "Bool",
+              "direction": "InOut",
+              "managedTypeName": "System.Boolean",
+              "isNullable": false
+            }
+          ]
+        },
+        {
+          "name": "PointerReleased",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlPointerReleasedHandler",
+          "handlerInterfaceIid": "8112A793-A202-5B27-94E1-40CD90D000F9",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.PointerReleasedEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "InitialPressMouseButton",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Input.MouseButton",
+              "isNullable": false
+            },
+            {
+              "name": "KeyModifiers",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Input.KeyModifiers",
+              "isNullable": false
+            },
+            {
+              "name": "Handled",
+              "kind": "Bool",
+              "direction": "InOut",
+              "managedTypeName": "System.Boolean",
+              "isNullable": false
+            }
+          ]
+        },
+        {
+          "name": "PointerCaptureLost",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlPointerCaptureLostHandler",
+          "handlerInterfaceIid": "27AC62A2-4DFF-5343-888A-D92618D1BCD7",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.PointerCaptureLostEventArgs\u003E",
+          "parameters": []
         },
         {
           "name": "PointerWheelChanged",
@@ -2181,6 +2470,38 @@
               "kind": "I32",
               "direction": "In",
               "managedTypeName": "Avalonia.Input.KeyModifiers",
+              "isNullable": false
+            }
+          ]
+        },
+        {
+          "name": "RightTapped",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlRightTappedHandler",
+          "handlerInterfaceIid": "F8A86ABD-0A33-5D13-9533-C6F6B4702630",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.TappedEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "KeyModifiers",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Input.KeyModifiers",
+              "isNullable": false
+            }
+          ]
+        },
+        {
+          "name": "Holding",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnControlHoldingHandler",
+          "handlerInterfaceIid": "5FF1CEF2-8FF5-58B5-966C-7067BA04F360",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Input.HoldingRoutedEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "HoldingState",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Input.HoldingState",
               "isNullable": false
             }
           ]
@@ -2588,24 +2909,8 @@
       "baseFullName": "Avalonia.Host.Com.IAvnPanel",
       "managedFullName": "Avalonia.Controls.Grid",
       "isConstructible": true,
-      "methods": [
-        {
-          "name": "UpdateLayout",
-          "managedName": "UpdateLayout",
-          "returnKind": "I32",
-          "preserveSig": true,
-          "parameters": []
-        }
-      ],
+      "methods": [],
       "properties": [
-        {
-          "name": "IsEffectivelyVisible",
-          "kind": "Bool",
-          "canRead": true,
-          "canWrite": false,
-          "managedTypeName": "System.Boolean",
-          "isNullable": false
-        },
         {
           "name": "ShowGridLines",
           "kind": "Bool",
@@ -2650,14 +2955,6 @@
         }
       ],
       "events": [
-        {
-          "name": "LayoutUpdated",
-          "handlerInterfaceName": "Avalonia.Host.Com.IAvnGridLayoutUpdatedHandler",
-          "handlerInterfaceIid": "403C4FD0-1CFA-5C01-8F58-748997240703",
-          "payloadKind": "None",
-          "managedHandlerTypeName": "System.EventHandler",
-          "parameters": []
-        },
         {
           "name": "ChildrenChanged",
           "handlerInterfaceName": "Avalonia.Host.Com.IAvnGridChildrenChangedHandler",
@@ -7701,9 +7998,59 @@
               "isNullable": false
             }
           ]
+        },
+        {
+          "name": "Activate",
+          "managedName": "Activate",
+          "returnKind": "I32",
+          "preserveSig": true,
+          "parameters": []
         }
       ],
       "properties": [
+        {
+          "name": "ClientSize",
+          "kind": "Size",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "Avalonia.Size",
+          "isNullable": false
+        },
+        {
+          "name": "FrameSize",
+          "kind": "Size",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Nullable\u00601[[Avalonia.Size, Avalonia.Base, Version=12.2.1.0, Culture=neutral, PublicKeyToken=c8d484a7012f9a8b]]",
+          "isNullable": true
+        },
+        {
+          "name": "TransparencyBackgroundFallback",
+          "kind": "Brush",
+          "canRead": true,
+          "canWrite": true,
+          "interfaceName": "Avalonia.Host.Com.IAvnBrush",
+          "interfaceIid": "54D19EA0-D69C-5DD0-A4E9-963A49F63CB5",
+          "managedTypeName": "Avalonia.Media.IBrush",
+          "isNullable": false
+        },
+        {
+          "name": "RequestedThemeVariant",
+          "kind": "StringUtf16",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "Avalonia.Styling.ThemeVariant",
+          "isNullable": true,
+          "stringConverterTypeName": "Avalonia.Host.Com.AvnThemeVariant"
+        },
+        {
+          "name": "RenderScaling",
+          "kind": "F64",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Double",
+          "isNullable": false
+        },
         {
           "name": "SizeToContent",
           "kind": "I32",
@@ -7856,9 +8203,57 @@
           "canWrite": false,
           "managedTypeName": "System.Boolean",
           "isNullable": false
+        },
+        {
+          "name": "IsActive",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "Topmost",
+          "kind": "Bool",
+          "canRead": true,
+          "canWrite": true,
+          "managedTypeName": "System.Boolean",
+          "isNullable": false
+        },
+        {
+          "name": "DesktopScaling",
+          "kind": "F64",
+          "canRead": true,
+          "canWrite": false,
+          "managedTypeName": "System.Double",
+          "isNullable": false
         }
       ],
       "events": [
+        {
+          "name": "Opened",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowOpenedHandler",
+          "handlerInterfaceIid": "51B6E306-D882-5454-83BF-32E83E71F212",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler",
+          "parameters": []
+        },
+        {
+          "name": "Closed",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowClosedHandler",
+          "handlerInterfaceIid": "8B702A68-D114-5DFF-9A6A-CABCA8A7BB47",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler",
+          "parameters": []
+        },
+        {
+          "name": "ScalingChanged",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowScalingChangedHandler",
+          "handlerInterfaceIid": "222D57BE-ED0F-57B2-AF30-D6E78150B855",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler",
+          "parameters": []
+        },
         {
           "name": "Closing",
           "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowClosingHandler",
@@ -7885,6 +8280,45 @@
               "kind": "Bool",
               "direction": "In",
               "managedTypeName": "System.Boolean",
+              "isNullable": false
+            }
+          ]
+        },
+        {
+          "name": "Activated",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowActivatedHandler",
+          "handlerInterfaceIid": "F28F7586-2223-5D35-8761-A03DBFA0D961",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler",
+          "parameters": []
+        },
+        {
+          "name": "Deactivated",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowDeactivatedHandler",
+          "handlerInterfaceIid": "558B3165-9364-5381-9D5E-435AA60918A5",
+          "payloadKind": "None",
+          "managedHandlerTypeName": "System.EventHandler",
+          "parameters": []
+        },
+        {
+          "name": "Resized",
+          "handlerInterfaceName": "Avalonia.Host.Com.IAvnWindowResizedHandler",
+          "handlerInterfaceIid": "66D19237-4AE9-5B88-9CC6-9EBF50693B25",
+          "payloadKind": "Fields",
+          "managedHandlerTypeName": "System.EventHandler\u003CAvalonia.Controls.WindowResizedEventArgs\u003E",
+          "parameters": [
+            {
+              "name": "ClientSize",
+              "kind": "Size",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Size",
+              "isNullable": false
+            },
+            {
+              "name": "Reason",
+              "kind": "I32",
+              "direction": "In",
+              "managedTypeName": "Avalonia.Controls.WindowResizeReason",
               "isNullable": false
             }
           ]
@@ -9126,6 +9560,33 @@
       ]
     },
     {
+      "name": "WindowResizeReason",
+      "fullName": "Avalonia.Controls.WindowResizeReason",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "Unspecified",
+          "value": 0
+        },
+        {
+          "name": "User",
+          "value": 1
+        },
+        {
+          "name": "Application",
+          "value": 2
+        },
+        {
+          "name": "Layout",
+          "value": 3
+        },
+        {
+          "name": "DpiChange",
+          "value": 4
+        }
+      ]
+    },
+    {
       "name": "WindowStartupLocation",
       "fullName": "Avalonia.Controls.WindowStartupLocation",
       "isFlags": false,
@@ -9195,6 +9656,25 @@
         {
           "name": "StretchAll",
           "value": 5
+        }
+      ]
+    },
+    {
+      "name": "HoldingState",
+      "fullName": "Avalonia.Input.HoldingState",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "Started",
+          "value": 0
+        },
+        {
+          "name": "Completed",
+          "value": 1
+        },
+        {
+          "name": "Canceled",
+          "value": 2
         }
       ]
     },
@@ -10121,6 +10601,37 @@
         {
           "name": "Meta",
           "value": 8
+        }
+      ]
+    },
+    {
+      "name": "MouseButton",
+      "fullName": "Avalonia.Input.MouseButton",
+      "isFlags": false,
+      "values": [
+        {
+          "name": "None",
+          "value": 0
+        },
+        {
+          "name": "Left",
+          "value": 1
+        },
+        {
+          "name": "Right",
+          "value": 2
+        },
+        {
+          "name": "Middle",
+          "value": 3
+        },
+        {
+          "name": "XButton1",
+          "value": 4
+        },
+        {
+          "name": "XButton2",
+          "value": 5
         }
       ]
     },
@@ -11962,6 +12473,46 @@
     },
     {
       "owner": "Avalonia.Controls.Control",
+      "member": "Clip",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "OpacityMask",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "CacheMode",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "Effect",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "BackdropEffect",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "BackdropEffectBoundsSource",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "BackdropEffectCache",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "HasMirrorTransform",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
       "member": "FocusAdorner",
       "reason": "By design: adorner plumbing is owned by the host"
     },
@@ -11969,6 +12520,166 @@
       "owner": "Avalonia.Controls.Control",
       "member": "DataTemplates",
       "reason": "By design: the default-template list is owned by the host"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "IsMeasureValid",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "IsArrangeValid",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "UseLayoutRounding",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "KeyBindings",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "GestureRecognizers",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "EffectiveViewportChanged",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "GettingFocus",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "LosingFocus",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "TextInputMethodClientRequested",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "ContextRequested",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "ContextCanceled",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "Pinch",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "PinchEnded",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "PullGesture",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "PullGestureEnded",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "ScrollGesture",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "ScrollGestureInertiaStarting",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "ScrollGestureEnded",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "PointerTouchPadGestureMagnify",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "PointerTouchPadGestureRotate",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "SwipeGesture",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "SwipeGestureEnded",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "PointerTouchPadGestureSwipe",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "Render(DrawingContext)",
+      "reason": "By design: custom drawing is not part of the projected model"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "ApplyTemplate()",
+      "reason": "By design: control-template plumbing is owned by the host"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "Measure(Size)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "Arrange(Rect)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "AddHandler(RoutedEvent, Delegate, RoutingStrategies, Boolean)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "AddHandler(RoutedEvent\u00601, EventHandler\u00601, RoutingStrategies, Boolean)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "RemoveHandler(RoutedEvent, Delegate)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "RemoveHandler(RoutedEvent\u00601, EventHandler\u00601)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Control",
+      "member": "RaiseEvent(RoutedEventArgs)",
+      "reason": "Not included by projection policy"
     },
     {
       "owner": "Avalonia.Controls.Expander",
@@ -12437,6 +13148,71 @@
     },
     {
       "owner": "Avalonia.Controls.Window",
+      "member": "UseOverlayPopups",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "NativePopupShowRequested",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "TransparencyLevelHint",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "ActualTransparencyLevel",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "PlatformImpl",
+      "reason": "By design: the platform implementation is not ABI surface"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "RendererDiagnostics",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "StorageProvider",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "InsetsManager",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "InputPane",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "Launcher",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "Clipboard",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "FocusManager",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "OpenedPopups",
+      "reason": "By design: popup enumeration is owned by the host"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
       "member": "PlatformImpl",
       "reason": "By design: the platform implementation is not ABI surface"
     },
@@ -12454,6 +13230,51 @@
       "owner": "Avalonia.Controls.Window",
       "member": "SystemDecorations",
       "reason": "By design: decorations are owned by the platform chrome"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "PlatformImpl",
+      "reason": "By design: the platform implementation is not ABI surface"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "Screens",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "Owner",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "BackRequested",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "PositionChanged",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "TryGetPlatformHandle()",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "TryGetClipboard(ClipboardType)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "RequestPlatformInhibition(PlatformInhibitionType, String)",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.Controls.Window",
+      "member": "RequestAnimationFrame(Action\u00601)",
+      "reason": "Not included by projection policy"
     },
     {
       "owner": "Avalonia.Controls.Window",
@@ -12497,6 +13318,11 @@
     },
     {
       "owner": "Avalonia.StyledElement",
+      "member": "Transitions",
+      "reason": "Not included by projection policy"
+    },
+    {
+      "owner": "Avalonia.StyledElement",
       "member": "BeginInit()",
       "reason": "By design: initialization and internal plumbing is owned by the host"
     },
@@ -12514,6 +13340,366 @@
       "owner": "Avalonia.StyledElement",
       "member": "TryGetResource(Object, ThemeVariant, Object\u0026)",
       "reason": "By design: the resource dictionary is not part of the projected model"
+    },
+    {
+      "owner": "Avalonia.Controls.CarouselPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Chrome.WindowDrawnDecorations",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Chrome.WindowDrawnDecorationsContent",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.ContentPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.DataValidationErrors",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.DatePickerPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.Bold",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.Inline",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.InlineUIContainer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.Italic",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.LineBreak",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.Run",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.Span",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.TextElement",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Documents.Underline",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.DrawerPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Embedding.EmbeddableControlRoot",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.ExperimentalAcrylicBorder",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.FlyoutPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.InputPaneAwareDecorator",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.MenuFlyoutPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.MultiPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.NativeControlHost",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.NativeMenuBar",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.NavigationPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Page",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.PageNavigationHost",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Presenters.ContentPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Presenters.ItemsPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Presenters.ScrollContentPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Presenters.TableViewCellsPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Presenters.TableViewColumnHeadersPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Presenters.TextPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.AdornerLayer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.CalendarButton",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.CalendarDayButton",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.CalendarItem",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.DateTimePickerPanel",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.OverlayLayer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.OverlayPopupHost",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.PickerPresenterBase",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.PopupRoot",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.ScrollBar",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.TabStrip",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.TabStripItem",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.TextSelectionHandle",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.TextSelectorLayer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.Track",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.Primitives.VisualLayerManager",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.RefreshVisualizer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.ReversibleStackPanel",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.SelectingMultiPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.TabbedPage",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.TableViewColumnHeader",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.TickBar",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.TimePickerPresenter",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.TopLevel",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.VirtualizingCarouselPanel",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.VirtualizingPanel",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.VirtualizingStackPanel",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Controls.WindowBase",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Input.GestureRecognizers.GestureRecognizer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Input.GestureRecognizers.ScrollGestureRecognizer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Input.GestureRecognizers.SwipeGestureRecognizer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Input.InputElement",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Input.PinchGestureRecognizer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Input.PullGestureRecognizer",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Interactivity.Interactive",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Layout.Layoutable",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Media.BitmapCache",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Media.CacheMode",
+      "member": "(type)",
+      "reason": "Type not projected"
+    },
+    {
+      "owner": "Avalonia.Visual",
+      "member": "(type)",
+      "reason": "Type not projected"
     }
   ]
 }

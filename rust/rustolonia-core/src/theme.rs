@@ -164,6 +164,7 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
          as Avalonia reports it. -->
     <Setter Property="FontFamily" Value="compositefont:fonts:Inter#Inter, $Default#Inter, $Default"/>
     <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
+    <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
     <Setter Property="FontSize" Value="14"/>
   </Style>

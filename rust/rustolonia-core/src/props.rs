@@ -292,6 +292,8 @@ props! {
     SHOW_ACCESS_KEY = "ShowAccessKey": T::Bool, true, Def::Bool(false);
     TARGET = "Target": T::Object, false, Def::Null;
     CLIENT_SIZE = "ClientSize": T::Size, false, Def::Null;
+    // Painted under a window's background unless the window is transparent.
+    TRANSPARENCY_BACKGROUND_FALLBACK = "TransparencyBackgroundFallback": T::Brush, false, Def::Color(0xFFFFFFFF);
     STRING_FORMAT = "StringFormat": T::Str, false, Def::Null;
     INLINES = "Inlines": T::Object, false, Def::Null;
     TEXT_INPUT_HINT = "TextInputHint": T::Str, false, Def::Null;

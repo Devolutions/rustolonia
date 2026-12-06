@@ -85,13 +85,36 @@ pub fn type_default(type_name: &str, prop: Prop) -> Option<Value> {
         ("TableViewColumn", p::WIDTH) => Value::str("1*"),
         ("TableViewColumn", p::HORIZONTAL_CONTENT_ALIGNMENT) => Value::Int(1),
         ("TableViewColumn", x) if x == crate::props::prop("ActualWidth") => Value::Double(f64::NAN),
-        ("ThemeVariantScope", p::REQUESTED_THEME_VARIANT) => Value::str("Default"),
+        ("ThemeVariantScope" | "Window", p::REQUESTED_THEME_VARIANT) => Value::str("Default"),
+        // Their text box is the tab stop.
+        ("AutoCompleteBox" | "CalendarDatePicker" | "NumericUpDown" | "Label", p::IS_TAB_STOP) => {
+            Value::Bool(false)
+        }
         // `TopLevel`'s default, before the theme styles it.
         ("Window", p::BACKGROUND) => Value::Brush(crate::value::Brush::solid(
             crate::value::Color::from_u32(0xFFFFFFFF),
         )),
         _ => return None,
     })
+}
+
+/// Defaults Avalonia overrides on a base class, for every type derived
+/// from it; checked before [`type_default`].
+pub fn lineage_default(ty: &crate::types::TypeInfo, prop: Prop) -> Option<Value> {
+    match prop {
+        // Templated controls, text and some panels clip to their bounds.
+        p::CLIP_TO_BOUNDS => [
+            "TemplatedControl",
+            "TextBlock",
+            "RelativePanel",
+            "Viewbox",
+            "LayoutTransformControl",
+        ]
+        .iter()
+        .any(|base| crate::types::is_a(ty, base))
+        .then_some(Value::Bool(true)),
+        _ => None,
+    }
 }
 
 /// Per-kind default values that differ from the property registry default.

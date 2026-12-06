@@ -33,9 +33,14 @@ pub fn update_layout(ui: &mut Ui, window: NodeId, size: Size) {
     if !ui.exists(window) {
         return;
     }
+    let node = ui.node(window);
+    let dirty = ui.layout_dirty || !node.measure_valid || !node.arrange_valid;
     measure(ui, window, size);
     arrange_root(ui, window, Rect::from_size(size));
     ui.layout_dirty = false;
+    if dirty {
+        ui.raise_layout_updated(window);
+    }
 }
 
 fn arrange_root(ui: &mut Ui, id: NodeId, rect: Rect) {

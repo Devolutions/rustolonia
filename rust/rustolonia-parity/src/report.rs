@@ -182,12 +182,15 @@ pub const REFERENCE_STORES_ONLY: &[(&str, &str)] = &[
 /// The core property a member sets when it is declared but unread.
 type Unread<'a> = &'a dyn Fn(&str, &str) -> Option<String>;
 
+/// `volatile` holds the type's getters whose default differs between two
+/// fresh objects on either side: their changes are not setter effects.
 fn compare_member(
     iface: &str,
     member: &str,
     r: &Value,
     c: &Value,
     unread: Unread,
+    volatile: &std::collections::HashSet<&str>,
     out: &mut Vec<Finding>,
 ) {
     let mut push = |category, reference: Value, candidate: Value, note: String| {
@@ -301,6 +304,9 @@ fn compare_member(
                 let mut diffs = Vec::new();
                 let (re, ce) = (re.as_object().unwrap(), ce.as_object().unwrap());
                 for (k, v) in re {
+                    if volatile.contains(k.as_str()) {
+                        continue;
+                    }
                     match ce.get(k) {
                         None => diffs.push(format!("{k} only in reference → {}", short(&v["to"]))),
                         Some(w) if !same(&v["to"], &w["to"]) => diffs.push(format!(
@@ -312,7 +318,7 @@ fn compare_member(
                     }
                 }
                 for (k, v) in ce {
-                    if !re.contains_key(k) {
+                    if !re.contains_key(k) && !volatile.contains(k.as_str()) {
                         diffs.push(format!("{k} only in candidate → {}", short(&v["to"])));
                     }
                 }
@@ -388,11 +394,17 @@ fn compare(
             }
             let rm = r["members"].as_object().unwrap_or(&empty);
             let cm = c["members"].as_object().unwrap_or(&empty);
+            let volatile: std::collections::HashSet<&str> = rm
+                .iter()
+                .chain(cm.iter())
+                .filter(|(_, v)| v.get("volatile").is_some())
+                .map(|(k, _)| k.as_str())
+                .collect();
             for (member, rv) in rm {
                 match cm.get(member) {
                     Some(cv) => {
                         compared += 1;
-                        compare_member(iface, member, rv, cv, unread, &mut out);
+                        compare_member(iface, member, rv, cv, unread, &volatile, &mut out);
                     }
                     None => out.push(Finding {
                         category: "unprobed",

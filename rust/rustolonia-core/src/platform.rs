@@ -570,6 +570,73 @@ fn system_default_position() -> Option<PhysicalPosition<i32>> {
     None
 }
 
+/// The client and frame sizes the system gives a new window that asks for
+/// the default size (`CW_USEDEFAULT`), in device-independent pixels of
+/// the primary screen: what Avalonia reports for a window not yet shown,
+/// whose native window it creates at construction. `None` elsewhere.
+pub fn default_window_sizes() -> Option<(Size, Size)> {
+    thread_local! {
+        static SIZES: std::cell::OnceCell<Option<(Size, Size)>> = const { std::cell::OnceCell::new() };
+    }
+    SIZES.with(|s| *s.get_or_init(probe_default_window_sizes))
+}
+
+fn probe_default_window_sizes() -> Option<(Size, Size)> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, GetClientRect, GetWindowRect, CW_USEDEFAULT,
+            WS_OVERLAPPEDWINDOW,
+        };
+        let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let empty = || RECT {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        // SAFETY: a hidden window of a system class, destroyed before
+        // returning; the class name outlives the call.
+        let (client, frame) = unsafe {
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                std::ptr::null(),
+                WS_OVERLAPPEDWINDOW,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                CW_USEDEFAULT,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null(),
+            );
+            if hwnd.is_null() {
+                return None;
+            }
+            let (mut client, mut frame) = (empty(), empty());
+            let ok = GetClientRect(hwnd, &mut client) != 0 && GetWindowRect(hwnd, &mut frame) != 0;
+            DestroyWindow(hwnd);
+            if !ok {
+                return None;
+            }
+            (client, frame)
+        };
+        let scale = primary_scale();
+        let size = |r: RECT| {
+            Size::new(
+                (r.right - r.left) as f64 / scale,
+                (r.bottom - r.top) as f64 / scale,
+            )
+        };
+        Some((size(client), size(frame)))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 fn with_native<R>(window: NodeId, f: impl FnOnce(&NativeWindow) -> R) -> Option<R> {
     with_platform(|p| {
         let id = p.by_node.get(&window)?;
@@ -619,6 +686,15 @@ pub fn set_window_topmost(window: NodeId, topmost: bool) {
 
 pub fn set_cursor_visible_for(window: NodeId, visible: bool) {
     with_native(window, |w| w.window.set_cursor_visible(visible));
+}
+
+/// `window`'s size with its frame, in device-independent pixels: `None`
+/// until it is shown, as Avalonia's `FrameSize`.
+pub fn window_frame_size(window: NodeId) -> Option<Size> {
+    with_native(window, |w| {
+        let outer: LogicalSize<f64> = w.window.outer_size().to_logical(w.window.scale_factor());
+        Size::new(outer.width, outer.height)
+    })
 }
 
 pub fn window_scale(window: NodeId) -> f64 {
@@ -864,6 +940,14 @@ impl ApplicationHandler<()> for App {
                                 Value::Size(Size::new(logical.width, logical.height)),
                             );
                             follow_client_size(ui, node, Size::new(logical.width, logical.height));
+                            ui.raise(
+                                node,
+                                "Resized",
+                                EventArgs::Resized {
+                                    client_size: Size::new(logical.width, logical.height),
+                                    reason: 0,
+                                },
+                            );
                             ui.invalidate_measure(node);
                             ui.layout_dirty = true;
                             ui.render_dirty = true;
@@ -873,7 +957,12 @@ impl ApplicationHandler<()> for App {
                 }
             }
             WindowEvent::ScaleFactorChanged { .. } => {
-                tree::with_ui(|ui| ui.invalidate_all_layout());
+                tree::with_ui(|ui| {
+                    ui.invalidate_all_layout();
+                    if ui.exists(node) {
+                        ui.raise(node, "ScalingChanged", EventArgs::None);
+                    }
+                });
                 crate::text::clear_cache();
                 request_redraw_all();
             }
@@ -1196,24 +1285,30 @@ fn to_logical(id: WindowId, pos: PhysicalPosition<f64>) -> Point {
 }
 
 fn update_cursor(id: WindowId) {
-    let icon = match crate::input::current_cursor() {
+    let name = crate::input::current_cursor();
+    let icon = match name {
         "Hand" => CursorIcon::Pointer,
         "Ibeam" => CursorIcon::Text,
-        "SizeWestEast" => CursorIcon::EwResize,
-        "SizeNorthSouth" => CursorIcon::NsResize,
-        "SizeAll" => CursorIcon::Move,
+        "UpArrow" => CursorIcon::NResize,
+        "SizeWestEast" | "LeftSide" | "RightSide" => CursorIcon::EwResize,
+        "SizeNorthSouth" | "TopSide" | "BottomSide" => CursorIcon::NsResize,
+        "SizeAll" | "DragMove" => CursorIcon::Move,
+        "DragCopy" => CursorIcon::Copy,
+        "DragLink" => CursorIcon::Alias,
         "Wait" => CursorIcon::Wait,
         "Cross" => CursorIcon::Crosshair,
         "No" => CursorIcon::NotAllowed,
         "Help" => CursorIcon::Help,
         "AppStarting" => CursorIcon::Progress,
-        "TopLeftCorner" => CursorIcon::NwseResize,
-        "TopRightCorner" => CursorIcon::NeswResize,
+        "TopLeftCorner" | "BottomRightCorner" => CursorIcon::NwseResize,
+        "TopRightCorner" | "BottomLeftCorner" => CursorIcon::NeswResize,
         _ => CursorIcon::Default,
     };
     with_platform(|p| {
         if let Some(w) = p.windows.get(&id) {
             w.window.set_cursor(icon);
+            // `None` hides the cursor over the control.
+            w.window.set_cursor_visible(name != "None");
         }
     });
 }
@@ -1408,7 +1503,7 @@ fn raise_loaded() {
         if open {
             tree::with_ui(|ui| {
                 if ui.exists(node) {
-                    ui.raise(node, "Loaded", EventArgs::None);
+                    ui.raise_subtree(node, "Loaded");
                 }
             });
         }
@@ -2012,7 +2107,7 @@ fn destroy_window(node: NodeId) {
                 p.loaded.remove(&node)
             });
             if was_loaded {
-                ui.raise(node, "Unloaded", EventArgs::None);
+                ui.raise_subtree(node, "Unloaded");
             }
         }
     });

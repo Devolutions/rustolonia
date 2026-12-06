@@ -99,6 +99,15 @@ pub enum EventArgs {
     Close {
         result: Value,
     },
+    /// `Holding`: Avalonia's `HoldingState` (0 started, 1 completed, 2
+    /// cancelled).
+    Holding(i32),
+    /// A window's `Resized`: its new client size and Avalonia's
+    /// `WindowResizeReason` (0 unspecified, 1 user).
+    Resized {
+        client_size: Size,
+        reason: i32,
+    },
     /// `DragEnter`, `DragOver`, `DragLeave`, `Drop` of a drag between
     /// controls.
     Drag(crate::dnd::DragArgs),
@@ -625,7 +634,12 @@ impl Ui {
         let children = &mut self.node_mut(parent).children;
         let index = index.min(children.len());
         children.insert(index, child);
-        let window = self.node(parent).window;
+        // A window is the root of its visual tree from its creation, shown
+        // or not.
+        let p = self.node(parent);
+        let window = p
+            .window
+            .or_else(|| (p.is_root && p.kind == Kind::Window).then_some(parent));
         {
             let c = self.node_mut(child);
             c.parent = Some(parent);
@@ -688,16 +702,82 @@ impl Ui {
         self.render_dirty = true;
     }
 
+    /// Moves a subtree into `window` (or out of any window), raising what
+    /// Avalonia raises as controls join or leave a visual tree: detached
+    /// controls get `DetachedFromVisualTree` and `DetachedFromLogicalTree`
+    /// (and `Unloaded` when their window had loaded), attached ones the
+    /// `AttachedTo...` events (and `Loaded` when their window has), parents
+    /// before children.
     fn set_window_recursive(&mut self, id: NodeId, window: Option<NodeId>) {
         let mut stack = vec![id];
+        let mut moved = Vec::new();
         while let Some(n) = stack.pop() {
             let node = self.node_mut(n);
             if node.is_root {
                 continue;
             }
+            let old = node.window;
             node.window = window;
             node.measure_valid = false;
-            stack.extend(node.children.iter().copied());
+            stack.extend(node.children.iter().rev().copied());
+            if old != window {
+                moved.push((n, old));
+            }
+        }
+        for &(n, old) in &moved {
+            if let Some(old) = old {
+                self.raise(n, "DetachedFromVisualTree", EventArgs::None);
+                self.raise(n, "DetachedFromLogicalTree", EventArgs::None);
+                if crate::platform::is_window_loaded(old) {
+                    self.raise(n, "Unloaded", EventArgs::None);
+                }
+            }
+        }
+        if let Some(window) = window {
+            let loaded = crate::platform::is_window_loaded(window);
+            for &(n, _) in &moved {
+                self.raise(n, "AttachedToVisualTree", EventArgs::None);
+                self.raise(n, "AttachedToLogicalTree", EventArgs::None);
+                if loaded {
+                    self.raise(n, "Loaded", EventArgs::None);
+                }
+            }
+        }
+    }
+
+    /// Raises `event` on `id` and every control below it, parents first:
+    /// `Loaded` as a window opens, `Unloaded` as it closes.
+    pub fn raise_subtree(&mut self, id: NodeId, event: &str) {
+        let mut stack = vec![id];
+        while let Some(n) = stack.pop() {
+            let Some(node) = self.try_node(n) else {
+                continue;
+            };
+            stack.extend(node.children.iter().rev().copied());
+            self.raise(n, event, EventArgs::None);
+        }
+    }
+
+    /// Raises `LayoutUpdated` on every control in `window` that handles it,
+    /// after a layout pass there.
+    pub fn raise_layout_updated(&mut self, window: NodeId) {
+        let targets: Vec<NodeId> = self
+            .nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, n)| {
+                let n = n.as_ref()?;
+                let id = NodeId {
+                    index: index as u32,
+                    generation: n.generation,
+                };
+                ((id == window || n.window == Some(window))
+                    && n.handlers.iter().any(|(e, _, _)| &**e == "LayoutUpdated"))
+                .then_some(id)
+            })
+            .collect();
+        for n in targets {
+            self.raise(n, "LayoutUpdated", EventArgs::None);
         }
     }
 
@@ -955,7 +1035,8 @@ impl Ui {
             }
         }
         if let Some(n) = self.try_node(id) {
-            if let Some(v) = crate::controls::type_default(n.ty.name, prop)
+            if let Some(v) = crate::controls::lineage_default(n.ty, prop)
+                .or_else(|| crate::controls::type_default(n.ty.name, prop))
                 .or_else(|| crate::controls::kind_default(n.kind, prop))
             {
                 return v;

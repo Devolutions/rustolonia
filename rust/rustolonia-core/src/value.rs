@@ -494,39 +494,196 @@ impl Transform {
         }
     }
 
-    /// Parses CSS-like `rotate(45deg) scale(2) translate(1px,2px)`.
+    /// Parses a transform as Avalonia's `TransformOperations.Parse` does:
+    /// `none`, or functions such as `rotate(45deg) scale(2)
+    /// translate(10px, 5px) skew(10deg, 0) matrix(1, 0, 0, 1, 5, 5)`. A
+    /// length needs `px` and an angle `deg`, `rad`, `grad` or `turn`,
+    /// unless it is zero. `None` where Avalonia throws a `FormatException`.
     pub fn parse(s: &str) -> Option<Transform> {
+        let mut rest = s.trim();
+        if rest.eq_ignore_ascii_case("none") {
+            return Some(Transform::Matrix(Matrix::IDENTITY));
+        }
         let mut items = Vec::new();
-        for part in s.split(')').map(str::trim).filter(|p| !p.is_empty()) {
-            let (name, args) = part.split_once('(')?;
-            let nums: Vec<f64> = args
-                .split(',')
-                .map(|a| {
-                    a.trim()
-                        .trim_end_matches("deg")
-                        .trim_end_matches("px")
-                        .parse::<f64>()
-                })
-                .collect::<Result<_, _>>()
-                .ok()?;
-            items.push(match name.trim() {
-                "rotate" => Transform::Rotate { angle: nums[0] },
-                "scale" => Transform::Scale {
-                    x: nums[0],
-                    y: *nums.get(1).unwrap_or(&nums[0]),
-                },
-                "translate" => Transform::Translate {
-                    x: nums[0],
-                    y: *nums.get(1).unwrap_or(&0.0),
-                },
-                _ => return None,
-            });
+        loop {
+            let (open, close) = (rest.find('(')?, rest.find(')')?);
+            if close < open {
+                return None;
+            }
+            let name = rest[..open].trim();
+            items.push(parse_transform_function(
+                name,
+                rest[open + 1..close].trim(),
+            )?);
+            rest = &rest[close + 1..];
+            if rest.trim().is_empty() {
+                break;
+            }
         }
         Some(if items.len() == 1 {
             items.pop()?
         } else {
             Transform::Group(items)
         })
+    }
+
+    /// The matrix as the ABI prints a transform: `matrix(m11, m12, m21,
+    /// m22, dx, dy)`, each value rounded to six decimals so both hosts
+    /// print the same text.
+    pub fn to_abi_string(&self) -> String {
+        let m = self.matrix();
+        let n = |v: f64| {
+            let r = (v * 1e6).round() / 1e6;
+            let r = if r == 0.0 { 0.0 } else { r };
+            let mut t = format!("{r:.6}");
+            while t.ends_with('0') {
+                t.pop();
+            }
+            if t.ends_with('.') {
+                t.pop();
+            }
+            t
+        };
+        format!(
+            "matrix({}, {}, {}, {}, {}, {})",
+            n(m.m11),
+            n(m.m12),
+            n(m.m21),
+            n(m.m22),
+            n(m.dx),
+            n(m.dy)
+        )
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum TransformUnit {
+    None,
+    Pixel,
+    Angle(f64),
+}
+
+/// A number and its unit, as Avalonia's transform parser reads one: the
+/// leading digits, `-` and `.`, then a unit name.
+fn transform_value(part: &str) -> Option<(f64, TransformUnit)> {
+    let split = part
+        .find(|c: char| !(c.is_ascii_digit() || c == '-' || c == '.'))
+        .unwrap_or(part.len());
+    let value = part[..split].parse::<f64>().ok()?;
+    let unit = match part[split..].to_ascii_lowercase().as_str() {
+        "" => TransformUnit::None,
+        "px" => TransformUnit::Pixel,
+        "deg" => TransformUnit::Angle(std::f64::consts::PI / 180.0),
+        "rad" => TransformUnit::Angle(1.0),
+        "grad" => TransformUnit::Angle(std::f64::consts::PI / 200.0),
+        "turn" => TransformUnit::Angle(std::f64::consts::TAU),
+        _ => return None,
+    };
+    Some((value, unit))
+}
+
+fn parse_transform_function(name: &str, args: &str) -> Option<Transform> {
+    // One value, or two separated by the first comma.
+    let pair = || -> Option<(Vec<(f64, TransformUnit)>, usize)> {
+        match args.split_once(',') {
+            Some((a, b)) => Some((
+                vec![transform_value(a.trim())?, transform_value(b.trim())?],
+                2,
+            )),
+            None => Some((vec![transform_value(args)?], 1)),
+        }
+    };
+    let number = |(v, u): (f64, TransformUnit)| (u == TransformUnit::None).then_some(v);
+    let length = |(v, u): (f64, TransformUnit)| match u {
+        TransformUnit::Pixel => Some(v),
+        TransformUnit::None if v == 0.0 => Some(0.0),
+        _ => None,
+    };
+    let angle = |(v, u): (f64, TransformUnit)| match u {
+        TransformUnit::Angle(k) => Some(v * k),
+        TransformUnit::None if v == 0.0 => Some(0.0),
+        _ => None,
+    };
+    let name = name.to_ascii_lowercase();
+    match name.as_str() {
+        "scale" | "scalex" | "scaley" => {
+            let (v, count) = pair()?;
+            let x = number(v[0])?;
+            let y = v.get(1).map_or(Some(1.0), |v| number(*v))?;
+            match (name.as_str(), count) {
+                ("scale", 1) => Some(Transform::Scale { x, y: x }),
+                ("scale", _) => Some(Transform::Scale { x, y }),
+                ("scalex", 1) => Some(Transform::Scale { x, y: 1.0 }),
+                ("scaley", 1) => Some(Transform::Scale { x: 1.0, y: x }),
+                _ => None,
+            }
+        }
+        "translate" | "translatex" | "translatey" => {
+            let (v, count) = pair()?;
+            let x = length(v[0])?;
+            let y = v.get(1).map_or(Some(0.0), |v| length(*v))?;
+            match (name.as_str(), count) {
+                ("translate", _) => Some(Transform::Translate { x, y }),
+                ("translatex", 1) => Some(Transform::Translate { x, y: 0.0 }),
+                ("translatey", 1) => Some(Transform::Translate { x: 0.0, y: x }),
+                _ => None,
+            }
+        }
+        "skew" | "skewx" | "skewy" => {
+            let (v, count) = pair()?;
+            let x = angle(v[0])?;
+            let y = v.get(1).map_or(Some(0.0), |v| angle(*v))?;
+            let (x, y) = match (name.as_str(), count) {
+                ("skew", _) => (x, y),
+                ("skewx", 1) => (x, 0.0),
+                ("skewy", 1) => (0.0, x),
+                _ => return None,
+            };
+            Some(Transform::Matrix(Matrix {
+                m12: y.tan(),
+                m21: x.tan(),
+                ..Matrix::IDENTITY
+            }))
+        }
+        "rotate" => match pair()? {
+            (v, 1) => Some(Transform::Rotate {
+                angle: angle(v[0])?.to_degrees(),
+            }),
+            _ => None,
+        },
+        "matrix" => {
+            let mut values = Vec::new();
+            let mut rest = args;
+            loop {
+                if values.len() >= 6 {
+                    return None;
+                }
+                match rest.split_once(',') {
+                    Some((a, b)) => {
+                        values.push(number(transform_value(a.trim())?)?);
+                        rest = b;
+                    }
+                    None => {
+                        if !rest.trim().is_empty() {
+                            values.push(number(transform_value(rest.trim())?)?);
+                        }
+                        break;
+                    }
+                }
+            }
+            match values[..] {
+                [m11, m12, m21, m22, dx, dy] => Some(Transform::Matrix(Matrix {
+                    m11,
+                    m12,
+                    m21,
+                    m22,
+                    dx,
+                    dy,
+                })),
+                _ => None,
+            }
+        }
+        _ => None,
     }
 }
 

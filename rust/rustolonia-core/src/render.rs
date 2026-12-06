@@ -60,13 +60,30 @@ pub fn render_window(
                 .and_then(|b| b.solid_color())
         })
         .unwrap_or(Color::WHITE);
-    // Only a transparent window lets its background's alpha through.
-    let alpha = if crate::window_style::is_transparent(window) {
-        bg.a
+    // A transparent window lets its background's alpha through; any other
+    // draws it over its `TransparencyBackgroundFallback`, as Avalonia does.
+    if crate::window_style::is_transparent(window) {
+        pixmap.fill(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, bg.a));
     } else {
-        255
-    };
-    pixmap.fill(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, alpha));
+        let fallback = ui
+            .get(window, p::TRANSPARENCY_BACKGROUND_FALLBACK)
+            .as_brush()
+            .and_then(|b| b.solid_color())
+            .unwrap_or(Color::TRANSPARENT);
+        // The window surface is opaque: the background over the fallback
+        // over black.
+        let over = |b: u8, f: u8| {
+            let f = f as u32 * fallback.a as u32 / 255;
+            let a = bg.a as u32;
+            ((b as u32 * a + f * (255 - a) + 127) / 255) as u8
+        };
+        pixmap.fill(tiny_skia::Color::from_rgba8(
+            over(bg.r, fallback.r),
+            over(bg.g, fallback.g),
+            over(bg.b, fallback.b),
+            255,
+        ));
+    }
     let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
     let mut r = Renderer {
         ui,
@@ -789,6 +806,9 @@ impl Renderer<'_> {
         if culled && kind != Kind::OverlayLayer && !matches!(kind, Kind::Canvas) {
             return;
         }
+        // The focus visual is an adorner: the control's own clip does not
+        // cut it.
+        let unclipped = state.clone();
         let clip =
             ui.get_bool(id, p::CLIP_TO_BOUNDS) || matches!(kind, Kind::ScrollContentPresenter);
         if clip {
@@ -831,6 +851,7 @@ impl Renderer<'_> {
                     self.draw_node(c, &st);
                 }
                 self.draw_over(id, kind, size, &state);
+                self.draw_focus(id, kind, size, &unclipped);
                 return;
             }
         }
@@ -871,6 +892,7 @@ impl Renderer<'_> {
             }
         }
         self.draw_over(id, kind, size, &state);
+        self.draw_focus(id, kind, size, &unclipped);
     }
 
     fn push_clip(&mut self, state: &mut State, r: Rect, cr: CornerRadius) {
@@ -1134,6 +1156,10 @@ impl Renderer<'_> {
         if kind == Kind::ScrollViewer {
             self.draw_scrollbars(id, size, state);
         }
+    }
+
+    /// The keyboard focus visual, just outside the control.
+    fn draw_focus(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
         let ui = self.ui;
         if ui.has_pseudo(id, pseudo::FOCUS_VISIBLE) && kind != Kind::TextBox {
             let c = theme_color(

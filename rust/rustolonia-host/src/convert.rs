@@ -423,6 +423,13 @@ pub unsafe fn arg_value(prop_name: &str, arg: &Arg) -> Value {
                 Value::Null
             }
         }
+        Arg::OptionalSize(s) => {
+            if s.has_value != 0 {
+                Value::Size(Size::new(s.value.width, s.value.height))
+            } else {
+                Value::Null
+            }
+        }
         Arg::Color(c) => Value::Color(color(c)),
         Arg::PixelPoint(p) => Value::Point(Point::new(p.x as f64, p.y as f64)),
         Arg::Iface(p, iface) => iface_value(p, iface),
@@ -602,6 +609,17 @@ pub unsafe fn write_value(prop_name: &str, arg: &Arg, value: &Value) -> bool {
                     y: r.y,
                     width: r.width,
                     height: r.height,
+                };
+            }
+            crate::com::out(p, o)
+        }
+        Arg::OutOptionalSize(p) => {
+            let mut o: AvnOptionalSize = std::mem::zeroed();
+            if let Value::Size(s) = value {
+                o.has_value = 1;
+                o.value = AvnSize {
+                    width: s.width,
+                    height: s.height,
                 };
             }
             crate::com::out(p, o)

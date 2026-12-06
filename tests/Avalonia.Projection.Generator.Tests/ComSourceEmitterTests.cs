@@ -618,7 +618,11 @@ public class ComSourceEmitterTests
     [Fact]
     public void Checked_in_ir_and_host_sources_match_generator()
     {
-        var ir = ClrTypeExtractor.Extract(KernelTypes, AvaloniaProjectionProfiles.ObjectModelKernel);
+        // The tool reads every exported type, so that unprojected elements
+        // are reported in the gaps too.
+        var sourceTypes = typeof(AvaloniaObject).Assembly.GetExportedTypes()
+            .Concat(typeof(Control).Assembly.GetExportedTypes());
+        var ir = ClrTypeExtractor.Extract(sourceTypes, AvaloniaProjectionProfiles.ObjectModelKernel);
         var root = FindRepositoryRoot();
 
         Assert.Equal(

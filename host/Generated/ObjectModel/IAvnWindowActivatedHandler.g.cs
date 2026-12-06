@@ -6,8 +6,8 @@ using System.Runtime.InteropServices.Marshalling;
 namespace Avalonia.Host.Com;
 
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
-[Guid("403C4FD0-1CFA-5C01-8F58-748997240703")]
-public partial interface IAvnGridLayoutUpdatedHandler
+[Guid("F28F7586-2223-5D35-8761-A03DBFA0D961")]
+public partial interface IAvnWindowActivatedHandler
 {
     [PreserveSig]
     int Invoke();

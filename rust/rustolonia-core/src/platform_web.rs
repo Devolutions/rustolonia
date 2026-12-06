@@ -532,6 +532,16 @@ pub fn is_window_loaded(window: NodeId) -> bool {
     with_platform(|p| p.loaded.contains(&window))
 }
 
+/// The view's size: the page draws no frame. `None` until it is shown.
+pub fn window_frame_size(window: NodeId) -> Option<Size> {
+    with_platform(|p| p.view.as_ref().filter(|v| v.node == window).map(|v| v.size))
+}
+
+/// The page creates no native windows: no default sizes.
+pub fn default_window_sizes() -> Option<(Size, Size)> {
+    None
+}
+
 /// The page has no native window handles.
 pub fn native_window_handle(_window: NodeId) -> i64 {
     0
@@ -896,7 +906,7 @@ fn raise_loaded() {
         if open {
             tree::with_ui(|ui| {
                 if ui.exists(node) {
-                    ui.raise(node, "Loaded", EventArgs::None);
+                    ui.raise_subtree(node, "Loaded");
                 }
             });
         }
@@ -1023,7 +1033,7 @@ fn destroy_window(node: NodeId) {
                 p.loaded.remove(&node)
             });
             if was_loaded {
-                ui.raise(node, "Unloaded", EventArgs::None);
+                ui.raise_subtree(node, "Unloaded");
             }
         }
     });
@@ -1217,13 +1227,26 @@ fn resized(size: Size, scale: f64) {
         return;
     };
     if rescaled {
-        tree::with_ui(|ui| ui.invalidate_all_layout());
+        tree::with_ui(|ui| {
+            ui.invalidate_all_layout();
+            if ui.exists(node) {
+                ui.raise(node, "ScalingChanged", EventArgs::None);
+            }
+        });
         crate::text::clear_cache();
     }
     tree::with_ui(|ui| {
         if ui.exists(node) {
             ui.set(node, p::CLIENT_SIZE, Value::Size(size));
             follow_client_size(ui, node, size);
+            ui.raise(
+                node,
+                "Resized",
+                EventArgs::Resized {
+                    client_size: size,
+                    reason: 0,
+                },
+            );
             ui.invalidate_measure(node);
             ui.layout_dirty = true;
             ui.render_dirty = true;
@@ -1261,16 +1284,20 @@ fn update_cursor() {
     let css = match crate::input::current_cursor() {
         "Hand" => "pointer",
         "Ibeam" => "text",
-        "SizeWestEast" => "ew-resize",
-        "SizeNorthSouth" => "ns-resize",
-        "SizeAll" => "move",
+        "UpArrow" => "n-resize",
+        "SizeWestEast" | "LeftSide" | "RightSide" => "ew-resize",
+        "SizeNorthSouth" | "TopSide" | "BottomSide" => "ns-resize",
+        "SizeAll" | "DragMove" => "move",
+        "DragCopy" => "copy",
+        "DragLink" => "alias",
         "Wait" => "wait",
         "Cross" => "crosshair",
         "No" => "not-allowed",
         "Help" => "help",
         "AppStarting" => "progress",
-        "TopLeftCorner" => "nwse-resize",
-        "TopRightCorner" => "nesw-resize",
+        "TopLeftCorner" | "BottomRightCorner" => "nwse-resize",
+        "TopRightCorner" | "BottomLeftCorner" => "nesw-resize",
+        "None" => "none",
         _ => "default",
     };
     let changed = with_platform(|p| {

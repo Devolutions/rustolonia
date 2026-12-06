@@ -13,25 +13,11 @@ fn definitions_are_published_as_utf16_string_slots_on_grid() {
         "*set_column_definitions)(IAvnGrid* self, const uint16_t* value)",
         "*get_row_definitions)(IAvnGrid* self, uint16_t** value)",
         "*set_row_definitions)(IAvnGrid* self, const uint16_t* value)",
-        "*set_column_spacing)(IAvnGrid* self, double value); /* slot 95 */",
-        "*get_column_definitions)(IAvnGrid* self, uint16_t** value); /* slot 96 */",
-        "#define I_AVN_GRID_VTABLE_SLOTS 105",
+        "*set_column_spacing)(IAvnGrid* self, double value); /* slot 141 */",
+        "*get_column_definitions)(IAvnGrid* self, uint16_t** value); /* slot 142 */",
+        "#define I_AVN_GRID_VTABLE_SLOTS 148",
     ] {
         assert!(HEADER.contains(expected), "header is missing `{expected}`");
-    }
-
-    #[test]
-    fn grid_publishes_layout_and_child_collection_notifications() {
-        for expected in [
-            "*get_is_effectively_visible)(IAvnGrid* self, int32_t* value); /* slot 89 */",
-            "*update_layout)(IAvnGrid* self); /* slot 100 */",
-            "*advise_layout_updated)(IAvnGrid* self, IAvnGridLayoutUpdatedHandler* handler, int64_t* subscription_id); /* slot 101 */",
-            "*unadvise_layout_updated)(IAvnGrid* self, int64_t subscription_id); /* slot 102 */",
-            "*advise_children_changed)(IAvnGrid* self, IAvnGridChildrenChangedHandler* handler, int64_t* subscription_id); /* slot 103 */",
-            "*unadvise_children_changed)(IAvnGrid* self, int64_t subscription_id); /* slot 104 */",
-        ] {
-            assert!(HEADER.contains(expected), "header is missing `{expected}`");
-        }
     }
 
     // A definition list is a string, not a projected collection: no per-definition interface
@@ -46,5 +32,19 @@ fn definitions_are_published_as_utf16_string_slots_on_grid() {
             !HEADER.contains(forbidden),
             "header must not declare `{forbidden}`"
         );
+    }
+}
+
+#[test]
+fn control_publishes_layout_notifications_and_grid_its_child_collection() {
+    for expected in [
+        "*get_is_effectively_visible)(IAvnControl* self, int32_t* value); /* slot 29 */",
+        "*update_layout)(IAvnControl* self); /* slot 85 */",
+        "*advise_layout_updated)(IAvnControl* self, IAvnControlLayoutUpdatedHandler* handler, int64_t* subscription_id); /* slot 99 */",
+        "*unadvise_layout_updated)(IAvnControl* self, int64_t subscription_id); /* slot 100 */",
+        "*advise_children_changed)(IAvnGrid* self, IAvnGridChildrenChangedHandler* handler, int64_t* subscription_id); /* slot 146 */",
+        "*unadvise_children_changed)(IAvnGrid* self, int64_t subscription_id); /* slot 147 */",
+    ] {
+        assert!(HEADER.contains(expected), "header is missing `{expected}`");
     }
 }

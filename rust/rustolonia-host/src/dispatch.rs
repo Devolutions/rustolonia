@@ -374,6 +374,21 @@ fn rejects(ui: &Ui, n: NodeId, prop: Prop, value: &Value) -> Option<(i32, String
     {
         return format();
     }
+    if prop == p::RENDER_TRANSFORM
+        && !text.is_empty()
+        && rustolonia_core::value::Transform::parse(text).is_none()
+    {
+        return Some((COR_E_FORMAT, format!("Invalid transform string: '{s}'.")));
+    }
+    if prop == p::RENDER_TRANSFORM_ORIGIN && parse_relative_point(text).is_none() {
+        return Some((COR_E_FORMAT, "Invalid RelativePoint.".to_string()));
+    }
+    if prop == p::CURSOR
+        && !text.is_empty()
+        && rustolonia_core::input::standard_cursor(text).is_none()
+    {
+        return Some((E_INVALIDARG, format!("Unrecognized cursor type '{s}'.")));
+    }
     if prop == p::CLOCK_IDENTIFIER && !matches!(text, "12HourClock" | "24HourClock") {
         return Some((
             E_INVALIDARG,
@@ -447,6 +462,21 @@ fn coerce(ui: &Ui, n: NodeId, prop: Prop, value: Value) -> Value {
             }
         }
     }
+    // Text for a transform, an origin or a cursor reads back as Avalonia
+    // prints it; empty text clears a transform or cursor.
+    if let Value::Str(s) = &value {
+        let text = s.trim();
+        if prop == p::RENDER_TRANSFORM {
+            return rustolonia_core::value::Transform::parse(text)
+                .map_or(Value::Null, |t| Value::Transform(Rc::new(t)));
+        }
+        if prop == p::RENDER_TRANSFORM_ORIGIN {
+            return Value::from(relative_point_text(&value));
+        }
+        if prop == p::CURSOR {
+            return rustolonia_core::input::standard_cursor(text).map_or(Value::Null, Value::str);
+        }
+    }
     // A scroll offset stays within the scrollable extent.
     if prop == p::OFFSET && is("ScrollViewer") {
         if let Value::Point(pt) = &value {
@@ -471,6 +501,56 @@ fn coerce(ui: &Ui, n: NodeId, prop: Prop, value: Value) -> Value {
         }
     }
     value
+}
+
+/// Lays out a window being shown at its client size, as Avalonia's `Show`
+/// runs the first layout pass before returning; the platform lays it out
+/// again once its native window exists.
+fn initial_layout(window: NodeId) {
+    with_host_ui(|ui| {
+        let size = match ui.get(window, props::p::CLIENT_SIZE) {
+            Value::Size(s) => Some(s),
+            _ => platform::default_window_sizes().map(|(client, _)| client),
+        };
+        if let Some(size) = size {
+            rustolonia_core::layout::update_layout(ui, window, size);
+        }
+    });
+}
+
+/// A `RelativePoint` as Avalonia's parser reads it: two numbers (comma or
+/// space separated), both `%` (relative, as fractions) or neither.
+fn parse_relative_point(text: &str) -> Option<(f64, f64, bool)> {
+    let parts: Vec<&str> = text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+        .collect();
+    let [x, y] = parts[..] else {
+        return None;
+    };
+    let relative = x.ends_with('%');
+    if relative != y.ends_with('%') {
+        return None;
+    }
+    let number = |t: &str| t.trim_end_matches('%').parse::<f64>().ok();
+    let scale = if relative { 0.01 } else { 1.0 };
+    Some((number(x)? * scale, number(y)? * scale, relative))
+}
+
+/// A `RenderTransformOrigin` value printed as Avalonia's
+/// `RelativePoint.ToString` does; the centre when unset.
+fn relative_point_text(value: &Value) -> String {
+    let (x, y, relative) = match value {
+        Value::Str(s) => parse_relative_point(s).unwrap_or((0.5, 0.5, true)),
+        // Points the core sets itself are relative.
+        Value::Point(p) => (p.x, p.y, true),
+        _ => (0.5, 0.5, true),
+    };
+    if relative {
+        format!("{}%, {}%", x * 100.0, y * 100.0)
+    } else {
+        format!("{x}, {y}")
+    }
 }
 
 /// `FontFeatureCollection` text as Avalonia parses and prints it: each
@@ -578,6 +658,7 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 if member == "set_is_visible" {
                     if args[0].i32() != 0 {
                         platform::show_window(n);
+                        initial_layout(n);
                     } else {
                         platform::hide_window(n);
                     }
@@ -615,11 +696,16 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
                 }
                 return S_OK;
             }
+            // A window is visible while shown, and so is what it holds.
             "get_is_effectively_visible" => {
                 let visible = with_host_ui(|ui| {
-                    std::iter::once(n)
-                        .chain(ui.ancestors(n))
-                        .all(|a| ui.get_bool(a, props::prop("IsVisible")))
+                    std::iter::once(n).chain(ui.ancestors(n)).all(|a| {
+                        if rustolonia_core::types::is_a(ui.node(a).ty, "Window") {
+                            platform::is_window_shown(a)
+                        } else {
+                            ui.get_bool(a, props::prop("IsVisible"))
+                        }
+                    })
                 });
                 out(args[0].ptr() as *mut i32, visible as i32);
                 return S_OK;
@@ -633,6 +719,95 @@ fn node(n: NodeId, iface: &str, member: &'static str, args: &mut [Arg]) -> i32 {
             "get_bounds" => {
                 let b = with_host_ui(|ui| ui.node(n).bounds);
                 write_value("Bounds", &args[0], &Value::Rect(b));
+                return S_OK;
+            }
+            "get_desired_size" => {
+                let d = with_host_ui(|ui| ui.node(n).desired);
+                write_value("DesiredSize", &args[0], &Value::Size(d));
+                return S_OK;
+            }
+            "get_is_focused" => {
+                let focused = with_host_ui(|ui| ui.focus == Some(n));
+                out(args[0].ptr() as *mut i32, focused as i32);
+                return S_OK;
+            }
+            "get_is_keyboard_focus_within" => {
+                let within =
+                    with_host_ui(|ui| ui.focus.is_some_and(|f| ui.is_ancestor_or_self(n, f)));
+                out(args[0].ptr() as *mut i32, within as i32);
+                return S_OK;
+            }
+            "get_is_pointer_over" => {
+                let over = with_host_ui(|ui| ui.hover_path.contains(&n));
+                out(args[0].ptr() as *mut i32, over as i32);
+                return S_OK;
+            }
+            // Avalonia prints a transform as its matrix.
+            "get_render_transform" => {
+                let text = with_host_ui(|ui| match ui.get(n, props::p::RENDER_TRANSFORM) {
+                    Value::Transform(t) => Some(t.to_abi_string()),
+                    Value::Str(s) => {
+                        rustolonia_core::value::Transform::parse(&s).map(|t| t.to_abi_string())
+                    }
+                    _ => None,
+                });
+                write_value(
+                    "RenderTransform",
+                    &args[0],
+                    &text.map_or(Value::Null, Value::from),
+                );
+                return S_OK;
+            }
+            "get_render_transform_origin" => {
+                let text = with_host_ui(|ui| {
+                    relative_point_text(&ui.get(n, props::p::RENDER_TRANSFORM_ORIGIN))
+                });
+                write_value("RenderTransformOrigin", &args[0], &Value::from(text));
+                return S_OK;
+            }
+            "get_cursor" => {
+                let name = with_host_ui(|ui| match ui.get(n, props::p::CURSOR) {
+                    Value::Str(s) => rustolonia_core::input::standard_cursor(&s),
+                    _ => None,
+                });
+                write_value("Cursor", &args[0], &name.map_or(Value::Null, Value::str));
+                return S_OK;
+            }
+            // Before it is shown, a window has the system's default size.
+            "get_client_size"
+                if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>
+            {
+                let size = with_host_ui(|ui| match ui.get(n, props::p::CLIENT_SIZE) {
+                    Value::Size(s) => Some(s),
+                    _ => None,
+                })
+                .or_else(|| platform::default_window_sizes().map(|(client, _)| client))
+                .unwrap_or_default();
+                write_value("ClientSize", &args[0], &Value::Size(size));
+                return S_OK;
+            }
+            "get_frame_size"
+                if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>
+            {
+                let size = platform::window_frame_size(n)
+                    .or_else(|| platform::default_window_sizes().map(|(_, frame)| frame));
+                write_value(
+                    "FrameSize",
+                    &args[0],
+                    &size.map_or(Value::Null, Value::Size),
+                );
+                return S_OK;
+            }
+            "get_render_scaling" | "get_desktop_scaling"
+                if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>
+            {
+                out(args[0].ptr() as *mut f64, platform::scale_or_primary(n));
+                return S_OK;
+            }
+            "set_topmost"
+                if with_host_ui(|ui| rustolonia_core::types::is_a(ui.node(n).ty, "Window")) =>
+            {
+                platform::set_window_topmost(n, args[0].i32() != 0);
                 return S_OK;
             }
             "get_item_count" => {
@@ -769,6 +944,7 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
     match member {
         "show" => {
             platform::show_window(n);
+            initial_layout(n);
             ok
         }
         "show_with_window" => {
@@ -779,6 +955,7 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
                 });
             }
             platform::show_window(n);
+            initial_layout(n);
             ok
         }
         "hide" => {
@@ -866,8 +1043,30 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
             }
             ok
         }
-        "update_layout" | "invalidate_measure" | "invalidate_arrange" | "invalidate_visual" => {
+        "invalidate_measure" => {
             with_host_ui(|ui| ui.invalidate_measure(n));
+            ok
+        }
+        "invalidate_arrange" => {
+            with_host_ui(|ui| ui.invalidate_arrange(n));
+            ok
+        }
+        "invalidate_visual" => {
+            with_host_ui(|ui| ui.render_dirty = true);
+            platform::request_update();
+            ok
+        }
+        // Lays out the control's window now, as Avalonia's `UpdateLayout`.
+        "update_layout" => {
+            with_host_ui(|ui| {
+                if let Some(root) = attached_root(ui, n) {
+                    let size = match ui.get(root, props::p::CLIENT_SIZE) {
+                        Value::Size(s) => s,
+                        _ => ui.node(root).bounds.size(),
+                    };
+                    rustolonia_core::layout::update_layout(ui, root, size);
+                }
+            });
             ok
         }
         "line_up" | "line_down" | "line_left" | "line_right" | "page_up" | "page_down"
@@ -1232,6 +1431,31 @@ fn invoke_handler(handler: &Foreign, n: NodeId, e: &mut RoutedEvent) {
                     ticks: t.map_or(0, |t| t.ticks()),
                 })
             }
+            ("click_count", _) => Arg::I32(pointer.as_ref().map_or(0, |p| p.click_count as i32)),
+            // Avalonia's MouseButton: None (0), Left (1), Right (2), Middle (3).
+            ("initial_press_mouse_button", _) => {
+                Arg::I32(pointer.as_ref().map_or(0, |p| p.button + 1))
+            }
+            ("holding_state", _) => Arg::I32(match &e.args {
+                EventArgs::Holding(state) => *state,
+                _ => 0,
+            }),
+            ("client_size", "AvnSize") => {
+                let s = match &e.args {
+                    EventArgs::Resized { client_size, .. } => *client_size,
+                    _ => with_host_ui(|ui| {
+                        ui.try_node(n).map(|x| x.bounds.size()).unwrap_or_default()
+                    }),
+                };
+                Arg::Size(AvnSize {
+                    width: s.width,
+                    height: s.height,
+                })
+            }
+            ("reason", "int32_t") => Arg::I32(match &e.args {
+                EventArgs::Resized { reason, .. } => *reason,
+                _ => 0,
+            }),
             ("key_symbol", _) | ("text", _) | ("parameter", "const uint16_t*") => {
                 let text = match &e.args {
                     EventArgs::Key(k) => k.key_symbol.clone().or(k.text.clone()),

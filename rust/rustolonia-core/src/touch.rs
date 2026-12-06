@@ -47,7 +47,17 @@ struct Gesture {
     /// Recent (time, position) samples for the fling velocity.
     samples: Vec<(f64, Point)>,
     pan: Option<Pan>,
+    /// The `HoldWaitDuration` timer, until it fires or the hold ends.
+    hold_timer: Option<u64>,
+    /// `Holding` started: the release completes it.
+    holding: bool,
 }
+
+/// Avalonia's `IPlatformSettings.HoldWaitDuration`.
+const HOLD_WAIT: std::time::Duration = std::time::Duration::from_millis(300);
+/// A hold survives moves within this distance of the press (the 4-pixel
+/// hold rectangle of Avalonia's `Gestures`).
+const HOLD_SLOP: f64 = 4.0;
 
 struct Inertia {
     viewer: NodeId,
@@ -84,10 +94,18 @@ pub fn touch(ui: &mut Ui, window: NodeId, id: u64, phase: Phase, pos: Point, tim
                     last: pos,
                     samples: vec![(time, pos)],
                     pan: None,
+                    hold_timer: None,
+                    holding: false,
                 })
             });
             crate::input::pointer_moved(ui, window, pos, 0);
             crate::input::pointer_pressed(ui, window, pos, 0, 0, 1);
+            let timer = crate::platform::set_timer(HOLD_WAIT, Box::new(move || start_hold(id)));
+            GESTURE.with(|g| {
+                if let Some(g) = g.borrow_mut().as_mut().filter(|g| g.id == id) {
+                    g.hold_timer = Some(timer);
+                }
+            });
         }
         Phase::Moved => {
             let Some((target, start, last, pan)) = GESTURE.with(|g| {
@@ -101,6 +119,10 @@ pub fn touch(ui: &mut Ui, window: NodeId, id: u64, phase: Phase, pos: Point, tim
             }) else {
                 return;
             };
+            let d = Point::new(pos.x - start.x, pos.y - start.y);
+            if d.x.abs() > HOLD_SLOP || d.y.abs() > HOLD_SLOP {
+                end_hold(ui, id, 2);
+            }
             let pan = match pan {
                 Some(pan) => Some(pan),
                 None => {
@@ -133,6 +155,9 @@ pub fn touch(ui: &mut Ui, window: NodeId, id: u64, phase: Phase, pos: Point, tim
             }
         }
         Phase::Ended | Phase::Cancelled => {
+            let completed = phase == Phase::Ended
+                && GESTURE.with(|g| g.borrow().as_ref().is_some_and(|g| g.id == id && g.holding));
+            end_hold(ui, id, if completed { 1 } else { 2 });
             let Some(g) = GESTURE.with(|g| {
                 let mut slot = g.borrow_mut();
                 if slot.as_ref().is_some_and(|g| g.id == id) {
@@ -170,11 +195,60 @@ pub fn touch(ui: &mut Ui, window: NodeId, id: u64, phase: Phase, pos: Point, tim
                     }
                 }
                 None if phase == Phase::Ended => {
+                    if completed {
+                        // A completed hold is a right tap, not a tap.
+                        crate::input::suppress_next_tap();
+                        ui.raise_bubbling(
+                            g.target,
+                            "RightTapped",
+                            crate::tree::EventArgs::Pointer(Default::default()),
+                        );
+                    }
                     crate::input::pointer_released(ui, g.window, pos, 0, 0);
                 }
                 None => crate::input::cancel_press(ui),
             }
         }
+    }
+}
+
+/// The hold timer fired: a touch still down and in place starts
+/// `Holding`, as Avalonia's `Gestures` does.
+fn start_hold(id: u64) {
+    let Some(target) = GESTURE.with(|g| {
+        let mut g = g.borrow_mut();
+        let g = g.as_mut().filter(|g| g.id == id && g.pan.is_none())?;
+        g.hold_timer = None;
+        g.holding = true;
+        Some(g.target)
+    }) else {
+        return;
+    };
+    crate::tree::with_ui(|ui| {
+        if ui.exists(target) {
+            ui.raise_bubbling(target, "Holding", crate::tree::EventArgs::Holding(0));
+        }
+    });
+    crate::tree::flush_effects();
+}
+
+/// Ends touch `id`'s hold: a started hold raises `Holding` with `state`
+/// (1 completed, 2 cancelled); a pending one stops waiting.
+fn end_hold(ui: &mut Ui, id: u64, state: i32) {
+    let Some((timer, holding, target)) = GESTURE.with(|g| {
+        let mut g = g.borrow_mut();
+        let g = g.as_mut().filter(|g| g.id == id)?;
+        let out = (g.hold_timer.take(), g.holding, g.target);
+        g.holding = false;
+        Some(out)
+    }) else {
+        return;
+    };
+    if let Some(timer) = timer {
+        crate::platform::cancel_timer(timer);
+    }
+    if holding && ui.exists(target) {
+        ui.raise_bubbling(target, "Holding", crate::tree::EventArgs::Holding(state));
     }
 }
 

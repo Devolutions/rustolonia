@@ -80,6 +80,9 @@ struct InputState {
     /// When the last open tool tip closed: another opens without its
     /// `ShowDelay` within `BetweenShowDelay`.
     tooltip_closed: Option<std::time::Instant>,
+    /// The next release raises no `Tapped`: a touch hold ended it, and
+    /// raised `RightTapped` instead.
+    suppress_tap: bool,
 }
 
 pub struct KeyBinding {
@@ -97,6 +100,7 @@ thread_local! {
         press_target: None,
         click_count: 0,
         cursor: "Arrow",
+        suppress_tap: false,
         key_bindings: Vec::new(),
         pointer: Point::default(),
         tooltip_owner: None,
@@ -619,7 +623,9 @@ fn tab_order(ui: &Ui, window: NodeId) -> Vec<NodeId> {
         }
         if n != window
             && focusable(ui, n)
-            && ui.get_bool(n, p::IS_TAB_STOP)
+            // A NumericUpDown edits its own text: Avalonia's tab stop is
+            // its text box, which the core does not create.
+            && (ui.get_bool(n, p::IS_TAB_STOP) || ui.kind(n) == Kind::NumericUpDown)
             && ui.kind(n) != Kind::OverlayLayer
             && focus_delegate(ui, n).is_none()
         {
@@ -648,7 +654,11 @@ fn tab_order(ui: &Ui, window: NodeId) -> Vec<NodeId> {
                 continue;
             }
         }
-        stack.extend(ui.children(n).iter().rev().copied());
+        // Within a container, lower `TabIndex` comes first; equal ones keep
+        // their order.
+        let mut children = ui.children(n).to_vec();
+        children.sort_by_key(|c| ui.get_i64(*c, p::TAB_INDEX));
+        stack.extend(children.into_iter().rev());
     }
     out
 }
@@ -797,22 +807,52 @@ fn update_cursor(ui: &Ui, hit: Option<NodeId>, drag: Drag) {
     with_state(|s| s.cursor = cursor);
 }
 
+/// Avalonia's `StandardCursorType` names, in enum order.
+pub const STANDARD_CURSORS: [&str; 24] = [
+    "Arrow",
+    "Ibeam",
+    "Wait",
+    "Cross",
+    "UpArrow",
+    "SizeWestEast",
+    "SizeNorthSouth",
+    "SizeAll",
+    "No",
+    "Hand",
+    "AppStarting",
+    "Help",
+    "TopSide",
+    "BottomSide",
+    "LeftSide",
+    "RightSide",
+    "TopLeftCorner",
+    "TopRightCorner",
+    "BottomLeftCorner",
+    "BottomRightCorner",
+    "DragMove",
+    "DragCopy",
+    "DragLink",
+    "None",
+];
+
+/// A standard cursor name as Avalonia's `Cursor.Parse` reads it (ignoring
+/// case) and prints it; `None` for text that names no standard cursor.
+pub fn standard_cursor(s: &str) -> Option<&'static str> {
+    let s = s.trim();
+    STANDARD_CURSORS
+        .iter()
+        .copied()
+        .find(|c| c.eq_ignore_ascii_case(s))
+}
+
 fn cursor_name(s: &str) -> &'static str {
-    match s {
-        "Hand" => "Hand",
-        "Ibeam" | "IBeam" => "Ibeam",
-        "SizeWestEast" => "SizeWestEast",
-        "SizeNorthSouth" => "SizeNorthSouth",
-        "SizeAll" => "SizeAll",
-        "Wait" => "Wait",
-        "Cross" => "Cross",
-        "No" => "No",
-        "Help" => "Help",
-        "AppStarting" => "AppStarting",
-        "TopLeftCorner" | "BottomRightCorner" => "TopLeftCorner",
-        "TopRightCorner" | "BottomLeftCorner" => "TopRightCorner",
-        _ => "Arrow",
-    }
+    standard_cursor(s).unwrap_or("Arrow")
+}
+
+/// Keeps the next release from raising `Tapped` (a touch hold ends in
+/// `RightTapped` instead).
+pub fn suppress_next_tap() {
+    with_state(|s| s.suppress_tap = true);
 }
 
 /// The last pointer position seen, relative to its window.
@@ -1345,18 +1385,19 @@ pub fn pointer_released(ui: &mut Ui, window: NodeId, pos: Point, button: i32, mo
             _ => {}
         }
     }
-    // Tapped / DoubleTapped.
+    // Tapped / DoubleTapped, or RightTapped for the right button.
     let press = with_state(|s| (s.press_target, s.press_point, s.click_count));
+    let suppress_tap = with_state(|s| std::mem::take(&mut s.suppress_tap));
     if let (Some(t), Some(pt)) = (target, press.0) {
         let moved = (pos.x - press.1.x).abs() > 4.0 || (pos.y - press.1.y).abs() > 4.0;
-        if !moved
-            && (t == pt || ui.is_ancestor_or_self(t, pt) || ui.is_ancestor_or_self(pt, t))
-            && button == 0
-        {
+        let same = t == pt || ui.is_ancestor_or_self(t, pt) || ui.is_ancestor_or_self(pt, t);
+        if !moved && same && button == 0 && !suppress_tap {
             ui.raise_bubbling(pt, "Tapped", EventArgs::Pointer(args.clone()));
             if press.2 == 2 {
                 ui.raise_bubbling(pt, "DoubleTapped", EventArgs::Pointer(args));
             }
+        } else if !moved && same && button == 1 {
+            ui.raise_bubbling(pt, "RightTapped", EventArgs::Pointer(args));
         }
     }
     update_hover(ui, target);
