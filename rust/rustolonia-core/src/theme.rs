@@ -18,8 +18,11 @@ pub fn ensure_installed(ui: &mut Ui) {
     let ctx = XamlContext::new(Rc::new(NoHooks));
     match xaml::load_styles(ui, &ctx, THEME) {
         Ok((styles, dict)) => {
-            *ui.theme_styles.borrow_mut() = styles;
-            ui.theme_resources = dict;
+            // Avalonia's Fluent resources override these hand-written ones,
+            // and its control themes apply before every other style.
+            let mut themes = crate::fluent::install(ui, &ctx, dict);
+            themes.extend(&styles);
+            *ui.theme_styles.borrow_mut() = themes;
             ui.mark_all_style_dirty();
         }
         Err(e) => xaml::log_warn(&format!("built-in theme failed to load: {e}")),
@@ -169,210 +172,7 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="FontSize" Value="14"/>
   </Style>
 
-  <!-- Buttons -->
-  <Style Selector="Button">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="11,5,11,6"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <ContentPresenter Name="PART_ContentPresenter"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}"
-                          Padding="{TemplateBinding Padding}"
-                          Content="{TemplateBinding Content}"
-                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="ToggleButton">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="11,5,11,6"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <ContentPresenter Name="PART_ContentPresenter"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}"
-                          Padding="{TemplateBinding Padding}"
-                          Content="{TemplateBinding Content}"
-                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="RepeatButton">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="8,5,8,6"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <ContentPresenter Name="PART_ContentPresenter"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}"
-                          Padding="{TemplateBinding Padding}"
-                          Content="{TemplateBinding Content}"
-                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
-  </Style>
-  <Style Selector="ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
-  </Style>
-  <Style Selector="RepeatButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
-  </Style>
-  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPressed}"/>
-    <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundPressed}"/>
-  </Style>
-  <Style Selector="ToggleButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPressed}"/>
-  </Style>
-  <Style Selector="RepeatButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPressed}"/>
-  </Style>
-  <Style Selector="ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}"/>
-  </Style>
-  <Style Selector="ToggleButton:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPointerOver}"/>
-  </Style>
-  <Style Selector="Button.accent /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}"/>
-  </Style>
-  <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPointerOver}"/>
-  </Style>
-  <Style Selector="Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AccentButtonBackgroundPressed}"/>
-  </Style>
-  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundDisabled}"/>
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlDisabledBaseMediumLowBrush}"/>
-  </Style>
-  <Style Selector="ToggleButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundDisabled}"/>
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlDisabledBaseMediumLowBrush}"/>
-  </Style>
-  <Style Selector="RepeatButton:disabled /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlDisabledBaseMediumLowBrush}"/>
-  </Style>
-
-  <!-- CheckBox and RadioButton -->
-  <Style Selector="CheckBox">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="8,0,0,0"/>
-    <Setter Property="MinHeight" Value="32"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Grid ColumnDefinitions="20,*" Background="{TemplateBinding Background}">
-          <Border Name="NormalRectangle" Width="20" Height="20" CornerRadius="4" BorderThickness="1"
-                  VerticalAlignment="Center"
-                  Background="{DynamicResource CheckBoxBackground}"
-                  BorderBrush="{DynamicResource CheckBoxBorderBrush}"/>
-          <Path Name="CheckGlyph" Width="20" Height="20" VerticalAlignment="Center" IsVisible="False"
-                Data="M5,10.5 L8.5,14 L15,6.5" Stroke="White" StrokeThickness="1.6"/>
-          <Rectangle Name="IndeterminateGlyph" Width="10" Height="2" VerticalAlignment="Center" IsVisible="False"
-                     Fill="White"/>
-          <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
-                            Margin="{TemplateBinding Padding}"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-        </Grid>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="CheckBox:pointerover /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="CheckBox:checked /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-  </Style>
-  <Style Selector="CheckBox:checked /template/ Path#CheckGlyph">
-    <Setter Property="IsVisible" Value="True"/>
-  </Style>
-  <Style Selector="CheckBox:indeterminate /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-  </Style>
-  <Style Selector="CheckBox:indeterminate /template/ Rectangle#IndeterminateGlyph">
-    <Setter Property="IsVisible" Value="True"/>
-  </Style>
-  <Style Selector="CheckBox:disabled">
-    <Setter Property="Opacity" Value="0.55"/>
-  </Style>
-
-  <Style Selector="RadioButton">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="8,0,0,0"/>
-    <Setter Property="MinHeight" Value="32"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Grid ColumnDefinitions="20,*" Background="{TemplateBinding Background}">
-          <Ellipse Name="OuterEllipse" Width="20" Height="20" VerticalAlignment="Center" StrokeThickness="1"
-                   Fill="{DynamicResource CheckBoxBackground}"
-                   Stroke="{DynamicResource CheckBoxBorderBrush}"/>
-          <Ellipse Name="CheckGlyph" Width="8" Height="8" VerticalAlignment="Center" HorizontalAlignment="Center"
-                   Fill="White" IsVisible="False"/>
-          <ContentPresenter Name="PART_ContentPresenter" Grid.Column="1"
-                            Margin="{TemplateBinding Padding}"
-                            Content="{TemplateBinding Content}"
-                            ContentTemplate="{TemplateBinding ContentTemplate}"
-                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-        </Grid>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="RadioButton:pointerover /template/ Ellipse#OuterEllipse">
-    <Setter Property="Fill" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="RadioButton:checked /template/ Ellipse#OuterEllipse">
-    <Setter Property="Fill" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="Stroke" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-  </Style>
-  <Style Selector="RadioButton:checked /template/ Ellipse#CheckGlyph">
-    <Setter Property="IsVisible" Value="True"/>
-  </Style>
-  <Style Selector="RadioButton:disabled">
-    <Setter Property="Opacity" Value="0.55"/>
-  </Style>
+  <!-- Buttons, CheckBox, RadioButton and Separator: Fluent control themes (fluent.rs). -->
 
   <!-- Text input -->
   <Style Selector="TextBox, MaskedTextBox">
@@ -594,11 +394,6 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
   </Style>
   <Style Selector="MenuItem:disabled">
     <Setter Property="Foreground" Value="{DynamicResource SystemControlDisabledBaseMediumLowBrush}"/>
-  </Style>
-  <Style Selector="Separator">
-    <Setter Property="Height" Value="1"/>
-    <Setter Property="Margin" Value="4,4"/>
-    <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
   </Style>
   <Style Selector="Border.popup">
     <Setter Property="Background" Value="{DynamicResource PopupBackground}"/>

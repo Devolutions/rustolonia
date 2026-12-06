@@ -27,6 +27,7 @@ pub mod controls;
 pub mod data;
 pub mod date;
 pub mod dnd;
+pub mod fluent;
 pub mod geom;
 pub mod geometry;
 #[cfg(feature = "gpu")]

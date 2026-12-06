@@ -21,9 +21,36 @@ pub fn set_scale(scale: f64) {
     SCALE.with(|s| s.set(scale.max(0.25)));
 }
 
+/// `LayoutHelper.RoundLayoutValue`: to the nearest device pixel, halves to
+/// even as .NET's `Math.Round` does.
 fn round(v: f64) -> f64 {
     let s = SCALE.with(|s| s.get());
-    (v * s).round() / s
+    (v * s).round_ties_even() / s
+}
+
+/// `LayoutHelper.RoundLayoutValueUp`: up to the next device pixel, ignoring
+/// floating-point noise past 8 decimals.
+fn round_up(v: f64) -> f64 {
+    if !v.is_finite() {
+        return v;
+    }
+    let s = SCALE.with(|s| s.get());
+    let v = (v * 1e8).trunc() / 1e8;
+    (v * s).ceil() / s
+}
+
+fn round_up_size(s: Size) -> Size {
+    Size::new(round_up(s.width), round_up(s.height))
+}
+
+/// `LayoutHelper.RoundLayoutThickness`.
+fn round_thickness(t: Thickness) -> Thickness {
+    Thickness {
+        left: round(t.left),
+        top: round(t.top),
+        right: round(t.right),
+        bottom: round(t.bottom),
+    }
 }
 
 const INF: f64 = f64::INFINITY;
@@ -210,16 +237,76 @@ pub fn text_layout(ui: &Ui, id: NodeId, width: f64) -> Rc<TextLayout> {
     text::layout(&text, &style, width, wrap, trim, max_lines)
 }
 
+/// The margin, rounded to device pixels as Avalonia's layout does.
 fn margin(ui: &Ui, id: NodeId) -> Thickness {
-    ui.get_thickness(id, p::MARGIN)
+    round_thickness(ui.get_thickness(id, p::MARGIN))
+}
+
+/// Avalonia rounds padding and border thickness to device pixels where
+/// content is placed in a border (Border, ContentPresenter and the
+/// presenters the core draws natively); text keeps its exact padding.
+fn rounds_insets(ui: &Ui, id: NodeId) -> bool {
+    !matches!(
+        ui.kind(id),
+        Kind::TextBlock | Kind::TextBox | Kind::NumericUpDown | Kind::Decorator
+    )
 }
 
 fn padding(ui: &Ui, id: NodeId) -> Thickness {
-    ui.get_thickness(id, p::PADDING)
+    let t = ui.get_thickness(id, p::PADDING);
+    if rounds_insets(ui, id) {
+        round_thickness(t)
+    } else {
+        t
+    }
 }
 
 fn border(ui: &Ui, id: NodeId) -> Thickness {
-    ui.get_thickness(id, p::BORDER_THICKNESS)
+    let t = ui.get_thickness(id, p::BORDER_THICKNESS);
+    if rounds_insets(ui, id) {
+        round_thickness(t)
+    } else {
+        t
+    }
+}
+
+/// Avalonia's `MinMax`: the size limits, `Width`/`Height` included.
+struct MinMax {
+    min: Size,
+    max: Size,
+}
+
+impl MinMax {
+    /// `LayoutHelper.ApplyLayoutConstraints`.
+    fn apply(&self, s: Size) -> Size {
+        Size::new(
+            s.width
+                .max(self.min.width)
+                .min(self.max.width.max(self.min.width)),
+            s.height
+                .max(self.min.height)
+                .min(self.max.height.max(self.min.height)),
+        )
+    }
+}
+
+fn min_max(ui: &Ui, id: NodeId) -> MinMax {
+    let axis = |len: Prop, min: Prop, max: Prop| {
+        let l = f(ui, id, len);
+        let min = f(ui, id, min);
+        let min = if min.is_nan() { 0.0 } else { min };
+        let max = f(ui, id, max);
+        let max = if max.is_nan() { INF } else { max };
+        let max = (if l.is_nan() { INF } else { l }).min(max).max(min);
+        let min = max.min(if l.is_nan() { 0.0 } else { l }).max(min);
+        (min, max)
+    };
+    let (min_w, max_w) = axis(p::WIDTH, p::MIN_WIDTH, p::MAX_WIDTH);
+    let (min_h, max_h) = axis(p::HEIGHT, p::MIN_HEIGHT, p::MAX_HEIGHT);
+    MinMax {
+        min: Size::new(min_w, min_h),
+        max: Size::new(max_w, max_h),
+    }
 }
 
 fn f(ui: &Ui, id: NodeId, prop: Prop) -> f64 {
@@ -269,13 +356,11 @@ pub fn measure(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         let mut height = if h.is_finite() { h } else { content.height };
         width = width.min(max_w).max(min_w);
         height = height.min(max_h).max(min_h);
-        let inner_avail = avail.deflate(m);
-        width = width.min(inner_avail.width.max(0.0));
-        height = height.min(inner_avail.height.max(0.0));
-        Size::new(
-            round((width + m.horizontal()).max(0.0)),
-            round((height + m.vertical()).max(0.0)),
-        )
+        // Avalonia's MeasureCore: round up to device pixels, add the
+        // (rounded) margin, never more than offered.
+        let width = (round_up(width) + m.horizontal()).min(avail.width);
+        let height = (round_up(height) + m.vertical()).min(avail.height);
+        Size::new(width.max(0.0), height.max(0.0))
     };
     let n = ui.node_mut(id);
     let changed = n.desired != result;
@@ -2642,48 +2727,40 @@ pub fn arrange(ui: &mut Ui, id: NodeId, slot: Rect) {
         measure(ui, id, avail);
     }
     let m = margin(ui, id);
-    let inner = slot.deflate(m);
-    let desired = ui.node(id).desired.deflate(m);
-    let (w, h) = (f(ui, id, p::WIDTH), f(ui, id, p::HEIGHT));
-    let (min_w, max_w) = (f(ui, id, p::MIN_WIDTH).max(0.0), f(ui, id, p::MAX_WIDTH));
-    let (min_h, max_h) = (f(ui, id, p::MIN_HEIGHT).max(0.0), f(ui, id, p::MAX_HEIGHT));
-    let max_w = if max_w.is_nan() { INF } else { max_w };
-    let max_h = if max_h.is_nan() { INF } else { max_h };
+    // Avalonia's ArrangeCore. The origin starts from the unrounded margin
+    // (as Avalonia's does), the size from the rounded one.
+    let raw_margin = ui.get_thickness(id, p::MARGIN);
+    let origin = Point::new(slot.x + raw_margin.left, slot.y + raw_margin.top);
+    let mut avail = Size::new(
+        (slot.width - m.horizontal()).max(0.0),
+        (slot.height - m.vertical()).max(0.0),
+    );
     let ha = ui.get_i64(id, p::HORIZONTAL_ALIGNMENT);
     let va = ui.get_i64(id, p::VERTICAL_ALIGNMENT);
-    let mut width = if ha == halign::STRETCH && !w.is_finite() {
-        inner.width
-    } else {
-        desired.width.min(inner.width)
-    };
-    let mut height = if va == valign::STRETCH && !h.is_finite() {
-        inner.height
-    } else {
-        desired.height.min(inner.height)
-    };
-    if w.is_finite() {
-        width = w.min(inner.width.max(0.0));
+    let desired = ui.node(id).desired;
+    let mut size = avail;
+    if ha != halign::STRETCH {
+        size.width = size.width.min(desired.width - m.horizontal());
     }
-    if h.is_finite() {
-        height = h.min(inner.height.max(0.0));
+    if va != valign::STRETCH {
+        size.height = size.height.min(desired.height - m.vertical());
     }
-    width = width.min(max_w).max(min_w.min(inner.width.max(min_w)));
-    height = height.min(max_h).max(min_h.min(inner.height.max(min_h)));
-    width = width.max(0.0);
-    height = height.max(0.0);
-    let x = match ha {
-        halign::CENTER => inner.x + (inner.width - width) / 2.0,
-        halign::RIGHT => inner.x + inner.width - width,
-        halign::STRETCH if width < inner.width => inner.x + (inner.width - width) / 2.0,
-        _ => inner.x,
+    let size = round_up_size(min_max(ui, id).apply(size));
+    avail = round_up_size(avail);
+    let place = |size: Size| {
+        let x = match ha {
+            halign::CENTER | halign::STRETCH => origin.x + (avail.width - size.width) / 2.0,
+            halign::RIGHT => origin.x + avail.width - size.width,
+            _ => origin.x,
+        };
+        let y = match va {
+            valign::CENTER | valign::STRETCH => origin.y + (avail.height - size.height) / 2.0,
+            valign::BOTTOM => origin.y + avail.height - size.height,
+            _ => origin.y,
+        };
+        Rect::new(round(x), round(y), size.width, size.height)
     };
-    let y = match va {
-        valign::CENTER => inner.y + (inner.height - height) / 2.0,
-        valign::BOTTOM => inner.y + inner.height - height,
-        valign::STRETCH if height < inner.height => inner.y + (inner.height - height) / 2.0,
-        _ => inner.y,
-    };
-    let bounds = Rect::new(round(x), round(y), round(width), round(height));
+    let bounds = place(size);
     let old_size = ui.node(id).bounds.size();
     {
         let n = ui.node_mut(id);
@@ -2691,7 +2768,20 @@ pub fn arrange(ui: &mut Ui, id: NodeId, slot: Rect) {
         n.last_final = slot;
         n.arrange_valid = true;
     }
-    arrange_override(ui, id, bounds.size());
+    // A control may arrange itself smaller than offered (a Viewbox): it keeps
+    // that size and is aligned again. Its children are placed relative to it.
+    let arranged = arrange_override(ui, id, size);
+    let arranged = Size::new(
+        arranged.width.min(size.width),
+        arranged.height.min(size.height),
+    );
+    let bounds = if arranged != size {
+        let b = place(arranged);
+        ui.node_mut(id).bounds = b;
+        b
+    } else {
+        bounds
+    };
     if old_size != bounds.size() {
         ui.raise(id, "SizeChanged", EventArgs::None);
         ui.render_dirty = true;
@@ -3263,6 +3353,8 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
                 arrange(ui, c, Rect::new(0.0, 0.0, d.width, d.height));
                 ui.node_mut(id).state.offset = Point::new(sx, sy);
                 ui.node_mut(id).state.viewport = Size::new(w, h);
+                // Avalonia's Viewbox arranges to the scaled child's size.
+                return Size::new(w, h);
             }
         }
         _ => arrange_children_fill(ui, id, Rect::from_size(size)),

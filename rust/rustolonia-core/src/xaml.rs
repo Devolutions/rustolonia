@@ -371,6 +371,12 @@ struct Loader<'a> {
     scope_root: Option<NodeId>,
     /// The node whose markup is being evaluated (resource lookup context).
     markup_node: Option<NodeId>,
+    /// The theme dictionary being loaded (`Light`, `Dark`, `Default`): its
+    /// static resources resolve for that variant, not the current one.
+    variant: Option<Rc<str>>,
+    /// The resource dictionaries being loaded, innermost last: entries may
+    /// refer to earlier entries of the same document.
+    loading: Vec<Rc<ResourceDict>>,
 }
 
 /// Loads a document whose root is a control; returns the root node.
@@ -396,6 +402,8 @@ pub fn instantiate(
         temp_links: Vec::new(),
         scope_root: None,
         markup_node: None,
+        variant: None,
+        loading: Vec::new(),
     };
     let value = loader.build_object(el, context_parent)?;
     let node = match value {
@@ -427,6 +435,8 @@ pub fn load_styles(
         temp_links: Vec::new(),
         scope_root: None,
         markup_node: None,
+        variant: None,
+        loading: Vec::new(),
     };
     let mut styles = Styles::default();
     let dict = ResourceDict::new();
@@ -503,6 +513,14 @@ impl<'a> Loader<'a> {
         }
         let ns = &*el.ns;
         let avalonia = Self::is_avalonia_ns(ns) || ns.is_empty();
+        if avalonia && matches!(name, "StaticResource" | "DynamicResource") {
+            // `<StaticResource x:Key="A" ResourceKey="B"/>`: an alias, the value of B.
+            let key = el.attr("ResourceKey").unwrap_or("");
+            return Ok(self.lookup_resource(parent, key).unwrap_or_else(|| {
+                log_warn(&format!("{name} '{key}' not found"));
+                Value::Null
+            }));
+        }
         if avalonia || ns.starts_with("clr-namespace:System") || ns.starts_with("using:System") {
             if let Some(v) = self.build_builtin_object(el, parent)? {
                 return Ok(v);
@@ -1279,7 +1297,13 @@ impl<'a> Loader<'a> {
                 if m.name == "DynamicResource" {
                     crate::controls::track_dynamic_resource(self.ui, node, prop, &key, layer);
                 }
-                match resources::find_resource(self.ui, node, &key) {
+                let found = if self.variant.is_some() {
+                    self.lookup_resource(Some(node), &key)
+                } else {
+                    resources::find_resource(self.ui, node, &key)
+                        .or_else(|| self.pending_resource(&key))
+                };
+                match found {
                     Some(v) => self.ui.set_layer(node, prop, layer, Some(v)),
                     None if m.name == "StaticResource" => {
                         log_warn(&format!("StaticResource '{key}' not found"));
@@ -1387,15 +1411,8 @@ impl<'a> Loader<'a> {
             match m.name.as_str() {
                 "StaticResource" | "DynamicResource" => {
                     let key = m.first().and_then(MArg::as_str)?;
-                    let v = match ctx_node {
-                        Some(n) => resources::find_resource(self.ui, n, key),
-                        None => {
-                            let variant = self.ui.theme.variant.clone();
-                            resources::find_app_resource(self.ui, key, &variant)
-                        }
-                    };
-                    return v
-                        .or_else(|| self.pending_resource(key))
+                    return self
+                        .lookup_resource(ctx_node, key)
                         .map(|v| props::coerce_to(ty, v));
                 }
                 "x:Static" => return Some(self.static_member(m.first()?.as_str()?)),
@@ -1405,13 +1422,48 @@ impl<'a> Loader<'a> {
         Some(props::coerce_to(ty, Value::str(raw)))
     }
 
-    fn pending_resource(&self, _key: &str) -> Option<Value> {
-        None
+    /// The variant static resources resolve for while loading.
+    fn load_variant(&self) -> Rc<str> {
+        self.variant
+            .clone()
+            .unwrap_or_else(|| self.ui.theme.variant.clone())
+    }
+
+    /// An entry of a resource dictionary still being loaded.
+    fn pending_resource(&self, key: &str) -> Option<Value> {
+        let variant = self.load_variant();
+        self.loading.iter().rev().find_map(|d| d.get(key, &variant))
+    }
+
+    /// A static resource seen while loading: the dictionaries being loaded,
+    /// then the element tree from `ctx_node`, the application and the theme.
+    /// Inside a theme dictionary the tree is skipped: the lookup is for that
+    /// dictionary's variant.
+    fn lookup_resource(&self, ctx_node: Option<NodeId>, key: &str) -> Option<Value> {
+        if let Some(v) = self.pending_resource(key) {
+            return Some(v);
+        }
+        match ctx_node.filter(|_| self.variant.is_none()) {
+            Some(n) => resources::find_resource(self.ui, n, key),
+            None => resources::find_app_resource(self.ui, key, &self.load_variant()),
+        }
     }
 
     // ----- resources ---------------------------------------------------------
 
     fn load_resources_into(
+        &mut self,
+        el: &Rc<XElement>,
+        dict: &Rc<ResourceDict>,
+        owner: Option<NodeId>,
+    ) -> Result<(), String> {
+        self.loading.push(dict.clone());
+        let result = self.load_resource_entries(el, dict, owner);
+        self.loading.pop();
+        result
+    }
+
+    fn load_resource_entries(
         &mut self,
         el: &Rc<XElement>,
         dict: &Rc<ResourceDict>,
@@ -1440,7 +1492,10 @@ impl<'a> Loader<'a> {
                             .to_string();
                         let key = key.rsplit('.').next().unwrap_or(&key).to_string();
                         let theme = ResourceDict::new();
-                        self.load_resources_into(t, &theme, owner)?;
+                        let outer = self.variant.replace(Rc::from(key.as_str()));
+                        let result = self.load_resources_into(t, &theme, owner);
+                        self.variant = outer;
+                        result?;
                         dict.themes.borrow_mut().insert(key, theme);
                     }
                 }
@@ -1851,6 +1906,12 @@ impl<'a> Loader<'a> {
     }
 
     fn resolve_resource_value(&mut self, key: &str) -> Option<Value> {
+        if self.variant.is_some() {
+            return self.lookup_resource(None, key);
+        }
+        if let Some(v) = self.pending_resource(key) {
+            return Some(v);
+        }
         let variant = self.ui.theme.variant.clone();
         // During loading the scope root (or templated parent) gives context.
         if let Some(n) = self.markup_node {

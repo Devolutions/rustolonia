@@ -43,15 +43,7 @@ pub fn on_created(ui: &mut Ui, id: NodeId) {
     let orientation = kind_default(kind, p::ORIENTATION)
         .and_then(|v| v.as_i64())
         .unwrap_or(1);
-    if matches!(
-        kind,
-        Kind::StackPanel
-            | Kind::ScrollBar
-            | Kind::Slider
-            | Kind::ProgressBar
-            | Kind::WrapPanel
-            | Kind::Separator
-    ) {
+    if has_orientation_pseudo_classes(kind) {
         let bit = if orientation == 0 {
             pseudo::HORIZONTAL
         } else {
@@ -62,6 +54,12 @@ pub fn on_created(ui: &mut Ui, id: NodeId) {
     if matches!(kind, Kind::TextBox) {
         ui.node_mut(id).pseudo |= pseudo::EMPTY;
     }
+}
+
+/// The controls Avalonia gives `:horizontal` or `:vertical` (ScrollBar,
+/// Slider, ProgressBar; panels have none).
+fn has_orientation_pseudo_classes(kind: Kind) -> bool {
+    matches!(kind, Kind::ScrollBar | Kind::Slider | Kind::ProgressBar)
 }
 
 /// Per-type default values (Avalonia's `OverrideDefaultValue`) for types
@@ -361,7 +359,7 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
         {
             ui.set(id, p::LAYOUT_TRANSFORM, new.clone());
         }
-        p::ORIENTATION => {
+        p::ORIENTATION if has_orientation_pseudo_classes(kind) => {
             let horizontal = new.as_i64() == Some(0);
             ui.set_pseudo(id, pseudo::HORIZONTAL, horizontal);
             ui.set_pseudo(id, pseudo::VERTICAL, !horizontal);

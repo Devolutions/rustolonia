@@ -31,10 +31,13 @@ fn find_all(ui: &Ui, root: NodeId, ty: &str, out: &mut Vec<NodeId>) {
     }
 }
 
+/// Fluent's check glyph is always there; its opacity shows the state.
 fn glyph_visible(ui: &Ui, check: NodeId) -> bool {
     let mut paths = Vec::new();
     find_all(ui, check, "Path", &mut paths);
-    paths.iter().any(|p| ui.get_bool(*p, p::IS_VISIBLE))
+    paths.iter().any(|p| {
+        ui.get_bool(*p, p::IS_VISIBLE) && ui.get(*p, p::OPACITY).as_f64().unwrap_or(1.0) > 0.0
+    })
 }
 
 #[test]

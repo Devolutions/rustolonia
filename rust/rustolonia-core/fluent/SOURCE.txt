@@ -1,0 +1,2 @@
+Avalonia.Themes.Fluent from avalonia-src 12.2.1 (MIT, see LICENSE.md).
+Vendored by rust/sync-fluent-theme.ps1; edit there, not here.
