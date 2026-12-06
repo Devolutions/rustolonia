@@ -34,6 +34,9 @@ fn main() {
         host_dir: env_var("RUSTOLONIA_HOST_DIR").map(PathBuf::from),
         skip_download: env::var_os("DOCS_RS").is_some()
             || env::var_os("CARGO_FEATURE_NO_DOWNLOAD").is_some()
+            // Only the in-process Rust host is used.
+            || (env::var_os("CARGO_FEATURE_IN_PROCESS_HOST").is_some()
+                && env::var_os("CARGO_FEATURE_DOTNET_HOST").is_none())
             || env_var("RUSTOLONIA_NO_DOWNLOAD").is_some_and(|value| is_truthy(&value)),
         offline: env_var("CARGO_NET_OFFLINE").is_some_and(|value| is_truthy(&value)),
         cache_root: cache_root(),

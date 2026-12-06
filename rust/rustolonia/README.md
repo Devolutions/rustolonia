@@ -93,6 +93,38 @@ NUL. The call is fallible: Android/iOS hosts report `E_NOTIMPL` because their pl
 initializes Avalonia before Rust starts. Desktop, browser and Linux DRM hosts
 accept the option before `run`; do not call it inside the startup callback.
 
+## Choosing a core
+
+An application runs on one of two cores. Both serve the same COM interfaces,
+so the application's code and behaviour do not change:
+
+| Feature | Core | At build time | At run time |
+| --- | --- | --- | --- |
+| `dotnet-core` (default) | Avalonia on .NET, compiled with NativeAOT | downloads the prebuilt `rustolonia_host` library | loads it beside the executable |
+| `rust-core` | the Rust port of the Avalonia core (`rustolonia-core`) | builds it into the application | serves the ABI in-process, no .NET runtime |
+
+Enable one or both on the dependency:
+
+```toml
+# The Rust core only: no host is downloaded or shipped.
+rustolonia = { version = "12", default-features = false, features = ["rust-core"] }
+# Both cores, chosen at run time.
+rustolonia = { version = "12", features = ["rust-core"] }
+```
+
+`App::load_from_env()` (used by `App::run`) loads the core `Core::select()`
+picks: the only one compiled in, or with both the one the `RUSTOLONIA_CORE`
+environment variable names (`rust` or `dotnet`). With both and the variable
+unset, the Rust core is used unless `RUSTOLONIA_HOST_LIB` names a host
+library. To choose in code, call `App::load_core(Core::Dotnet)` or
+`App::load_core(Core::Rust)`; `Core::available()` lists the cores compiled in.
+Browser builds link a single core, and `rust-core` takes precedence there.
+`static-host` and `linux-drm` apply to the .NET core and enable `dotnet-core`;
+`gpu` applies to the Rust core and enables `rust-core`. The earlier
+`rust-host` feature still means both cores with no host download.
+
+## The .NET core host
+
 On the first build, `rustolonia-sys` downloads the prebuilt
 `rustolonia_host` library for your target from the matching
 [GitHub release](https://github.com/Devolutions/rustolonia/releases),

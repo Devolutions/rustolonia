@@ -1028,7 +1028,7 @@ site in headless Chrome until the app logs that its view is up.
 
 ### Pure Rust core
 
-With the `rustolonia` crate's `rust-host` feature, the browser app links
+With the `rustolonia` crate's `rust-core` feature, the browser app links
 `rustolonia-host` and `rustolonia-core` instead of the .NET runtime: the same
 COM ABI is served in process, so no `dotnet.native.wasm` and no
 `build-browser.ps1` step are needed. The core draws into a `<canvas>` it
@@ -1043,7 +1043,7 @@ The app is then an Emscripten executable rather than a staticlib.
 # with Emscripten 3.1.56 on PATH (the .NET wasm-tools workload's copy works)
 export CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_LINKER=emcc
 export CARGO_TARGET_WASM32_UNKNOWN_EMSCRIPTEN_RUSTFLAGS="-C panic=abort   -C link-arg=-sALLOW_MEMORY_GROWTH=1 -C link-arg=-sSTACK_SIZE=4MB -C link-arg=-O0"
-cargo build -p browser-sample --features rust-host --bin browser-sample-rust   --target wasm32-unknown-emscripten --release
+cargo build -p browser-sample --features rust-core --bin browser-sample-rust   --target wasm32-unknown-emscripten --release
 ```
 
 Serve `browser-sample-rust.js` and `browser_sample_rust.wasm` from

@@ -139,7 +139,8 @@ appended to the file as JSON lines. Then summarise it:
 
 ```powershell
 $env:RUSTOLONIA_HOST_COVERAGE = "$PWD/coverage.jsonl"
-cargo run -p my-app --features rust-host
+$env:RUSTOLONIA_CORE = "rust"
+cargo run -p my-app --features rustolonia/rust-core
 rust/target/release/rustolonia-parity coverage coverage.jsonl
 ```
 

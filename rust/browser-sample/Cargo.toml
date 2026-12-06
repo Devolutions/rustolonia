@@ -12,14 +12,14 @@ description = "Rustolonia running in the browser (WebAssembly); see rust/PLATFOR
 crate-type = ["staticlib", "rlib"]
 
 # On the pure-Rust core: an Emscripten executable that is the whole page
-# (no .NET), built with `--features rust-host`; see rust/PLATFORMS.md.
+# (no .NET), built with `--features rust-core`; see rust/PLATFORMS.md.
 [[bin]]
 name = "browser-sample-rust"
 path = "src/main.rs"
-required-features = ["rust-host"]
+required-features = ["rust-core"]
 
 [features]
-rust-host = ["rustolonia/rust-host"]
+rust-core = ["rustolonia/rust-core"]
 
 [dependencies]
 rustolonia = { path = "../rustolonia", default-features = false, features = ["no-download"] }

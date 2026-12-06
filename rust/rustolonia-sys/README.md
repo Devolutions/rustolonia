@@ -39,7 +39,9 @@ order:
    vendored or distro-packaged hosts).
 2. Skip staging when building on docs.rs, with the `no-download` feature, or
    with `RUSTOLONIA_NO_DOWNLOAD` set to a truthy value. The application must
-   then ship the host itself.
+   then ship the host itself. Staging is also skipped with `in-process-host`
+   without `dotnet-host` (the `rustolonia` crate's `rust-core` feature without
+   `dotnet-core`), where only the in-process Rust host is used.
 3. The cache: `RUSTOLONIA_CACHE_DIR`, or `<user cache dir>/rustolonia/host`,
    keyed by `<version>/<rid>[-drm]`.
 4. Download `rustolonia-host-<version>-<rid>[-drm].tar.gz` from the GitHub release
