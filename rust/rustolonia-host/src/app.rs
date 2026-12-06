@@ -668,8 +668,13 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 let Some(w) = window_of(&args[0]) else {
                     return E_INVALIDARG;
                 };
+                // As the .NET host: shown activated only when asked to. The
+                // window is created later from ShowActivated, which therefore
+                // keeps the requested value.
+                let activate = args[1].i32() != 0;
+                with_host_ui(|ui| ui.set(w, props::prop("ShowActivated"), Value::Bool(activate)));
                 platform::show_window(w);
-                if args[1].i32() != 0 {
+                if activate {
                     platform::activate_window(w);
                 }
                 S_OK

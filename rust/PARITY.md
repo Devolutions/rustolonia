@@ -189,6 +189,9 @@ The comparison:
   pixels;
 - aligns children by type and name (a longest common subsequence), so a
   missing template part is one `missing` finding, not a cascade;
+- leaves out Avalonia's internal visuals that no application can reach, such
+  as the Viewbox's `ViewboxContainer`: their children take their place
+  (`InternalTypes` in `tools/ParityScenes/VisualTree.cs`);
 - reports `size` and `position` (relative to the parent, 0.5 px tolerance) at
   the visual where a difference starts, plus `visibility`, `opacity`,
   `classes`, `pseudo` (ignoring `:pointerover` and focus) and `text`;

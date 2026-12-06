@@ -700,7 +700,9 @@ fn line_height_for(style: &TextStyle) -> f64 {
     if style.line_height.is_finite() && style.line_height > 0.0 {
         style.line_height
     } else {
-        (style.size * 1.33).ceil()
+        // Segoe UI's line spacing (Avalonia's Fluent font falls back to it);
+        // fractional, as layout rounds to device pixels once.
+        style.size * 1.33
     }
 }
 
@@ -851,7 +853,8 @@ fn collect(
         .last()
         .map(|l| l.top + l.height)
         .unwrap_or(line_height);
-    (lines, Size::new(width.ceil(), height.ceil()))
+    // Exact: layout rounds up to device pixels, as Avalonia's does.
+    (lines, Size::new(width, height))
 }
 
 /// Moves the glyphs of runs that are not on the baseline (Avalonia's
@@ -917,7 +920,7 @@ fn build(
         let mut shown: Rc<str> = Rc::from(text);
         if max_lines > 0 && lines.len() > max_lines as usize {
             lines.truncate(max_lines as usize);
-            size.height = lines.last().map(|l| l.top + l.height).unwrap_or(lh).ceil();
+            size.height = lines.last().map(|l| l.top + l.height).unwrap_or(lh);
         }
         let overflow = size.width > max_width + 0.5;
         if trimming != Trimming::None
@@ -972,8 +975,7 @@ fn build(
                     .iter()
                     .map(|l| l.width)
                     .fold(0.0, f64::max)
-                    .min(max_width)
-                    .ceil();
+                    .min(max_width);
             }
         }
         TextLayout {

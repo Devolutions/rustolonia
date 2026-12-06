@@ -192,8 +192,12 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
   <Style Selector="TextBox:focus, MaskedTextBox:focus">
     <Setter Property="Background" Value="{DynamicResource TextControlBackgroundFocused}"/>
   </Style>
+  <!-- Fluent dims a disabled text box through its brushes, not its opacity;
+       the box is drawn natively, so they go on the control itself. -->
   <Style Selector="TextBox:disabled, MaskedTextBox:disabled">
-    <Setter Property="Opacity" Value="0.55"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundDisabled}"/>
+    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundDisabled}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushDisabled}"/>
   </Style>
   <Style Selector="NumericUpDown">
     <Setter Property="Background" Value="{DynamicResource TextControlBackground}"/>
@@ -210,9 +214,12 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
     <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="12,5,32,7"/>
+    <!-- Fluent's ComboBoxPadding; the drop-down glyph has a 32 wide column of its own. -->
+    <Setter Property="Padding" Value="12,5,0,7"/>
     <Setter Property="MinHeight" Value="32"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="VerticalAlignment" Value="Top"/>
   </Style>
   <Style Selector="ComboBox:pointerover">
     <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}"/>
@@ -371,6 +378,8 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
   </Style>
   <Style Selector="ToggleSwitch">
     <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="MinHeight" Value="32"/>
   </Style>
 

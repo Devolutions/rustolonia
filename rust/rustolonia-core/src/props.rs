@@ -107,6 +107,7 @@ props! {
     IS_VISIBLE = "IsVisible": T::Bool, false, Def::Bool(true);
     OPACITY = "Opacity": T::Double, false, Def::F64(1.0);
     CLIP_TO_BOUNDS = "ClipToBounds": T::Bool, false, Def::Bool(false);
+    USE_LAYOUT_ROUNDING = "UseLayoutRounding": T::Bool, true, Def::Bool(true);
     IS_ENABLED = "IsEnabled": T::Bool, false, Def::Bool(true);
     IS_HIT_TEST_VISIBLE = "IsHitTestVisible": T::Bool, false, Def::Bool(true);
     FOCUSABLE = "Focusable": T::Bool, false, Def::Bool(false);

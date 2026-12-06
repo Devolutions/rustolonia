@@ -71,9 +71,19 @@ internal sealed class VisualNode
         };
         if (e.TryGetProperty("children", out var children))
             foreach (var child in children.EnumerateArray())
-                node.Children.Add(Parse(child));
+            {
+                var parsed = Parse(child);
+                // An internal visual no application can see: its children take its place.
+                if (InternalTypes.Contains(parsed.Type))
+                    node.Children.AddRange(parsed.Children);
+                else
+                    node.Children.Add(parsed);
+            }
         return node;
     }
+
+    /// <summary>Avalonia internals with no counterpart in the Rust core, such as the Viewbox's scaled container.</summary>
+    private static readonly HashSet<string> InternalTypes = ["ViewboxContainer"];
 
     private static List<string> Strings(JsonElement e, string name) =>
         e.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array

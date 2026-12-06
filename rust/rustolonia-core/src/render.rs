@@ -1671,6 +1671,11 @@ impl Renderer<'_> {
                     };
                     if stretch == 0 || b.width <= 0.0 && b.height <= 0.0 {
                         g.to_skia(|p| p)
+                    } else if kind == Kind::Path {
+                        // Shape.ArrangeOverride: the geometry stretched into
+                        // the arranged size, from its origin.
+                        let (_, sx, sy, o) = layout::shape_stretch(b, stretch, size);
+                        g.to_skia(|p| Point::new((p.x + o.x) * sx, (p.y + o.y) * sy))
                     } else {
                         let avail =
                             Size::new((size.width - st).max(0.0), (size.height - st).max(0.0));

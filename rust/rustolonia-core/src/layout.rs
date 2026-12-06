@@ -14,6 +14,22 @@ use std::rc::Rc;
 
 thread_local! {
     static SCALE: Cell<f64> = const { Cell::new(1.0) };
+    /// `UseLayoutRounding` of the control being measured or arranged.
+    static ROUNDING: Cell<bool> = const { Cell::new(true) };
+}
+
+/// Rounds as `id` has it (`UseLayoutRounding`, inherited) until
+/// [`restore_rounding`] puts back the returned mode of the caller.
+fn enter_rounding(ui: &Ui, id: NodeId) -> bool {
+    ROUNDING.with(|r| r.replace(ui.get_bool(id, p::USE_LAYOUT_ROUNDING)))
+}
+
+fn restore_rounding(prev: bool) {
+    ROUNDING.with(|r| r.set(prev));
+}
+
+fn rounding() -> bool {
+    ROUNDING.with(|r| r.get())
 }
 
 /// Sets the device scale used for layout rounding.
@@ -24,6 +40,9 @@ pub fn set_scale(scale: f64) {
 /// `LayoutHelper.RoundLayoutValue`: to the nearest device pixel, halves to
 /// even as .NET's `Math.Round` does.
 fn round(v: f64) -> f64 {
+    if !rounding() {
+        return v;
+    }
     let s = SCALE.with(|s| s.get());
     (v * s).round_ties_even() / s
 }
@@ -31,7 +50,7 @@ fn round(v: f64) -> f64 {
 /// `LayoutHelper.RoundLayoutValueUp`: up to the next device pixel, ignoring
 /// floating-point noise past 8 decimals.
 fn round_up(v: f64) -> f64 {
-    if !v.is_finite() {
+    if !v.is_finite() || !rounding() {
         return v;
     }
     let s = SCALE.with(|s| s.get());
@@ -331,6 +350,13 @@ pub fn measure(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
     if !ui.exists(id) {
         return Size::default();
     }
+    let prev = enter_rounding(ui, id);
+    let size = measure_core(ui, id, avail);
+    restore_rounding(prev);
+    size
+}
+
+fn measure_core(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
     {
         let n = ui.node(id);
         if n.measure_valid && n.last_available == avail {
@@ -549,27 +575,15 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         Kind::PixelSurface => crate::pixel::desired(id),
         Kind::Rectangle | Kind::Ellipse | Kind::Arc | Kind::Sector => Size::default(),
         Kind::Path | Kind::Polygon | Kind::Polyline | Kind::Line | Kind::PathIcon => {
-            let stroke = f(ui, id, p::STROKE_THICKNESS);
-            let stroke = if stroke.is_finite() { stroke } else { 0.0 };
-            let b = shape_bounds(ui, id);
             if kind == Kind::PathIcon {
                 return Size::new(16.0, 16.0);
             }
-            match ui.get_i64(id, p::STRETCH) {
-                0 => Size::new(b.right().max(0.0) + stroke, b.bottom().max(0.0) + stroke),
-                _ => Size::new(
-                    if avail.width.is_finite() {
-                        0.0
-                    } else {
-                        b.width + stroke
-                    },
-                    if avail.height.is_finite() {
-                        0.0
-                    } else {
-                        b.height + stroke
-                    },
-                ),
+            if !has_geometry(ui, id) {
+                return Size::default();
             }
+            // Avalonia measures the defining geometry alone: the stroke may
+            // overhang the shape's bounds.
+            shape_stretch(shape_bounds(ui, id), ui.get_i64(id, p::STRETCH), avail).0
         }
         Kind::ScrollViewer => measure_scroll(ui, id, avail),
         Kind::ScrollBar => Size::new(12.0, 12.0),
@@ -586,10 +600,12 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             s
         }
         Kind::Slider => {
+            // Fluent's template: 15 above the 20-high thumb and 15 below
+            // (SliderPreContentMargin, SliderPostContentMargin).
             if ui.get_i64(id, p::ORIENTATION) == 0 {
-                Size::new(64.0, 32.0)
+                Size::new(64.0, 50.0)
             } else {
-                Size::new(32.0, 64.0)
+                Size::new(50.0, 64.0)
             }
         }
         Kind::ToggleSwitch => {
@@ -631,7 +647,9 @@ fn measure_override(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
         }
         Kind::GridSplitter | Kind::Thumb => Size::default(),
         Kind::ComboBox => {
-            let inset = padding(ui, id).add(border(ui, id));
+            // Fluent lays the border over the content (siblings in one Grid):
+            // only the padding and the glyph's 32 wide column inset it.
+            let inset = padding(ui, id);
             let inner = Size::new(
                 (avail.width - inset.horizontal() - 32.0).max(0.0),
                 avail.height - inset.vertical(),
@@ -2532,6 +2550,71 @@ fn viewbox_scale(ui: &Ui, id: NodeId, child: Size, avail: Size) -> (f64, f64) {
     stretch_direction(ui.get_i64(id, p::STRETCH_DIRECTION), sx, sy)
 }
 
+/// Whether a shape has a geometry to draw: a Path needs its `Data`.
+fn has_geometry(ui: &Ui, id: NodeId) -> bool {
+    ui.kind(id) != Kind::Path || matches!(ui.get(id, p::DATA), Value::Geometry(_))
+}
+
+/// Avalonia's `Shape.CalculateSizeAndTransform`: the geometry's `bounds`
+/// stretched into `avail`. Returns the size, then the scale and the offset
+/// that map the geometry onto it (offset first, then scale).
+pub fn shape_stretch(bounds: Rect, stretch: i64, avail: Size) -> (Size, f64, f64, Point) {
+    let (shape, offset) = if stretch == 0 {
+        (Size::new(bounds.right(), bounds.bottom()), Point::default())
+    } else {
+        (bounds.size(), Point::new(-bounds.x, -bounds.y))
+    };
+    let (wi, hi) = (avail.width.is_infinite(), avail.height.is_infinite());
+    let dx = if wi { shape.width } else { avail.width };
+    let dy = if hi { shape.height } else { avail.height };
+    let mut sx = if bounds.width > 0.0 {
+        dx / shape.width
+    } else {
+        0.0
+    };
+    let mut sy = if bounds.height > 0.0 {
+        dy / shape.height
+    } else {
+        0.0
+    };
+    if wi {
+        sx = sy;
+    }
+    if hi {
+        sy = sx;
+    }
+    match stretch {
+        // Uniform, UniformToFill
+        2 => {
+            sx = sx.min(sy);
+            sy = sx;
+        }
+        3 => {
+            sx = sx.max(sy);
+            sy = sx;
+        }
+        // Fill
+        1 => {
+            if wi {
+                sx = 1.0;
+            }
+            if hi {
+                sy = 1.0;
+            }
+        }
+        _ => {
+            sx = 1.0;
+            sy = 1.0;
+        }
+    }
+    (
+        Size::new(shape.width * sx, shape.height * sy),
+        sx,
+        sy,
+        offset,
+    )
+}
+
 pub fn shape_bounds(ui: &Ui, id: NodeId) -> Rect {
     match ui.kind(id) {
         Kind::Path | Kind::PathIcon => match ui.get(id, p::DATA) {
@@ -2704,6 +2787,12 @@ pub fn arrange(ui: &mut Ui, id: NodeId, slot: Rect) {
     if !ui.exists(id) {
         return;
     }
+    let prev = enter_rounding(ui, id);
+    arrange_core(ui, id, slot);
+    restore_rounding(prev);
+}
+
+fn arrange_core(ui: &mut Ui, id: NodeId, slot: Rect) {
     if !ui.get_bool(id, p::IS_VISIBLE) {
         let n = ui.node_mut(id);
         n.bounds = Rect::new(slot.x, slot.y, 0.0, 0.0);
@@ -2909,6 +2998,10 @@ fn arrange_content(ui: &mut Ui, id: NodeId, size: Size, inset: Thickness) {
 
 fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
     let kind = ui.kind(id);
+    // Shape.ArrangeOverride: no geometry, no size.
+    if matches!(kind, Kind::Path) && !has_geometry(ui, id) {
+        return Size::default();
+    }
     let has_template = ui.node(id).state.template_root.is_some();
     if has_template && kind != Kind::Window {
         arrange_children_fill(ui, id, Rect::from_size(size));
@@ -3124,7 +3217,7 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
             }
         }
         Kind::ComboBox => {
-            let inset = padding(ui, id).add(border(ui, id));
+            let inset = padding(ui, id);
             let rect = Rect::from_size(size).deflate(inset);
             for c in visible_children(ui, id) {
                 let d = desired(ui, c);
