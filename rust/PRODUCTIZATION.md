@@ -433,6 +433,9 @@ and cached as content-addressed immutable GitHub Releases (`native-skiasharp-<ha
 and `native-angle-<hash>`). Windows Skia is compiled with clang-cl, as
 SkiaSharp's own Windows builds are, from `LLVM_HOME` or `C:\Program Files\LLVM`:
 under MSVC Skia's SIMD code (SkVx, the raster pipeline, skcms) runs scalar.
+Windows ANGLE is compiled with the Chromium clang pinned by its DEPS, as
+upstream ANGLE builds are. HarfBuzzSharp stays on MSVC, as in SkiaSharp's own
+builds.
 Version pins in `rust/static-deps/*/source.json` and
 `rust/build-linux-static-graphics.sh` are validated against
 `avalonia-src/Directory.Packages.props` in CI (`./rust/static-deps/artifacts.ps1 check-sync`),

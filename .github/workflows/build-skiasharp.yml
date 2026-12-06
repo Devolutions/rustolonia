@@ -92,7 +92,21 @@ jobs:
       - name: Fetch SkiaSharp and Skia source
         shell: pwsh
         run: ./rust/static-deps/skiasharp/build-skiasharp.ps1 prepare
-      - name: Build Skia, SkiaSharp, and HarfBuzzSharp (Static)
+      # Skia is compiled with clang-cl, as SkiaSharp's own Windows builds are:
+      # its SIMD code runs scalar under MSVC. The runner image ships LLVM; the
+      # same x64-hosted clang-cl cross-compiles win-arm64.
+      - name: Locate clang-cl
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM'
+          $clang = Join-Path $llvm 'bin\clang-cl.exe'
+          if (-not (Test-Path -LiteralPath $clang -PathType Leaf)) {
+            throw "clang-cl.exe not found at $clang."
+          }
+          & $clang --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "LLVM_HOME=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Build Skia and SkiaSharp with clang-cl, HarfBuzzSharp with MSVC (Static)
         shell: pwsh
         run: |
           Enter-VsDevShell ${{ matrix.arch }}
