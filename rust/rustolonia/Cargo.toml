@@ -34,9 +34,8 @@ path = "src/native_menu_host.rs"
 [features]
 default = ["dev-host-path", "dotnet-core"]
 # Cores: the implementations of the host ABI an application can run on.
-# Enable one or both; with both, `App::load_from_env` picks one at run time
-# (`RUSTOLONIA_CORE=rust|dotnet`, see `Core::select`). With neither, the
-# .NET core is used.
+# These features are mutually exclusive. Disable default features before
+# enabling `rust-core`. With neither, the .NET core is used.
 #
 # Avalonia on .NET, compiled with NativeAOT: the prebuilt `rustolonia_host`
 # library, downloaded at build time and loaded at run time.

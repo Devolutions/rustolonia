@@ -5,7 +5,13 @@ edition = "2021"
 publish = false
 
 [dependencies]
-rustolonia = { path = "../../rustolonia" }
+rustolonia = { path = "../../rustolonia", default-features = false }
+
+[features]
+default = ["dotnet-core", "dev-host-path"]
+dotnet-core = ["rustolonia/dotnet-core"]
+dev-host-path = ["rustolonia/dev-host-path"]
+rust-core = ["rustolonia/rust-core"]
 
 [build-dependencies]
 rustolonia-bindgen = { path = "../../rustolonia-bindgen" }

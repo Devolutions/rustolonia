@@ -121,8 +121,8 @@ jobs:
         run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 
   # The opt-in Rust core (`rustolonia/rust-core`): rustolonia-core and the
-  # in-process rustolonia-host. Applications run on it here with both cores
-  # compiled in and RUSTOLONIA_CORE=rust, so the .NET host is never needed and
+  # in-process rustolonia-host. Applications run on it here with only the Rust
+  # core compiled in, so the .NET host is never needed and
   # these legs run in parallel with release-gate, which runs the same
   # applications on the .NET core.
   rust-core:
@@ -168,13 +168,26 @@ jobs:
         working-directory: rust
         run: cargo test --locked -p rustolonia --no-default-features --features rust-core --lib
 
+      - name: Reject mutually exclusive core features
+        if: runner.os == 'Windows'
+        working-directory: rust
+        shell: pwsh
+        run: |
+          $output = cargo check --locked -p rustolonia --lib --features rust-core,no-download 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Host $output
+          if ($code -eq 0 -or -not $output.Contains('`dotnet-core` and `rust-core` are mutually exclusive')) {
+            throw 'Enabling both cores must fail with the feature-conflict diagnostic.'
+          }
+          $global:LASTEXITCODE = 0
+
       - name: Run the rustolonia and native AXAML tests on the Rust core
         shell: pwsh
         run: |
           $display = if ($IsLinux) { @('xvfb-run', '-a') } else { @() }
           $runs = @(
-            @('cargo', 'test', '--manifest-path', 'rust/Cargo.toml', '--locked', '-p', 'rustolonia', '--features', 'rust-core'),
-            @('cargo', 'test', '--manifest-path', 'rust/Cargo.toml', '--locked', '-p', 'axaml-native-fixture', '--features', 'rustolonia/rust-core', '--test', 'native', '--', '--ignored')
+            @('cargo', 'test', '--manifest-path', 'rust/Cargo.toml', '--locked', '-p', 'rustolonia', '--no-default-features', '--features', 'rust-core'),
+            @('cargo', 'test', '--manifest-path', 'rust/Cargo.toml', '--locked', '-p', 'axaml-native-fixture', '--no-default-features', '--features', 'rust-core', '--test', 'native', '--', '--ignored')
           )
           foreach ($run in $runs) {
             $command = $display + $run
