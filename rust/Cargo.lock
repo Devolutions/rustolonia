@@ -3244,7 +3244,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "avalonia-sample",
  "chrono",
@@ -3258,7 +3258,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-apk"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "dirs",
  "flate2",
@@ -3270,7 +3270,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-bindgen"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "roxmltree 0.21.2",
  "serde",
@@ -3280,7 +3280,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-core"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3301,7 +3301,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-host"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "rfd",
  "rustolonia-core",
@@ -3312,11 +3312,11 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-macros"
-version = "12.2.2"
+version = "12.2.3"
 
 [[package]]
 name = "rustolonia-parity"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "rustolonia-host",
  "rustolonia-sys",
@@ -3325,7 +3325,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-sys"
-version = "12.2.2"
+version = "12.2.3"
 dependencies = [
  "dirs",
  "flate2",

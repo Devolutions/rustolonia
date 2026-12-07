@@ -12,7 +12,7 @@ Two steps, each followed by a commit:
      crates), the exact pins between them, `rustoloniaVersion` in
      rust/release-manifest.json and <Version> in build/SharedVersion.props,
      clears rust/rustolonia-sys/host-checksums.txt and refreshes Cargo.lock
-     (and the crates' entries in the in-repository apps' and samples' lock files).
+     (and the crates' entries in the parity scenes, apps and samples lock files).
      Commit to master, then dispatch .github/workflows/release.yml. With
      phase=all (the default) that one run does everything below; with
      phase=build it only stages host tarballs and SHA256SUMS as artifacts.
@@ -102,6 +102,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Version') {
 
     if (-not $SkipCargoUpdate) {
         & cargo update --workspace --manifest-path (Join-Path $root 'rust' 'Cargo.toml')
+        & cargo update --workspace --manifest-path (Join-Path $root 'rust' 'parity-scenes' 'Cargo.toml')
         # The in-repository apps and samples use the crates by path with their own lock
         # files; only the crates' own entries move (CI builds them --locked).
         # Lock files without rustolonia (other workspaces) stay.
