@@ -235,6 +235,11 @@ jobs:
             }
           }
 
+      # Publishing the .NET host runs Avalonia's resource and XAML tasks.
+      - name: Build Avalonia's build tasks
+        shell: pwsh
+        run: dotnet build avalonia-src/src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj -c Release --no-restore
+
       - name: Compare the scenes of both hosts
         shell: pwsh
         run: |
