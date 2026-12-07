@@ -320,6 +320,11 @@ pub struct Ui {
     nodes: Vec<Option<Node>>,
     generations: Vec<u32>,
     free: Vec<u32>,
+    /// Counts mutable accesses to nodes: an unchanged value means no node
+    /// was created, destroyed or written since.
+    revision: u64,
+    /// The [`Ui::revision`] the controls were last reconciled at.
+    pub reconciled_revision: u64,
     pub windows: Vec<NodeId>,
     pub app_styles: Rc<RefCell<Styles>>,
     pub theme_styles: Rc<RefCell<Styles>>,
@@ -457,6 +462,8 @@ impl Ui {
             nodes: Vec::new(),
             generations: Vec::new(),
             free: Vec::new(),
+            revision: 0,
+            reconciled_revision: u64::MAX,
             windows: Vec::new(),
             app_styles: Rc::new(RefCell::new(Styles::default())),
             theme_styles: Rc::new(RefCell::new(Styles::default())),
@@ -516,6 +523,7 @@ impl Ui {
         let generation = self.generations[index as usize].wrapping_add(1);
         self.generations[index as usize] = generation;
         self.nodes[index as usize] = Some(Node::new(ty, generation));
+        self.revision += 1;
         let id = NodeId { index, generation };
         crate::controls::on_created(self, id);
         id
@@ -536,6 +544,7 @@ impl Ui {
     }
 
     pub fn node_mut(&mut self, id: NodeId) -> &mut Node {
+        self.revision += 1;
         match self
             .nodes
             .get_mut(id.index as usize)
@@ -554,6 +563,7 @@ impl Ui {
     }
 
     pub fn try_node_mut(&mut self, id: NodeId) -> Option<&mut Node> {
+        self.revision += 1;
         self.nodes
             .get_mut(id.index as usize)
             .and_then(Option::as_mut)
@@ -625,6 +635,7 @@ impl Ui {
             self.pressed = None;
         }
         self.nodes[id.index as usize] = None;
+        self.revision += 1;
         self.free.push(id.index);
     }
 
@@ -1307,6 +1318,12 @@ impl Ui {
     }
 
     pub fn set_pseudo(&mut self, id: NodeId, bit: u64, on: bool) {
+        if self
+            .try_node(id)
+            .is_none_or(|n| (n.pseudo & bit != 0) == on)
+        {
+            return;
+        }
         let Some(node) = self.try_node_mut(id) else {
             return;
         };
@@ -1613,6 +1630,11 @@ impl Ui {
             self.free_subtree(NodeId { index, generation });
         }
         self.created_since_gc = 0;
+    }
+
+    /// See the `revision` field.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn node_count(&self) -> usize {

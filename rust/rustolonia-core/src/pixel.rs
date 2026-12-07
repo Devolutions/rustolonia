@@ -28,6 +28,20 @@ pub struct Layer {
     /// 3 medium, 4 high.
     pub interpolation: i32,
     pub opacity: f64,
+    /// Pixel rectangle (left, top, right, bottom) holding every pixel that
+    /// is not fully transparent, so the renderer can skip the rest; `None`
+    /// while the layer is entirely transparent.
+    pub content: Option<(i32, i32, i32, i32)>,
+    /// The layer last resampled to device pixels by the renderer.
+    pub scaled: RefCell<Option<Scaled>>,
+}
+
+/// A layer resampled to device pixels, drawn again while neither the layer
+/// nor its scale and sub-pixel position change.
+pub struct Scaled {
+    /// What the resampling depends on besides the pixels, as bits.
+    pub key: [u32; 6],
+    pub pixmap: tiny_skia::Pixmap,
 }
 
 impl Default for Layer {
@@ -39,6 +53,8 @@ impl Default for Layer {
             fill: true,
             interpolation: 0,
             opacity: 1.0,
+            content: None,
+            scaled: RefCell::new(None),
         }
     }
 }
@@ -74,8 +90,10 @@ pub fn forget(id: NodeId) {
 pub fn set_layer(id: NodeId, index: usize, width: u32, height: u32, format: PixelFormat) {
     with_surface(id, |s| {
         let layer = &mut s.layers[index];
+        *layer.scaled.get_mut() = None;
         if width == 0 || height == 0 {
             layer.pixmap = None;
+            layer.content = None;
         } else if layer.format != format
             || layer
                 .pixmap
@@ -83,6 +101,7 @@ pub fn set_layer(id: NodeId, index: usize, width: u32, height: u32, format: Pixe
                 .is_none_or(|p| p.width() != width || p.height() != height)
         {
             layer.pixmap = tiny_skia::Pixmap::new(width, height);
+            layer.content = None;
         }
         layer.format = format;
     });
@@ -102,6 +121,7 @@ pub fn write_layer(
 ) -> Result<(), String> {
     with_surface(id, |s| {
         let layer = &mut s.layers[index];
+        *layer.scaled.get_mut() = None;
         let format = layer.format;
         let Some(pixmap) = layer.pixmap.as_mut() else {
             return Err(format!("Layer {index} has no bitmap; call SetLayer first."));
@@ -116,6 +136,9 @@ pub fn write_layer(
         }
         let row_bytes = (right - left) as usize * 4;
         let data = pixmap.data_mut();
+        // The opaque extent of the written block replaces what the layer held
+        // there; content outside the block stays.
+        let mut written: Option<(i32, i32, i32, i32)> = None;
         for row in top..bottom {
             let src = (row - y) as usize * stride + (left - x) as usize * 4;
             let dst = (row as usize * pw as usize + left as usize) * 4;
@@ -127,7 +150,22 @@ pub fn write_layer(
                 PixelFormat::Rgba8888 => copy_premultiplied(source, target, false),
                 PixelFormat::Bgra8888 => copy_premultiplied(source, target, true),
             }
+            let alpha = |p: &[u8]| p[3] != 0;
+            if let Some(first) = target.chunks_exact(4).position(alpha) {
+                let last = target.chunks_exact(4).rposition(alpha).unwrap_or(first);
+                let (x0, x1) = (left + first as i32, left + last as i32 + 1);
+                written = Some(match written {
+                    Some(w) => (w.0.min(x0), w.1, w.2.max(x1), row + 1),
+                    None => (x0, row, x1, row + 1),
+                });
+            }
         }
+        let covers =
+            |c: (i32, i32, i32, i32)| c.0 >= left && c.1 >= top && c.2 <= right && c.3 <= bottom;
+        layer.content = match (layer.content.filter(|c| !covers(*c)), written) {
+            (Some(a), Some(b)) => Some((a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))),
+            (a, b) => a.or(b),
+        };
         Ok(())
     })
 }
@@ -220,6 +258,13 @@ mod tests {
             assert_eq!(&data[0..4], &[0, 0, 0, 0]);
         });
         assert!(write_layer(id, 1, 0, 0, 1, 1, &px, 4).is_err());
+        assert_eq!(
+            read_surface(id, |s| s.layers[0].content).flatten(),
+            Some((1, 1, 2, 2))
+        );
+        // Clearing the block that held everything leaves the layer empty.
+        write_layer(id, 0, 0, 0, 2, 2, &[0; 16], 8).unwrap();
+        assert_eq!(read_surface(id, |s| s.layers[0].content).flatten(), None);
         forget(id);
         assert!(read_surface(id, |_| ()).is_none());
         assert_eq!(cursor_name(9), Some("Hand"));

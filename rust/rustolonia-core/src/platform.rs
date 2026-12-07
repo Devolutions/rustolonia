@@ -2456,9 +2456,18 @@ fn render(id: WindowId) {
     }
     let popup = with_platform(|p| p.windows.get(&id).is_some_and(|w| w.popup_owner.is_some()));
     let (pw, ph) = (size.width.max(1), size.height.max(1));
-    let pixmap = with_platform(|p| p.windows.get_mut(&id).and_then(|w| w.pixmap.take()))
-        .filter(|pm| pm.width() == pw && pm.height() == ph)
-        .or_else(|| tiny_skia::Pixmap::new(pw, ph));
+    // A resized window keeps its frame's memory (every pixel is drawn again),
+    // so a resize does not fault in a fresh allocation each frame.
+    let pixmap = match with_platform(|p| p.windows.get_mut(&id).and_then(|w| w.pixmap.take())) {
+        Some(pm) if pm.width() == pw && pm.height() == ph => Some(pm),
+        Some(pm) => {
+            let mut data = pm.take();
+            data.resize(pw as usize * ph as usize * 4, 0);
+            tiny_skia::IntSize::from_wh(pw, ph)
+                .and_then(|size| tiny_skia::Pixmap::from_vec(data, size))
+        }
+        None => tiny_skia::Pixmap::new(pw, ph),
+    };
     let Some(mut pm) = pixmap else {
         return;
     };

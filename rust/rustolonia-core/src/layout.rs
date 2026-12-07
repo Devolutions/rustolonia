@@ -136,10 +136,11 @@ pub fn update_layout(ui: &mut Ui, window: NodeId, size: Size) {
 }
 
 fn arrange_root(ui: &mut Ui, id: NodeId, rect: Rect) {
-    let n = ui.node_mut(id);
+    let n = ui.node(id);
     if n.arrange_valid && n.last_final == rect {
         return;
     }
+    let n = ui.node_mut(id);
     let old_size = n.bounds.size();
     n.bounds = rect;
     n.last_final = rect;
@@ -471,7 +472,10 @@ fn measure_core(ui: &mut Ui, id: NodeId, avail: Size) -> Size {
             return n.desired;
         }
     }
-    let result = if !ui.get_bool(id, p::IS_VISIBLE) {
+    // Popup.MeasureCore: a popup takes no room where it is declared; its
+    // child is laid out in the popup root. Its size constraints (the Fluent
+    // ComboBox binds MinWidth to the combo box's width) do not apply.
+    let result = if !ui.get_bool(id, p::IS_VISIBLE) || ui.kind(id) == Kind::Popup {
         Size::default()
     } else {
         let m = margin(ui, id);
@@ -2989,10 +2993,14 @@ pub fn arrange(ui: &mut Ui, id: NodeId, slot: Rect) {
 
 fn arrange_core(ui: &mut Ui, id: NodeId, slot: Rect) {
     if !ui.get_bool(id, p::IS_VISIBLE) {
-        let n = ui.node_mut(id);
-        n.bounds = Rect::new(slot.x, slot.y, 0.0, 0.0);
-        n.arrange_valid = true;
-        n.last_final = slot;
+        let bounds = Rect::new(slot.x, slot.y, 0.0, 0.0);
+        let n = ui.node(id);
+        if !(n.arrange_valid && n.last_final == slot && n.bounds == bounds) {
+            let n = ui.node_mut(id);
+            n.bounds = bounds;
+            n.arrange_valid = true;
+            n.last_final = slot;
+        }
         return;
     }
     {

@@ -460,6 +460,29 @@ impl Renderer<'_> {
     }
 
     fn fill_path(&mut self, path: &tiny_skia::Path, paint: &Paint, state: &State, rule: FillRule) {
+        // A solid rectangle on whole device pixels covers exactly the pixels
+        // inside it: fill those, cut to a rectangular clip, without computing
+        // coverage or a clip mask. (Other shaders map through the transform.)
+        if state.mask.is_none() && matches!(paint.shader, tiny_skia::Shader::SolidColor(_)) {
+            if let Some(r) = pixel_aligned_rect(path, &state.transform) {
+                let c = state.clip_rect;
+                let clipped = tiny_skia::Rect::from_ltrb(
+                    r.left().max(c.0 as f32),
+                    r.top().max(c.1 as f32),
+                    r.right().min(c.2 as f32),
+                    r.bottom().min(c.3 as f32),
+                );
+                if let Some(r) = clipped {
+                    let paint = Paint {
+                        anti_alias: false,
+                        ..paint.clone()
+                    };
+                    self.pixmap
+                        .fill_rect(r, &paint, SkTransform::identity(), None);
+                }
+                return;
+            }
+        }
         if let Clip::Draw(mask) = self.clip_for(state, Self::path_bounds(path, 1.0)) {
             self.pixmap
                 .fill_path(path, paint, rule, state.transform, mask.as_deref());
@@ -1630,6 +1653,10 @@ impl Renderer<'_> {
                 let Some(pixmap) = &layer.pixmap else {
                     continue;
                 };
+                // An entirely transparent layer draws nothing.
+                let Some(content) = layer.content else {
+                    continue;
+                };
                 if layer.opacity <= 0.0 {
                     continue;
                 }
@@ -1652,17 +1679,114 @@ impl Renderer<'_> {
                     4 => tiny_skia::FilterQuality::Bicubic,
                     _ => tiny_skia::FilterQuality::Bilinear,
                 };
-                let paint = PixmapPaint {
-                    opacity: st.alpha * layer.opacity as f32,
-                    quality,
-                    ..PixmapPaint::default()
-                };
+                let opacity = st.alpha * layer.opacity as f32;
                 if let Clip::Draw(mask) = self.clip_for(&st, dest) {
-                    self.pixmap
-                        .draw_pixmap(0, 0, pixmap.as_ref(), &paint, t, mask.as_deref());
+                    self.draw_layer(
+                        pixmap,
+                        &layer.scaled,
+                        content,
+                        quality,
+                        opacity,
+                        t,
+                        mask.as_deref(),
+                        st.clip_rect,
+                    );
                 }
             }
         });
+    }
+
+    /// Draws the `content` rectangle (left, top, right, bottom) of a pixel
+    /// surface layer through `t`; the rest of the layer is transparent.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_layer(
+        &mut self,
+        layer: &Pixmap,
+        scaled: &std::cell::RefCell<Option<crate::pixel::Scaled>>,
+        content: (i32, i32, i32, i32),
+        quality: tiny_skia::FilterQuality,
+        opacity: f32,
+        t: SkTransform,
+        mask: Option<&Mask>,
+        clip: (i32, i32, i32, i32),
+    ) {
+        // Drawn 1:1 at whole device pixels, unmasked and opaque, the layer is
+        // blended directly: every filter reads the pixel itself there.
+        let extent = layer.width().max(layer.height()) as f32;
+        let unit = |s: f32| (s - 1.0).abs() * extent < 0.01;
+        let whole = |v: f32| (v - v.round()).abs() < 0.001;
+        if mask.is_none()
+            && opacity >= 1.0
+            && t.kx == 0.0
+            && t.ky == 0.0
+            && unit(t.sx)
+            && unit(t.sy)
+            && whole(t.tx)
+            && whole(t.ty)
+        {
+            let offset = (t.tx.round() as i32, t.ty.round() as i32);
+            blend_over(self.pixmap, layer, content, offset, clip);
+            return;
+        }
+        // Filters read one pixel (bicubic two) beyond the content.
+        let pad = match quality {
+            tiny_skia::FilterQuality::Nearest => 0,
+            tiny_skia::FilterQuality::Bilinear => 1,
+            tiny_skia::FilterQuality::Bicubic => 2,
+        };
+        let (w, h) = (layer.width() as i32, layer.height() as i32);
+        let Some(rect) = tiny_skia::Rect::from_ltrb(
+            (content.0 - pad).max(0) as f32,
+            (content.1 - pad).max(0) as f32,
+            (content.2 + pad).min(w) as f32,
+            (content.3 + pad).min(h) as f32,
+        ) else {
+            return;
+        };
+        let paint = Paint {
+            shader: tiny_skia::Pattern::new(
+                layer.as_ref(),
+                SpreadMode::Pad,
+                quality,
+                opacity,
+                SkTransform::identity(),
+            ),
+            anti_alias: false,
+            ..Paint::default()
+        };
+        // Unmasked, unrotated and inside the clip, the layer is resampled once
+        // into a device-pixel bitmap, reused while the layer, its scale and
+        // its sub-pixel position stay the same.
+        let (dx0, dx1) = (rect.left() * t.sx + t.tx, rect.right() * t.sx + t.tx);
+        let (dy0, dy1) = (rect.top() * t.sy + t.ty, rect.bottom() * t.sy + t.ty);
+        let (x0, y0) = (dx0.min(dx1).floor() as i32, dy0.min(dy1).floor() as i32);
+        let (x1, y1) = (dx0.max(dx1).ceil() as i32, dy0.max(dy1).ceil() as i32);
+        let inside = x0 >= clip.0 && y0 >= clip.1 && x1 <= clip.2 && y1 <= clip.3;
+        if mask.is_some() || t.kx != 0.0 || t.ky != 0.0 || !inside || x1 <= x0 || y1 <= y0 {
+            self.pixmap.fill_rect(rect, &paint, t, mask);
+            return;
+        }
+        let local = t.post_translate(-x0 as f32, -y0 as f32);
+        let key = [
+            local.sx.to_bits(),
+            local.sy.to_bits(),
+            local.tx.to_bits(),
+            local.ty.to_bits(),
+            quality as u32,
+            opacity.to_bits(),
+        ];
+        let mut cache = scaled.borrow_mut();
+        if cache.as_ref().is_none_or(|c| c.key != key) {
+            let Some(mut pixmap) = Pixmap::new((x1 - x0) as u32, (y1 - y0) as u32) else {
+                return;
+            };
+            pixmap.fill_rect(rect, &paint, local, None);
+            *cache = Some(crate::pixel::Scaled { key, pixmap });
+        }
+        if let Some(c) = cache.as_ref() {
+            let area = (0, 0, c.pixmap.width() as i32, c.pixmap.height() as i32);
+            blend_over(self.pixmap, &c.pixmap, area, (x0, y0), clip);
+        }
     }
 
     fn draw_shape(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
@@ -2400,6 +2524,99 @@ pub fn thumb_geometry(viewport: f64, extent: f64, offset: f64, track: f64) -> (f
     (pos, len)
 }
 
+/// The device rectangle `path` fills through `t` when the path is an
+/// axis-aligned rectangle whose device edges fall on whole pixels.
+fn pixel_aligned_rect(path: &tiny_skia::Path, t: &SkTransform) -> Option<tiny_skia::Rect> {
+    use tiny_skia::PathSegment as S;
+    if t.kx != 0.0 || t.ky != 0.0 || path.points().len() != 4 {
+        return None;
+    }
+    let mut segments = 0;
+    for (i, s) in path.segments().enumerate() {
+        if !matches!(
+            (i, s),
+            (0, S::MoveTo(_)) | (1..=3, S::LineTo(_)) | (4, S::Close)
+        ) {
+            return None;
+        }
+        segments = i + 1;
+    }
+    if segments != 5 {
+        return None;
+    }
+    let b = path.bounds();
+    // The four points are the four corners.
+    let mut corners = 0u8;
+    for p in path.points() {
+        let right = p.x == b.right();
+        let bottom = p.y == b.bottom();
+        if (!right && p.x != b.left()) || (!bottom && p.y != b.top()) {
+            return None;
+        }
+        corners |= 1 << (right as u8 * 2 + bottom as u8);
+    }
+    if corners != 0b1111 {
+        return None;
+    }
+    let (x0, x1) = (b.left() * t.sx + t.tx, b.right() * t.sx + t.tx);
+    let (y0, y1) = (b.top() * t.sy + t.ty, b.bottom() * t.sy + t.ty);
+    let whole = |v: f32| (v - v.round()).abs() < 0.001;
+    if !(whole(x0) && whole(x1) && whole(y0) && whole(y1)) {
+        return None;
+    }
+    tiny_skia::Rect::from_ltrb(
+        x0.min(x1).round(),
+        y0.min(y1).round(),
+        x0.max(x1).round(),
+        y0.max(y1).round(),
+    )
+}
+
+/// Blends the `area` (left, top, right, bottom) of `src` source-over onto
+/// `dst`, moved by `offset` and cut to the device rectangle `clip`, rounding
+/// as tiny-skia's pipeline does. Transparent pixels are skipped and opaque
+/// ones copied.
+fn blend_over(
+    dst: &mut Pixmap,
+    src: &Pixmap,
+    area: (i32, i32, i32, i32),
+    offset: (i32, i32),
+    clip: (i32, i32, i32, i32),
+) {
+    let (dw, dh) = (dst.width() as i32, dst.height() as i32);
+    let (sw, sh) = (src.width() as i32, src.height() as i32);
+    let (ox, oy) = offset;
+    let x0 = area.0.max(0).max(clip.0.max(0) - ox);
+    let y0 = area.1.max(0).max(clip.1.max(0) - oy);
+    let x1 = area.2.min(sw).min(clip.2.min(dw) - ox);
+    let y1 = area.3.min(sh).min(clip.3.min(dh) - oy);
+    if x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let bytes = (x1 - x0) as usize * 4;
+    let (src_stride, dst_stride) = (sw as usize * 4, dw as usize * 4);
+    let source = src.data();
+    let target = dst.data_mut();
+    for y in y0..y1 {
+        let s = y as usize * src_stride + x0 as usize * 4;
+        let d = (y + oy) as usize * dst_stride + (x0 + ox) as usize * 4;
+        let (s_row, d_row) = (&source[s..s + bytes], &mut target[d..d + bytes]);
+        for (d, s) in d_row.chunks_exact_mut(4).zip(s_row.chunks_exact(4)) {
+            match s[3] {
+                0 => {}
+                255 => d.copy_from_slice(s),
+                a => {
+                    let inv = 255 - a as u32;
+                    for i in 0..4 {
+                        let over = (2 * d[i] as u32 * inv + 255) / 510;
+                        d[i] = s[i].saturating_add(over as u8);
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn device_rect(t: &SkTransform, r: Rect) -> (i32, i32, i32, i32) {
     let pts = [
         (r.x, r.y),
@@ -2468,4 +2685,137 @@ fn unmirrored(ui: &Ui, id: NodeId, state: &State, x: f64, width: f64) -> State {
             .pre_scale(-1.0, 1.0);
     }
     st
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// A 40x30 layer, transparent but for a half-transparent block.
+    fn layer() -> (Pixmap, (i32, i32, i32, i32)) {
+        let mut pm = Pixmap::new(40, 30).unwrap();
+        let data = pm.data_mut();
+        for y in 8..20 {
+            for x in 5..25 {
+                let i = (y * 40 + x) * 4;
+                let a = if x < 15 { 255 } else { 128 };
+                data[i..i + 4].copy_from_slice(&[
+                    (x * 9 % a) as u8,
+                    (y * 7 % a) as u8,
+                    60.min(a) as u8,
+                    a as u8,
+                ]);
+            }
+        }
+        (pm, (5, 8, 25, 20))
+    }
+
+    fn background() -> Pixmap {
+        let mut pm = Pixmap::new(100, 80).unwrap();
+        pm.fill(tiny_skia::Color::from_rgba8(30, 90, 160, 255));
+        pm
+    }
+
+    /// Draws the layer as the renderer does, twice (the second from the
+    /// resampled copy when it keeps one).
+    fn drawn(t: SkTransform, quality: tiny_skia::FilterQuality, opacity: f32) -> [Pixmap; 2] {
+        let (src, content) = layer();
+        let scaled = RefCell::new(None);
+        [(), ()].map(|_| {
+            let mut pm = background();
+            crate::tree::with_ui(|ui| {
+                let mut r = Renderer {
+                    ui,
+                    pixmap: &mut pm,
+                    caret_visible: false,
+                    rect_masks: std::collections::HashMap::new(),
+                    popup: None,
+                };
+                r.draw_layer(
+                    &src,
+                    &scaled,
+                    content,
+                    quality,
+                    opacity,
+                    t,
+                    None,
+                    (0, 0, 100, 80),
+                );
+            });
+            pm
+        })
+    }
+
+    /// tiny-skia drawing the whole layer.
+    fn reference(t: SkTransform, quality: tiny_skia::FilterQuality, opacity: f32) -> Pixmap {
+        let (src, _) = layer();
+        let mut pm = background();
+        let paint = PixmapPaint {
+            opacity,
+            quality,
+            ..PixmapPaint::default()
+        };
+        pm.draw_pixmap(0, 0, src.as_ref(), &paint, t, None);
+        pm
+    }
+
+    fn max_difference(a: &Pixmap, b: &Pixmap) -> u8 {
+        a.data()
+            .iter()
+            .zip(b.data())
+            .map(|(x, y)| x.abs_diff(*y))
+            .max()
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn layers_draw_as_tiny_skia_draws_them() {
+        use tiny_skia::FilterQuality::{Bicubic, Bilinear, Nearest};
+        let cases = [
+            // 1:1 at whole pixels: blended directly.
+            (SkTransform::from_translate(12.0, 7.0), Nearest, 1.0),
+            (SkTransform::from_translate(12.0, 7.0), Bilinear, 1.0),
+            // Scaled at a sub-pixel position: resampled once, then reused.
+            (
+                SkTransform::from_row(1.25, 0.0, 0.0, 1.25, 10.25, 5.75),
+                Bilinear,
+                1.0,
+            ),
+            (
+                SkTransform::from_row(1.7, 0.0, 0.0, 1.3, 3.5, 2.0),
+                Bicubic,
+                0.6,
+            ),
+            (
+                SkTransform::from_row(0.8, 0.0, 0.0, 0.8, 4.0, 4.0),
+                Nearest,
+                1.0,
+            ),
+        ];
+        for (t, quality, opacity) in cases {
+            let expected = reference(t, quality, opacity);
+            for pm in drawn(t, quality, opacity) {
+                let d = max_difference(&pm, &expected);
+                assert!(d <= 1, "{t:?} {quality:?}: differs by {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn aligned_rectangles_are_recognized() {
+        let path =
+            rounded_rect(Rect::new(0.0, 0.0, 885.6, 360.0), CornerRadius::default()).unwrap();
+        let t = SkTransform::from_row(1.25, 0.0, 0.0, 1.25, 0.0, 116.0);
+        let r = pixel_aligned_rect(&path, &t).unwrap();
+        assert_eq!(
+            (r.left(), r.top(), r.right(), r.bottom()),
+            (0.0, 116.0, 1107.0, 566.0)
+        );
+        // Off the pixel grid, or not a rectangle: drawn as a path.
+        assert!(pixel_aligned_rect(&path, &SkTransform::from_translate(0.5, 0.0)).is_none());
+        let round =
+            rounded_rect(Rect::new(0.0, 0.0, 10.0, 10.0), CornerRadius::uniform(2.0)).unwrap();
+        assert!(pixel_aligned_rect(&round, &SkTransform::identity()).is_none());
+    }
 }

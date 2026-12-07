@@ -686,6 +686,12 @@ fn reconcile_windows(ui: &mut Ui) {
     if DYNAMIC_DIRTY.with(|d| std::mem::take(&mut *d.borrow_mut())) {
         refresh_dynamic_resources(ui);
     }
+    // Nothing changed since the last pass: there is nothing to reconcile,
+    // and enabled states change only with a property or `CanExecuteChanged`
+    // (see `requery_commands`).
+    if ui.revision() == ui.reconciled_revision && !ui.any_style_dirty && !ui.bindings_dirty {
+        return;
+    }
     let windows = ui.windows.clone();
     for w in windows {
         if !ui.exists(w) {
@@ -707,6 +713,7 @@ fn reconcile_windows(ui: &mut Ui) {
         }
         update_enabled(ui, w, true);
     }
+    ui.reconciled_revision = ui.revision();
 }
 
 /// Returns true if the subtree's structure changed.

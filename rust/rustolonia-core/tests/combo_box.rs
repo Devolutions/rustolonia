@@ -150,3 +150,29 @@ fn the_template_opens_selects_and_closes() {
     click(w, centre(combo));
     assert!(open(combo));
 }
+
+/// The Fluent template binds its popup's `MinWidth` to the combo box's
+/// width; a popup takes no room in layout (`Popup.MeasureCore`), so the
+/// combo box keeps its own width instead of growing on every layout pass.
+#[test]
+fn the_template_popup_does_not_widen_the_combo_box() {
+    let w = load(
+        r#"<StackPanel Orientation="Horizontal">
+             <ComboBox Name="C"><ComboBoxItem>Alpha</ComboBoxItem></ComboBox>
+           </StackPanel>"#,
+    );
+    let combo = with_ui(|ui| ui.find_name(w, "C").unwrap());
+    let width = || with_ui(|ui| layout::absolute_bounds(ui, combo).width);
+    settle(w);
+    let first = width();
+    settle(w);
+    assert!(first > 0.0 && first < 400.0, "combo box width {first}");
+    assert_eq!(width(), first);
+    // A settled layout pass changes nothing, so nothing needs drawing.
+    let redraw = with_ui(|ui| {
+        ui.render_dirty = false;
+        layout::update_layout(ui, w, Size::new(800.0, 600.0));
+        ui.render_dirty
+    });
+    assert!(!redraw, "layout keeps changing");
+}
