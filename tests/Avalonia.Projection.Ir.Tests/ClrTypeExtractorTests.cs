@@ -29,6 +29,15 @@ public class ClrTypeExtractorTests
         typeof(Window),
         typeof(StackPanel),
         typeof(TextBlock),
+        typeof(Avalonia.Controls.Documents.TextElement),
+        typeof(Avalonia.Controls.Documents.Inline),
+        typeof(Avalonia.Controls.Documents.Span),
+        typeof(Avalonia.Controls.Documents.Bold),
+        typeof(Avalonia.Controls.Documents.Italic),
+        typeof(Avalonia.Controls.Documents.Underline),
+        typeof(Avalonia.Controls.Documents.Run),
+        typeof(Avalonia.Controls.Documents.LineBreak),
+        typeof(Avalonia.Controls.Documents.InlineUIContainer),
         typeof(Image),
         typeof(TemplatedControl),
         typeof(Button),
@@ -170,7 +179,7 @@ public class ClrTypeExtractorTests
         Assert.Equal(MarshallingKind.NullableBool, isChecked.Kind);
 
         var controlEvents = Type(ir, "IAvnControl").Events;
-        Assert.Equal(12, controlEvents.Count);
+        Assert.Equal(22, controlEvents.Count);
         var sizeChanged = controlEvents.Single(@event => @event.Name == "SizeChanged");
         Assert.Equal(EventPayloadKind.Fields, sizeChanged.PayloadKind);
         Assert.Equal(2, sizeChanged.Parameters.Count);
@@ -211,7 +220,7 @@ public class ClrTypeExtractorTests
         Assert.Equal(
             EventPayloadKind.None,
             controlEvents.Single(@event => @event.Name == "DoubleTapped").PayloadKind);
-        Assert.Equal(12, controlEvents.Count);
+        Assert.Equal(22, controlEvents.Count);
         Assert.All(
             Type(ir, "IAvnControl").Properties.Where(property =>
                 property.Name is nameof(Control.Width) or nameof(Control.Height)),
@@ -879,19 +888,23 @@ public class ClrTypeExtractorTests
     }
 
     [Fact]
-    public void Projects_grid_layout_observation_and_effective_visibility()
+    public void Projects_layout_observation_on_control_and_child_changes_on_grid()
     {
         var ir = ClrTypeExtractor.Extract(KernelTypes, AvaloniaProjectionProfiles.ObjectModelKernel);
+        var control = Type(ir, "IAvnControl");
         var grid = Type(ir, "IAvnGrid");
-        var visibility = grid.Properties.Single(property => property.Name == nameof(Grid.IsEffectivelyVisible));
+        var visibility = control.Properties.Single(property => property.Name == nameof(Control.IsEffectivelyVisible));
 
         Assert.Equal(MarshallingKind.Bool, visibility.Kind);
         Assert.True(visibility.CanRead);
         Assert.False(visibility.CanWrite);
-        Assert.Contains(grid.Methods, method => method.Name == nameof(Grid.UpdateLayout));
-        var updated = Assert.Single(grid.Events, item => item.Name == nameof(Grid.LayoutUpdated));
+        Assert.Contains(control.Methods, method => method.Name == nameof(Control.UpdateLayout));
+        var updated = Assert.Single(control.Events, item => item.Name == nameof(Control.LayoutUpdated));
         Assert.Equal(EventPayloadKind.None, updated.PayloadKind);
         Assert.Empty(updated.Parameters);
+        // Grid inherits them rather than declaring its own copies.
+        Assert.DoesNotContain(grid.Properties, property => property.Name == nameof(Control.IsEffectivelyVisible));
+        Assert.DoesNotContain(grid.Events, item => item.Name == nameof(Control.LayoutUpdated));
         var childrenChanged = Assert.Single(grid.Events, item => item.Name == "ChildrenChanged");
         Assert.Equal(EventPayloadKind.None, childrenChanged.PayloadKind);
         Assert.Equal("Children", childrenChanged.ManagedSourcePropertyName);

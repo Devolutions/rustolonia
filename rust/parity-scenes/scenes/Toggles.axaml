@@ -1,0 +1,11 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Toggles" Width="360" Height="280">
+  <StackPanel Margin="12" Spacing="6">
+    <CheckBox Content="Unchecked" />
+    <CheckBox Content="Checked" IsChecked="True" />
+    <CheckBox Content="Three-state" IsThreeState="True" />
+    <CheckBox Content="Disabled" IsEnabled="False" />
+    <RadioButton Content="Radio one" GroupName="g" IsChecked="True" />
+    <RadioButton Content="Radio two" GroupName="g" />
+    <ToggleSwitch Content="Switch" />
+  </StackPanel>
+</Window>

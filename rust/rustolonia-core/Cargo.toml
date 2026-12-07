@@ -1,0 +1,50 @@
+[package]
+name = "rustolonia-core"
+version = "12.2.2"
+edition = "2021"
+license = "MIT"
+description = "Pure-Rust Avalonia core: object model, styling, layout, rendering, input and AXAML loading"
+repository = "https://github.com/Devolutions/rustolonia"
+rust-version = "1.88"
+keywords = ["avalonia", "gui", "ui", "xaml"]
+categories = ["gui"]
+
+[dependencies]
+roxmltree = "0.21"
+tiny-skia = "0.11"
+cosmic-text = "0.15"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "ico"] }
+base64 = "0.22"
+# `Instant` that also works in browsers (where winit uses it).
+web-time = "1"
+accesskit = "0.21"
+wgpu = { version = "26", optional = true }
+pollster = { version = "0.4", optional = true }
+
+# Windowing through winit everywhere but the browser (Emscripten), which
+# has its own platform module.
+[target.'cfg(not(target_os = "emscripten"))'.dependencies]
+winit = "0.30"
+softbuffer = "0.4"
+accesskit_winit = "0.29"
+
+[features]
+# Present frames through a wgpu swapchain instead of a CPU blit.
+gpu = ["dep:wgpu", "dep:pollster"]
+
+# The system clipboard on desktops; other targets keep an in-process one.
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))'.dependencies]
+arboard = "3"
+
+# The `android_main` entry point comes from the application (NativeActivity).
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { version = "0.30", features = ["android-native-activity"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = "0.21"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tiny-skia = "0.11"

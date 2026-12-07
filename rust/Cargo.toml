@@ -4,6 +4,23 @@ members = [
     "rustolonia",
     "rustolonia-macros",
     "rustolonia-sys",
+    "rustolonia-core",
+    "rustolonia-host",
+    "rustolonia-bindgen",
+    "rustolonia-parity",
+    "rustolonia-apk",
+    "avalonia-sample",
+    "browser-sample",
+    "tests/axaml-native",
+]
+# A plain `cargo build` or `cargo test` here covers the .NET core path only.
+# The Rust core (rustolonia-core, rustolonia-host) and the parity tool that
+# drives it are opt-in: name them with `-p`, or enable the rustolonia
+# `rust-core` feature in an application.
+default-members = [
+    "rustolonia",
+    "rustolonia-macros",
+    "rustolonia-sys",
     "rustolonia-bindgen",
     "rustolonia-apk",
     "avalonia-sample",
@@ -14,4 +31,4 @@ members = [
 # (see rust/new-app.ps1), not a member of this workspace: it is meant to be
 # copied outside this repository with its own path dependency updated to point
 # at the local Rustolonia checkout so it remains a standalone crate.
-exclude = ["templates/avalonia-app"]
+exclude = ["templates/avalonia-app", "parity-scenes"]

@@ -424,4 +424,22 @@ public partial interface IAvnApplication
     /// </summary>
     [PreserveSig]
     int SetApplicationResource(string? key, AvnVariant value);
+
+    // Diagnostics for comparing the .NET and Rust cores (rust/PARITY.md).
+
+    /// <summary>
+    /// Returns the laid-out visual tree of <paramref name="window"/> as JSON: one object per
+    /// visual with <c>type</c>, <c>name</c>, <c>classes</c>, <c>pseudo</c>, <c>bounds</c>
+    /// (<c>[x, y, width, height]</c> in window coordinates), <c>visible</c>, <c>opacity</c>,
+    /// <c>text</c> (text elements only) and <c>children</c>. UI thread only.
+    /// </summary>
+    [PreserveSig]
+    int DescribeVisualTree(IAvnWindow? window, out string? json);
+
+    /// <summary>
+    /// Renders <paramref name="window"/> at scale 1, without a caret, and writes it to
+    /// <paramref name="pngPath"/> as a PNG. UI thread only.
+    /// </summary>
+    [PreserveSig]
+    int CaptureWindow(IAvnWindow? window, string? pngPath);
 }

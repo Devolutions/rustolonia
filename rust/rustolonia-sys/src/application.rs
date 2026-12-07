@@ -137,7 +137,7 @@ impl ComPtr<IAvnResourceValue> {
 ///
 /// A cross-language tripwire: the managed `IAvnApplication` and
 /// [`IAvnApplicationVtbl`] must list the same methods in the same order.
-pub const IAVN_APPLICATION_METHOD_COUNT: usize = 71;
+pub const IAVN_APPLICATION_METHOD_COUNT: usize = 73;
 
 type App = IAvnApplication;
 
@@ -345,6 +345,12 @@ pub(crate) struct IAvnApplicationVtbl {
         unsafe extern "system" fn(*mut App, *const u16, *const u16) -> i32,
     pub(crate) set_application_resource:
         unsafe extern "system" fn(*mut App, *const u16, AvnVariant) -> i32,
+
+    // Diagnostics for comparing the cores (rust/PARITY.md).
+    pub(crate) describe_visual_tree:
+        unsafe extern "system" fn(*mut App, *mut IAvnWindow, *mut *mut u16) -> i32,
+    pub(crate) capture_window:
+        unsafe extern "system" fn(*mut App, *mut IAvnWindow, *const u16) -> i32,
 }
 
 pub(crate) type StartPicker = unsafe extern "system" fn(
@@ -438,6 +444,35 @@ impl ComPtr<IAvnApplication> {
                 self.as_raw(),
                 key.as_ptr(),
                 value,
+            ))
+        }
+    }
+
+    /// The laid-out visual tree of `window` as JSON: one object per visual
+    /// with `type`, `name`, `classes`, `pseudo`, `bounds` (`[x, y, width,
+    /// height]` in window coordinates), `visible`, `opacity`, `text` (text
+    /// elements only) and `children`. Both cores write the same shape.
+    pub fn describe_visual_tree(&self, window: &ComPtr<IAvnWindow>) -> Result<String> {
+        unsafe {
+            let mut ptr = ptr::null_mut();
+            hresult::check((self.vtbl().describe_visual_tree)(
+                self.as_raw(),
+                window.as_raw(),
+                &mut ptr,
+            ))?;
+            Ok(crate::take_utf16(ptr).unwrap_or_default())
+        }
+    }
+
+    /// Renders `window` at scale 1, without a caret, and writes it to
+    /// `png_path` as a PNG.
+    pub fn capture_window(&self, window: &ComPtr<IAvnWindow>, png_path: &[u16]) -> Result<()> {
+        let png_path = terminated_utf16(png_path);
+        unsafe {
+            hresult::check((self.vtbl().capture_window)(
+                self.as_raw(),
+                window.as_raw(),
+                png_path.as_ptr(),
             ))
         }
     }

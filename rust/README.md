@@ -70,6 +70,8 @@ packaging/checksums/signing, and SBOM scope are documented in
 [PRODUCTIZATION.md](PRODUCTIZATION.md).
 Release compatibility and versioning rules are documented in
 [COMPATIBILITY.md](COMPATIBILITY.md).
+Checking that the Rust host (`rustolonia-host`) and the .NET NativeAOT host
+behave the same through the COM ABI is documented in [PARITY.md](PARITY.md).
 
 ## Prerequisites
 

@@ -11,6 +11,27 @@ namespace Avalonia.Host.Com;
 public partial interface IAvnWindow : IAvnContentControl
 {
     [PreserveSig]
+    int GetClientSize(out AvnSize value);
+
+    [PreserveSig]
+    int GetFrameSize(out AvnOptionalSize value);
+
+    [PreserveSig]
+    int GetTransparencyBackgroundFallback(out IAvnBrush? value);
+
+    [PreserveSig]
+    int SetTransparencyBackgroundFallback(IAvnBrush? value);
+
+    [PreserveSig]
+    int GetRequestedThemeVariant(out string? value);
+
+    [PreserveSig]
+    int SetRequestedThemeVariant(string? value);
+
+    [PreserveSig]
+    int GetRenderScaling(out double value);
+
+    [PreserveSig]
     int GetSizeToContent(out int value);
 
     [PreserveSig]
@@ -113,6 +134,18 @@ public partial interface IAvnWindow : IAvnContentControl
     int GetIsDialog(out int value);
 
     [PreserveSig]
+    int GetIsActive(out int value);
+
+    [PreserveSig]
+    int GetTopmost(out int value);
+
+    [PreserveSig]
+    int SetTopmost(int value);
+
+    [PreserveSig]
+    int GetDesktopScaling(out double value);
+
+    [PreserveSig]
     int Close();
 
     [PreserveSig]
@@ -128,10 +161,49 @@ public partial interface IAvnWindow : IAvnContentControl
     int ShowWithWindow(IAvnWindow? owner);
 
     [PreserveSig]
+    int Activate();
+
+    [PreserveSig]
+    int AdviseOpened(IAvnWindowOpenedHandler? handler, out long subscriptionId);
+
+    [PreserveSig]
+    int UnadviseOpened(long subscriptionId);
+
+    [PreserveSig]
+    int AdviseClosed(IAvnWindowClosedHandler? handler, out long subscriptionId);
+
+    [PreserveSig]
+    int UnadviseClosed(long subscriptionId);
+
+    [PreserveSig]
+    int AdviseScalingChanged(IAvnWindowScalingChangedHandler? handler, out long subscriptionId);
+
+    [PreserveSig]
+    int UnadviseScalingChanged(long subscriptionId);
+
+    [PreserveSig]
     int AdviseClosing(IAvnWindowClosingHandler? handler, out long subscriptionId);
 
     [PreserveSig]
     int UnadviseClosing(long subscriptionId);
+
+    [PreserveSig]
+    int AdviseActivated(IAvnWindowActivatedHandler? handler, out long subscriptionId);
+
+    [PreserveSig]
+    int UnadviseActivated(long subscriptionId);
+
+    [PreserveSig]
+    int AdviseDeactivated(IAvnWindowDeactivatedHandler? handler, out long subscriptionId);
+
+    [PreserveSig]
+    int UnadviseDeactivated(long subscriptionId);
+
+    [PreserveSig]
+    int AdviseResized(IAvnWindowResizedHandler? handler, out long subscriptionId);
+
+    [PreserveSig]
+    int UnadviseResized(long subscriptionId);
 
 }
 
@@ -152,12 +224,18 @@ public sealed partial class AvnWindow : IAvnWindow
     private long _nextResourcesChangedSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnStyledElementActualThemeVariantChangedHandler Handler, global::System.Action Unsubscribe)> _actualThemeVariantChangedSubscriptions = new();
     private long _nextActualThemeVariantChangedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlAttachedToVisualTreeHandler Handler, global::System.Action Unsubscribe)> _attachedToVisualTreeSubscriptions = new();
+    private long _nextAttachedToVisualTreeSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlDetachedFromVisualTreeHandler Handler, global::System.Action Unsubscribe)> _detachedFromVisualTreeSubscriptions = new();
+    private long _nextDetachedFromVisualTreeSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlLoadedHandler Handler, global::System.Action Unsubscribe)> _loadedSubscriptions = new();
     private long _nextLoadedSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlUnloadedHandler Handler, global::System.Action Unsubscribe)> _unloadedSubscriptions = new();
     private long _nextUnloadedSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlSizeChangedHandler Handler, global::System.Action Unsubscribe)> _sizeChangedSubscriptions = new();
     private long _nextSizeChangedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlLayoutUpdatedHandler Handler, global::System.Action Unsubscribe)> _layoutUpdatedSubscriptions = new();
+    private long _nextLayoutUpdatedSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlGotFocusHandler Handler, global::System.Action Unsubscribe)> _gotFocusSubscriptions = new();
     private long _nextGotFocusSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlLostFocusHandler Handler, global::System.Action Unsubscribe)> _lostFocusSubscriptions = new();
@@ -166,18 +244,44 @@ public sealed partial class AvnWindow : IAvnWindow
     private long _nextKeyDownSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlKeyUpHandler Handler, global::System.Action Unsubscribe)> _keyUpSubscriptions = new();
     private long _nextKeyUpSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlTextInputHandler Handler, global::System.Action Unsubscribe)> _textInputSubscriptions = new();
+    private long _nextTextInputSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerEnteredHandler Handler, global::System.Action Unsubscribe)> _pointerEnteredSubscriptions = new();
     private long _nextPointerEnteredSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerExitedHandler Handler, global::System.Action Unsubscribe)> _pointerExitedSubscriptions = new();
     private long _nextPointerExitedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerMovedHandler Handler, global::System.Action Unsubscribe)> _pointerMovedSubscriptions = new();
+    private long _nextPointerMovedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerPressedHandler Handler, global::System.Action Unsubscribe)> _pointerPressedSubscriptions = new();
+    private long _nextPointerPressedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerReleasedHandler Handler, global::System.Action Unsubscribe)> _pointerReleasedSubscriptions = new();
+    private long _nextPointerReleasedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerCaptureLostHandler Handler, global::System.Action Unsubscribe)> _pointerCaptureLostSubscriptions = new();
+    private long _nextPointerCaptureLostSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlPointerWheelChangedHandler Handler, global::System.Action Unsubscribe)> _pointerWheelChangedSubscriptions = new();
     private long _nextPointerWheelChangedSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlTappedHandler Handler, global::System.Action Unsubscribe)> _tappedSubscriptions = new();
     private long _nextTappedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlRightTappedHandler Handler, global::System.Action Unsubscribe)> _rightTappedSubscriptions = new();
+    private long _nextRightTappedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlHoldingHandler Handler, global::System.Action Unsubscribe)> _holdingSubscriptions = new();
+    private long _nextHoldingSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnControlDoubleTappedHandler Handler, global::System.Action Unsubscribe)> _doubleTappedSubscriptions = new();
     private long _nextDoubleTappedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowOpenedHandler Handler, global::System.Action Unsubscribe)> _openedSubscriptions = new();
+    private long _nextOpenedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowClosedHandler Handler, global::System.Action Unsubscribe)> _closedSubscriptions = new();
+    private long _nextClosedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowScalingChangedHandler Handler, global::System.Action Unsubscribe)> _scalingChangedSubscriptions = new();
+    private long _nextScalingChangedSubscriptionId;
     private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowClosingHandler Handler, global::System.Action Unsubscribe)> _closingSubscriptions = new();
     private long _nextClosingSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowActivatedHandler Handler, global::System.Action Unsubscribe)> _activatedSubscriptions = new();
+    private long _nextActivatedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowDeactivatedHandler Handler, global::System.Action Unsubscribe)> _deactivatedSubscriptions = new();
+    private long _nextDeactivatedSubscriptionId;
+    private readonly global::System.Collections.Generic.Dictionary<long, (IAvnWindowResizedHandler Handler, global::System.Action Unsubscribe)> _resizedSubscriptions = new();
+    private long _nextResizedSubscriptionId;
 
     internal AvnWindow(global::Avalonia.Controls.Window value)
     {
@@ -634,6 +738,69 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int GetBounds(out AvnRect value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = AvnRect.FromAvalonia(_value.Bounds);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetClipToBounds(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.ClipToBounds ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetClipToBounds(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.ClipToBounds = value != 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsEffectivelyVisible(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsEffectivelyVisible ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int GetIsVisible(out int value)
     {
         value = default;
@@ -696,6 +863,68 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int GetRenderTransform(out string? value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = global::Avalonia.Host.Com.AvnRenderTransform.ToAbi(_value.RenderTransform);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetRenderTransform(string? value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.RenderTransform = global::Avalonia.Host.Com.AvnRenderTransform.FromAbi(value);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetRenderTransformOrigin(out string value)
+    {
+        value = string.Empty;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = global::Avalonia.Host.Com.AvnRelativePointText.ToAbi(_value.RenderTransformOrigin)!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetRenderTransformOrigin(string value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.RenderTransformOrigin = global::Avalonia.Host.Com.AvnRelativePointText.FromAbi(value)!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int GetFlowDirection(out int value)
     {
         value = default;
@@ -719,6 +948,37 @@ public sealed partial class AvnWindow : IAvnWindow
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             _value.FlowDirection = (global::Avalonia.Media.FlowDirection)value;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetZIndex(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.ZIndex;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetZIndex(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.ZIndex = value;
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)
@@ -1115,6 +1375,22 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int GetDesiredSize(out AvnSize value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = AvnSize.FromAvalonia(_value.DesiredSize);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int GetFocusable(out int value)
     {
         value = default;
@@ -1177,6 +1453,254 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int GetCursor(out string? value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = global::Avalonia.Host.Com.AvnCursor.ToAbi(_value.Cursor);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetCursor(string? value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.Cursor = global::Avalonia.Host.Com.AvnCursor.FromAbi(value);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsKeyboardFocusWithin(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsKeyboardFocusWithin ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsFocused(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsFocused ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsHitTestVisible(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsHitTestVisible ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetIsHitTestVisible(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.IsHitTestVisible = value != 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsPointerOver(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsPointerOver ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsTabStop(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsTabStop ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetIsTabStop(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.IsTabStop = value != 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetIsEffectivelyEnabled(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsEffectivelyEnabled ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetTabIndex(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.TabIndex;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetTabIndex(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.TabIndex = value;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int InvalidateVisual()
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.InvalidateVisual();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UpdateLayout()
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.UpdateLayout();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int InvalidateMeasure()
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.InvalidateMeasure();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int InvalidateArrange()
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.InvalidateArrange();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int FocusWithNavigationMethodAndKeyModifiers(int method, int keyModifiers, out int value)
     {
         value = default;
@@ -1185,6 +1709,98 @@ public sealed partial class AvnWindow : IAvnWindow
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             value = _value.Focus((global::Avalonia.Input.NavigationMethod)method, (global::Avalonia.Input.KeyModifiers)keyModifiers) ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseAttachedToVisualTree(IAvnControlAttachedToVisualTreeHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.VisualTreeAttachmentEventArgs>((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.AttachedToVisualTree += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextAttachedToVisualTreeSubscriptionId);
+            _attachedToVisualTreeSubscriptions.Add(subscriptionId, (handler, () => eventSource.AttachedToVisualTree -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseAttachedToVisualTree(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_attachedToVisualTreeSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseDetachedFromVisualTree(IAvnControlDetachedFromVisualTreeHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.VisualTreeAttachmentEventArgs>((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.DetachedFromVisualTree += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextDetachedFromVisualTreeSubscriptionId);
+            _detachedFromVisualTreeSubscriptions.Add(subscriptionId, (handler, () => eventSource.DetachedFromVisualTree -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseDetachedFromVisualTree(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_detachedFromVisualTreeSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)
@@ -1320,6 +1936,52 @@ public sealed partial class AvnWindow : IAvnWindow
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             if (!_sizeChangedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseLayoutUpdated(IAvnControlLayoutUpdatedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.LayoutUpdated += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextLayoutUpdatedSubscriptionId);
+            _layoutUpdatedSubscriptions.Add(subscriptionId, (handler, () => eventSource.LayoutUpdated -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseLayoutUpdated(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_layoutUpdatedSubscriptions.Remove(subscriptionId, out var subscription))
                 return global::Avalonia.Host.HResults.E_INVALIDARG;
             subscription.Unsubscribe();
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
@@ -1519,6 +2181,54 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int AdviseTextInput(IAvnControlTextInputHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.TextInputEventArgs>((_, eventArgs) =>
+            {
+                var handled = eventArgs.Handled ? 1 : 0;
+                var hr = handler.Invoke(eventArgs.Text, ref handled);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                eventArgs.Handled = handled != 0;
+            });
+            eventSource.TextInput += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextTextInputSubscriptionId);
+            _textInputSubscriptions.Add(subscriptionId, (handler, () => eventSource.TextInput -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseTextInput(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_textInputSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int AdvisePointerEntered(IAvnControlPointerEnteredHandler? handler, out long subscriptionId)
     {
         subscriptionId = 0;
@@ -1611,6 +2321,196 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int AdvisePointerMoved(IAvnControlPointerMovedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.PointerEventArgs>((_, eventArgs) =>
+            {
+                var handled = eventArgs.Handled ? 1 : 0;
+                var hr = handler.Invoke((int)eventArgs.KeyModifiers, ref handled);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                eventArgs.Handled = handled != 0;
+            });
+            eventSource.PointerMoved += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextPointerMovedSubscriptionId);
+            _pointerMovedSubscriptions.Add(subscriptionId, (handler, () => eventSource.PointerMoved -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadvisePointerMoved(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_pointerMovedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdvisePointerPressed(IAvnControlPointerPressedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.PointerPressedEventArgs>((_, eventArgs) =>
+            {
+                var handled = eventArgs.Handled ? 1 : 0;
+                var hr = handler.Invoke(eventArgs.ClickCount, (int)eventArgs.KeyModifiers, ref handled);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                eventArgs.Handled = handled != 0;
+            });
+            eventSource.PointerPressed += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextPointerPressedSubscriptionId);
+            _pointerPressedSubscriptions.Add(subscriptionId, (handler, () => eventSource.PointerPressed -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadvisePointerPressed(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_pointerPressedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdvisePointerReleased(IAvnControlPointerReleasedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.PointerReleasedEventArgs>((_, eventArgs) =>
+            {
+                var handled = eventArgs.Handled ? 1 : 0;
+                var hr = handler.Invoke((int)eventArgs.InitialPressMouseButton, (int)eventArgs.KeyModifiers, ref handled);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+                eventArgs.Handled = handled != 0;
+            });
+            eventSource.PointerReleased += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextPointerReleasedSubscriptionId);
+            _pointerReleasedSubscriptions.Add(subscriptionId, (handler, () => eventSource.PointerReleased -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadvisePointerReleased(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_pointerReleasedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdvisePointerCaptureLost(IAvnControlPointerCaptureLostHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.PointerCaptureLostEventArgs>((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.PointerCaptureLost += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextPointerCaptureLostSubscriptionId);
+            _pointerCaptureLostSubscriptions.Add(subscriptionId, (handler, () => eventSource.PointerCaptureLost -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadvisePointerCaptureLost(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_pointerCaptureLostSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int AdvisePointerWheelChanged(IAvnControlPointerWheelChangedHandler? handler, out long subscriptionId)
     {
         subscriptionId = 0;
@@ -1692,6 +2592,98 @@ public sealed partial class AvnWindow : IAvnWindow
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             if (!_tappedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseRightTapped(IAvnControlRightTappedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.TappedEventArgs>((_, eventArgs) =>
+            {
+                var hr = handler.Invoke((int)eventArgs.KeyModifiers);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.RightTapped += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextRightTappedSubscriptionId);
+            _rightTappedSubscriptions.Add(subscriptionId, (handler, () => eventSource.RightTapped -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseRightTapped(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_rightTappedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseHolding(IAvnControlHoldingHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Input.HoldingRoutedEventArgs>((_, eventArgs) =>
+            {
+                var hr = handler.Invoke((int)eventArgs.HoldingState);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.Holding += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextHoldingSubscriptionId);
+            _holdingSubscriptions.Add(subscriptionId, (handler, () => eventSource.Holding -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseHolding(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_holdingSubscriptions.Remove(subscriptionId, out var subscription))
                 return global::Avalonia.Host.HResults.E_INVALIDARG;
             subscription.Unsubscribe();
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
@@ -2338,6 +3330,116 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int GetClientSize(out AvnSize value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = AvnSize.FromAvalonia(_value.ClientSize);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetFrameSize(out AvnOptionalSize value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = AvnOptionalSize.FromAvalonia(_value.FrameSize);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetTransparencyBackgroundFallback(out IAvnBrush? value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = AvnBrush.FromBrush(_value.TransparencyBackgroundFallback);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetTransparencyBackgroundFallback(IAvnBrush? value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.TransparencyBackgroundFallback = AvnBrush.ToBrush(value)!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetRequestedThemeVariant(out string? value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = global::Avalonia.Host.Com.AvnThemeVariant.ToAbi(_value.RequestedThemeVariant);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetRequestedThemeVariant(string? value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.RequestedThemeVariant = global::Avalonia.Host.Com.AvnThemeVariant.FromAbi(value);
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetRenderScaling(out double value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.RenderScaling;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int GetSizeToContent(out int value)
     {
         value = default;
@@ -2867,6 +3969,69 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int GetIsActive(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.IsActive ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetTopmost(out int value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.Topmost ? 1 : 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int SetTopmost(int value)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.Topmost = value != 0;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int GetDesktopScaling(out double value)
+    {
+        value = default;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            value = _value.DesktopScaling;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int Close()
     {
         try
@@ -2942,6 +4107,159 @@ public sealed partial class AvnWindow : IAvnWindow
         }
     }
 
+    public int Activate()
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            _value.Activate();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseOpened(IAvnWindowOpenedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.Opened += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextOpenedSubscriptionId);
+            _openedSubscriptions.Add(subscriptionId, (handler, () => eventSource.Opened -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseOpened(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_openedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseClosed(IAvnWindowClosedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.Closed += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextClosedSubscriptionId);
+            _closedSubscriptions.Add(subscriptionId, (handler, () => eventSource.Closed -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseClosed(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_closedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseScalingChanged(IAvnWindowScalingChangedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.ScalingChanged += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextScalingChangedSubscriptionId);
+            _scalingChangedSubscriptions.Add(subscriptionId, (handler, () => eventSource.ScalingChanged -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseScalingChanged(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_scalingChangedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int AdviseClosing(IAvnWindowClosingHandler? handler, out long subscriptionId)
     {
         subscriptionId = 0;
@@ -2979,6 +4297,144 @@ public sealed partial class AvnWindow : IAvnWindow
             using var call = _state.EnterCall();
             _value.VerifyAccess();
             if (!_closingSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseActivated(IAvnWindowActivatedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.Activated += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextActivatedSubscriptionId);
+            _activatedSubscriptions.Add(subscriptionId, (handler, () => eventSource.Activated -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseActivated(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_activatedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseDeactivated(IAvnWindowDeactivatedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler((_, eventArgs) =>
+            {
+                var hr = handler.Invoke();
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.Deactivated += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextDeactivatedSubscriptionId);
+            _deactivatedSubscriptions.Add(subscriptionId, (handler, () => eventSource.Deactivated -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseDeactivated(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_deactivatedSubscriptions.Remove(subscriptionId, out var subscription))
+                return global::Avalonia.Host.HResults.E_INVALIDARG;
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int AdviseResized(IAvnWindowResizedHandler? handler, out long subscriptionId)
+    {
+        subscriptionId = 0;
+        if (handler is null)
+            return global::Avalonia.Host.HResults.E_POINTER;
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            var eventSource = _value;
+            var callback = new global::System.EventHandler<Avalonia.Controls.WindowResizedEventArgs>((_, eventArgs) =>
+            {
+                var hr = handler.Invoke(AvnSize.FromAvalonia(eventArgs.ClientSize), (int)eventArgs.Reason);
+                if (hr < 0)
+                    global::System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hr);
+            });
+            eventSource.Resized += callback;
+            subscriptionId = global::System.Threading.Interlocked.Increment(ref _nextResizedSubscriptionId);
+            _resizedSubscriptions.Add(subscriptionId, (handler, () => eventSource.Resized -= callback));
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionAdded();
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int UnadviseResized(long subscriptionId)
+    {
+        try
+        {
+            using var call = _state.EnterCall();
+            _value.VerifyAccess();
+            if (!_resizedSubscriptions.Remove(subscriptionId, out var subscription))
                 return global::Avalonia.Host.HResults.E_INVALIDARG;
             subscription.Unsubscribe();
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
@@ -3028,6 +4484,18 @@ public sealed partial class AvnWindow : IAvnWindow
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _actualThemeVariantChangedSubscriptions.Clear();
+        foreach (var subscription in _attachedToVisualTreeSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _attachedToVisualTreeSubscriptions.Clear();
+        foreach (var subscription in _detachedFromVisualTreeSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _detachedFromVisualTreeSubscriptions.Clear();
         foreach (var subscription in _loadedSubscriptions.Values)
         {
             subscription.Unsubscribe();
@@ -3046,6 +4514,12 @@ public sealed partial class AvnWindow : IAvnWindow
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _sizeChangedSubscriptions.Clear();
+        foreach (var subscription in _layoutUpdatedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _layoutUpdatedSubscriptions.Clear();
         foreach (var subscription in _gotFocusSubscriptions.Values)
         {
             subscription.Unsubscribe();
@@ -3070,6 +4544,12 @@ public sealed partial class AvnWindow : IAvnWindow
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _keyUpSubscriptions.Clear();
+        foreach (var subscription in _textInputSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _textInputSubscriptions.Clear();
         foreach (var subscription in _pointerEnteredSubscriptions.Values)
         {
             subscription.Unsubscribe();
@@ -3082,6 +4562,30 @@ public sealed partial class AvnWindow : IAvnWindow
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _pointerExitedSubscriptions.Clear();
+        foreach (var subscription in _pointerMovedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _pointerMovedSubscriptions.Clear();
+        foreach (var subscription in _pointerPressedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _pointerPressedSubscriptions.Clear();
+        foreach (var subscription in _pointerReleasedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _pointerReleasedSubscriptions.Clear();
+        foreach (var subscription in _pointerCaptureLostSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _pointerCaptureLostSubscriptions.Clear();
         foreach (var subscription in _pointerWheelChangedSubscriptions.Values)
         {
             subscription.Unsubscribe();
@@ -3094,17 +4598,65 @@ public sealed partial class AvnWindow : IAvnWindow
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _tappedSubscriptions.Clear();
+        foreach (var subscription in _rightTappedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _rightTappedSubscriptions.Clear();
+        foreach (var subscription in _holdingSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _holdingSubscriptions.Clear();
         foreach (var subscription in _doubleTappedSubscriptions.Values)
         {
             subscription.Unsubscribe();
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _doubleTappedSubscriptions.Clear();
+        foreach (var subscription in _openedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _openedSubscriptions.Clear();
+        foreach (var subscription in _closedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _closedSubscriptions.Clear();
+        foreach (var subscription in _scalingChangedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _scalingChangedSubscriptions.Clear();
         foreach (var subscription in _closingSubscriptions.Values)
         {
             subscription.Unsubscribe();
             global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
         }
         _closingSubscriptions.Clear();
+        foreach (var subscription in _activatedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _activatedSubscriptions.Clear();
+        foreach (var subscription in _deactivatedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _deactivatedSubscriptions.Clear();
+        foreach (var subscription in _resizedSubscriptions.Values)
+        {
+            subscription.Unsubscribe();
+            global::Avalonia.Host.ProjectionDiagnostics.SubscriptionRemoved();
+        }
+        _resizedSubscriptions.Clear();
     }
 }

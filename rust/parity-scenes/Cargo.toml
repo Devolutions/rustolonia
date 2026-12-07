@@ -1,0 +1,18 @@
+[package]
+name = "parity-scenes"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Renders AXAML scenes on the .NET and Rust cores and dumps their visual trees and pixels for rust/parity-scenes.ps1"
+
+[dependencies]
+# Both cores; RUSTOLONIA_CORE picks one at run time.
+rustolonia = { path = "../rustolonia", features = ["rust-core"] }
+
+[build-dependencies]
+rustolonia-bindgen = { path = "../rustolonia-bindgen" }
+
+# Its own workspace: enabling `rust-core` here must not reach the Rustolonia
+# workspace, whose regular builds use the .NET core only.
+[workspace]

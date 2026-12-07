@@ -89,7 +89,9 @@ if (-not $IsWindows) {
     $env:CARGO_TARGET_DIR = $cargoTarget
 }
 
-cargo test --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml') --workspace
+# The workspace's default members: the .NET core path, without the opt-in
+# Rust core (rustolonia-core, rustolonia-host).
+cargo test --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
 Write-Host "$rid NativeAOT host: $hostFile"
 
 if ($RunExamples) {

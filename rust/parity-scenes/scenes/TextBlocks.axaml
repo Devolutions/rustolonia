@@ -1,0 +1,10 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="TextBlocks" Width="360" Height="260">
+  <StackPanel Margin="12" Spacing="6">
+    <TextBlock Text="Default text" />
+    <TextBlock Text="Large bold" FontSize="22" FontWeight="Bold" />
+    <TextBlock Text="Small italic" FontSize="11" FontStyle="Italic" />
+    <TextBlock Text="Right aligned" TextAlignment="Right" />
+    <TextBlock Text="A longer paragraph that has to wrap onto a second line inside this narrow window." TextWrapping="Wrap" />
+    <TextBlock Text="Coloured" Foreground="#C62828" />
+  </StackPanel>
+</Window>

@@ -24,6 +24,15 @@ public class BrushMarshallingEmitterTests
             typeof(Panel),
             typeof(TemplatedControl),
             typeof(TextBlock),
+            typeof(Avalonia.Controls.Documents.TextElement),
+            typeof(Avalonia.Controls.Documents.Inline),
+            typeof(Avalonia.Controls.Documents.Span),
+            typeof(Avalonia.Controls.Documents.Bold),
+            typeof(Avalonia.Controls.Documents.Italic),
+            typeof(Avalonia.Controls.Documents.Underline),
+            typeof(Avalonia.Controls.Documents.Run),
+            typeof(Avalonia.Controls.Documents.LineBreak),
+            typeof(Avalonia.Controls.Documents.InlineUIContainer),
         ],
         AvaloniaProjectionProfiles.ObjectModelKernel));
 

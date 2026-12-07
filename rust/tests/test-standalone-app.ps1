@@ -9,7 +9,7 @@ tarball, as if both were already released.
 Rehearses the crates.io + GitHub release experience before anything is
 published:
 
-1. `cargo package` the three crates and extract the .crate files, exactly as
+1. `cargo package` the crates and extract the .crate files, exactly as
    crates.io would serve them.
 2. Pack the locally published host into the release tarball with
    package-host.ps1, unless -TarballDirectory already has one.
@@ -104,11 +104,13 @@ $patchSection = ''
 if (-not $GitRepository) {
     $packageTarget = Join-Path $WorkDirectory 'package-target'
     cargo package --locked --allow-dirty --no-verify --manifest-path (Join-Path $rustDir 'Cargo.toml') `
-        -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia --target-dir $packageTarget
+        -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-host -p rustolonia --target-dir $packageTarget
 
     $cratesDir = Join-Path $WorkDirectory 'crates'
     New-Item -ItemType Directory -Force -Path $cratesDir | Out-Null
-    $patches = foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia-bindgen', 'rustolonia')) {
+    # rustolonia-core and rustolonia-host back the opt-in `rust-core` feature;
+    # the default (.NET core) app below does not build them.
+    $patches = foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia-bindgen', 'rustolonia-core', 'rustolonia-host', 'rustolonia')) {
         $crateFile = Join-Path $packageTarget 'package' "$crate-$version.crate"
         if (-not (Test-Path -LiteralPath $crateFile -PathType Leaf)) { throw "Packaged crate not found: $crateFile" }
         tar -xzf $crateFile -C $cratesDir

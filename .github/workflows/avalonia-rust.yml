@@ -118,7 +118,151 @@ jobs:
         working-directory: rust
         # Verify against the matching unpublished sys/macros sources, not a released
         # crate with the same version but an older API.
-        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+
+  # The opt-in Rust core (`rustolonia/rust-core`): rustolonia-core and the
+  # in-process rustolonia-host. Applications run on it here with both cores
+  # compiled in and RUSTOLONIA_CORE=rust, so the .NET host is never needed and
+  # these legs run in parallel with release-gate, which runs the same
+  # applications on the .NET core.
+  rust-core:
+    name: Rust core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-15]
+    env:
+      RUSTOLONIA_CORE: rust
+      RUSTOLONIA_NO_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Repair Rust shims (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$HOME/.cargo/bin"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | bash -s -- -y --default-toolchain none --no-modify-path --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Rust
+        shell: pwsh
+        run: |
+          rustup show
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Linux smoke-test display
+        if: runner.os == 'Linux'
+        run: sudo ./rust/use-ubuntu-mirror.sh && sudo apt-get update && sudo apt-get install --yes xvfb libxkbcommon-x11-0
+
+      - name: Test rustolonia-core and rustolonia-host
+        if: runner.os == 'Windows'
+        working-directory: rust
+        run: cargo test --locked -p rustolonia-core -p rustolonia-host
+
+      - name: Test rustolonia on the Rust core alone, without the .NET core
+        if: runner.os == 'Windows'
+        working-directory: rust
+        run: cargo test --locked -p rustolonia --no-default-features --features rust-core --lib
+
+      - name: Run the rustolonia and native AXAML tests on the Rust core
+        shell: pwsh
+        run: |
+          $display = if ($IsLinux) { @('xvfb-run', '-a') } else { @() }
+          $runs = @(
+            @('cargo', 'test', '--manifest-path', 'rust/Cargo.toml', '--locked', '-p', 'rustolonia', '--features', 'rust-core'),
+            @('cargo', 'test', '--manifest-path', 'rust/Cargo.toml', '--locked', '-p', 'axaml-native-fixture', '--features', 'rustolonia/rust-core', '--test', 'native', '--', '--ignored')
+          )
+          foreach ($run in $runs) {
+            $command = $display + $run
+            Write-Host "> $($command -join ' ')"
+            & $command[0] @($command | Select-Object -Skip 1)
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  # Both hosts through the ABI, member by member, then scene by scene (trees,
+  # layout and pixels): any finding the baselines do not list fails. Publishes
+  # its own .NET host so it runs in parallel with release-gate. The scene
+  # baseline is recorded on Windows, whose fonts both cores share. See
+  # rust/PARITY.md.
+  host-parity:
+    name: host parity (win-x64)
+    runs-on: windows-latest
+    env:
+      RestoreConfigFile: ${{ github.workspace }}/avalonia-src/NuGet.Config
+      RUSTOLONIA_NO_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Apply Avalonia source patches
+        shell: pwsh
+        run: ./avalonia-patches/apply-avalonia-patches.ps1 -AvaloniaRoot ./avalonia-src
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.201
+
+      - name: Set up Rust
+        shell: pwsh
+        run: |
+          rustup show
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore packages (retries on NuGet flakes)
+        shell: pwsh
+        run: |
+          $projects = @(
+            'projection/Avalonia.Projection.Tool/Avalonia.Projection.Tool.csproj',
+            'projection/Avalonia.ViewModelProjection.Tool/Avalonia.ViewModelProjection.Tool.csproj',
+            'avalonia-src/src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj'
+          )
+          $delays = @(15, 30, 60, 90, 120)
+          foreach ($project in $projects) {
+            $attempt = 0
+            while ($true) {
+              $attempt++
+              dotnet restore $project
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($attempt -gt $delays.Length) { throw "restore failed after $attempt attempts: $project" }
+              $delay = $delays[$attempt - 1]
+              Write-Host "restore of $project failed (attempt $attempt); retrying in ${delay}s"
+              Start-Sleep -Seconds $delay
+            }
+          }
+
+      # Publishing the .NET host runs Avalonia's resource and XAML tasks.
+      - name: Build Avalonia's build tasks
+        shell: pwsh
+        run: dotnet build avalonia-src/src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj -c Release --no-restore
+
+      - name: Compare the scenes of both hosts
+        shell: pwsh
+        run: |
+          ./rust/parity-scenes.ps1 -PublishHost -FailOnNew
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Compare both hosts member by member
+        shell: pwsh
+        run: |
+          $hostFile = (Resolve-Path 'rust/target/dotnet-win-x64/publish/Avalonia.Host/release_win-x64/rustolonia_host.dll').Path
+          ./rust/parity.ps1 -DotnetHost $hostFile -FailOn create-failed,not-implemented,fails,silent,unread,readback,default,effects,event,method,unprobed
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload the host comparison reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-parity-win-x64
+          path: |
+            rust/target/parity/report.*
+            rust/target/parity-scenes/report.*
+            rust/target/parity-scenes/*.png
+          if-no-files-found: ignore
 
   ubuntu-apt-mirror:
     name: Ubuntu 22.04 APT mirror

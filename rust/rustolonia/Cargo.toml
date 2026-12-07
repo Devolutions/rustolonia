@@ -32,19 +32,34 @@ name = "native_menu_host"
 path = "src/native_menu_host.rs"
 
 [features]
-default = ["dev-host-path"]
+default = ["dev-host-path", "dotnet-core"]
+# Cores: the implementations of the host ABI an application can run on.
+# Enable one or both; with both, `App::load_from_env` picks one at run time
+# (`RUSTOLONIA_CORE=rust|dotnet`, see `Core::select`). With neither, the
+# .NET core is used.
+#
+# Avalonia on .NET, compiled with NativeAOT: the prebuilt `rustolonia_host`
+# library, downloaded at build time and loaded at run time.
+dotnet-core = ["rustolonia-sys/dotnet-host"]
+# The Rust port of the Avalonia core (`rustolonia-core`), serving the same
+# host ABI in-process through `rustolonia-host`. Without `dotnet-core`, no
+# host is downloaded.
+rust-core = ["dep:rustolonia-host", "rustolonia-sys/in-process-host"]
 # See rustolonia-sys: never download the prebuilt host at build time.
 no-download = ["rustolonia-sys/no-download"]
 # See rustolonia-sys: remember the staged host directory as a runtime fallback.
 dev-host-path = ["rustolonia-sys/dev-host-path"]
-# Direct DRM/KMS display instead of X11 (Linux GNU targets only).
-linux-drm = ["rustolonia-sys/linux-drm"]
-# See rustolonia-sys: link the host statically instead of loading it.
-static-host = ["rustolonia-sys/static-host"]
+# Direct DRM/KMS display instead of X11 (Linux GNU targets, .NET core only).
+linux-drm = ["dotnet-core", "rustolonia-sys/linux-drm"]
+# See rustolonia-sys: link the .NET core statically instead of loading it.
+static-host = ["dotnet-core", "rustolonia-sys/static-host"]
+# With `rust-core`: present frames through the GPU (wgpu) instead of a CPU blit.
+gpu = ["rust-core", "rustolonia-host/gpu"]
 
 [dependencies]
 rustolonia-macros = { version = "=12.2.2", path = "../rustolonia-macros" }
 rustolonia-sys = { version = "=12.2.2", path = "../rustolonia-sys", default-features = false }
+rustolonia-host = { version = "=12.2.2", path = "../rustolonia-host", optional = true }
 chrono = { version = "0.4", default-features = false, optional = true }
 time = { version = "0.3", default-features = false, optional = true }
 rust_decimal = { version = "1", default-features = false, optional = true }

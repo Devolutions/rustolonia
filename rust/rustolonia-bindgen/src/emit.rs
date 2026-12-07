@@ -2357,16 +2357,19 @@ fn simple_name(full_name: &str) -> &str {
 }
 
 fn to_snake(name: &str) -> String {
+    // As the native header's names: an acronym is one word
+    // ("InlineUIContainer" is `inline_ui_container`).
+    let chars: Vec<char> = name.chars().collect();
     let mut out = String::new();
-    for (index, character) in name.chars().enumerate() {
-        if character.is_uppercase() {
-            if index > 0 {
-                out.push('_');
-            }
-            out.extend(character.to_lowercase());
-        } else {
-            out.push(character);
+    for (index, &character) in chars.iter().enumerate() {
+        if character.is_uppercase()
+            && index > 0
+            && (!chars[index - 1].is_uppercase()
+                || chars.get(index + 1).is_some_and(|next| next.is_lowercase()))
+        {
+            out.push('_');
         }
+        out.extend(character.to_lowercase());
     }
     out
 }

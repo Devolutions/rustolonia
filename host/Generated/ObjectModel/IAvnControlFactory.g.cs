@@ -23,6 +23,9 @@ public partial interface IAvnControlFactory
     int CreateAvaloniaObject(out IAvnAvaloniaObject? value);
 
     [PreserveSig]
+    int CreateBold(out IAvnBold? value);
+
+    [PreserveSig]
     int CreateBorder(out IAvnBorder? value);
 
     [PreserveSig]
@@ -122,6 +125,12 @@ public partial interface IAvnControlFactory
     int CreateImage(out IAvnImage? value);
 
     [PreserveSig]
+    int CreateInlineUIContainer(out IAvnInlineUIContainer? value);
+
+    [PreserveSig]
+    int CreateItalic(out IAvnItalic? value);
+
+    [PreserveSig]
     int CreateItemsControl(out IAvnItemsControl? value);
 
     [PreserveSig]
@@ -132,6 +141,9 @@ public partial interface IAvnControlFactory
 
     [PreserveSig]
     int CreateLine(out IAvnLine? value);
+
+    [PreserveSig]
+    int CreateLineBreak(out IAvnLineBreak? value);
 
     [PreserveSig]
     int CreateListBox(out IAvnListBox? value);
@@ -197,6 +209,9 @@ public partial interface IAvnControlFactory
     int CreateRepeatButton(out IAvnRepeatButton? value);
 
     [PreserveSig]
+    int CreateRun(out IAvnRun? value);
+
+    [PreserveSig]
     int CreateScrollViewer(out IAvnScrollViewer? value);
 
     [PreserveSig]
@@ -213,6 +228,9 @@ public partial interface IAvnControlFactory
 
     [PreserveSig]
     int CreateSlider(out IAvnSlider? value);
+
+    [PreserveSig]
+    int CreateSpan(out IAvnSpan? value);
 
     [PreserveSig]
     int CreateSplitButton(out IAvnSplitButton? value);
@@ -285,6 +303,9 @@ public partial interface IAvnControlFactory
 
     [PreserveSig]
     int CreateTreeViewItem(out IAvnTreeViewItem? value);
+
+    [PreserveSig]
+    int CreateUnderline(out IAvnUnderline? value);
 
     [PreserveSig]
     int CreateUniformGrid(out IAvnUniformGrid? value);
@@ -391,6 +412,21 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         {
             global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
             value = (IAvnAvaloniaObject)ProjectionRuntime.Wrap(new global::Avalonia.AvaloniaObject())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int CreateBold(out IAvnBold? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnBold)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.Bold())!;
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)
@@ -894,6 +930,36 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         }
     }
 
+    public int CreateInlineUIContainer(out IAvnInlineUIContainer? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnInlineUIContainer)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.InlineUIContainer())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int CreateItalic(out IAvnItalic? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnItalic)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.Italic())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int CreateItemsControl(out IAvnItemsControl? value)
     {
         value = null;
@@ -946,6 +1012,21 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         {
             global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
             value = (IAvnLine)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Shapes.Line())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int CreateLineBreak(out IAvnLineBreak? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnLineBreak)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.LineBreak())!;
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)
@@ -1269,6 +1350,21 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         }
     }
 
+    public int CreateRun(out IAvnRun? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnRun)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.Run())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
     public int CreateScrollViewer(out IAvnScrollViewer? value)
     {
         value = null;
@@ -1351,6 +1447,21 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         {
             global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
             value = (IAvnSlider)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Slider())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int CreateSpan(out IAvnSpan? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnSpan)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.Span())!;
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)
@@ -1711,6 +1822,21 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
         {
             global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
             value = (IAvnTreeViewItem)ProjectionRuntime.Wrap(new global::Avalonia.Controls.TreeViewItem())!;
+            return global::Avalonia.Host.HResults.S_OK;
+        }
+        catch (global::System.Exception e)
+        {
+            return global::System.Runtime.InteropServices.Marshal.GetHRForException(e);
+        }
+    }
+
+    public int CreateUnderline(out IAvnUnderline? value)
+    {
+        value = null;
+        try
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            value = (IAvnUnderline)ProjectionRuntime.Wrap(new global::Avalonia.Controls.Documents.Underline())!;
             return global::Avalonia.Host.HResults.S_OK;
         }
         catch (global::System.Exception e)

@@ -39,6 +39,7 @@ public static class ClrTypeExtractor
         foreach (var type in selected)
             types.Add(ProjectType(type, selected, projectedNames, policy, skipped));
         var attachedProperties = ExtractAttachedProperties(allTypes, projectedNames, policy, skipped);
+        ReportUnprojectedElements(allTypes, projectedNames, policy, skipped);
         var brushInterfaceName = BrushMarshalling.QualifiedInterfaceName(policy.ProjectionNamespace);
         var usesBrush = types.Any(type =>
             type.Properties.Any(property => property.Kind == MarshallingKind.Brush));
@@ -181,6 +182,68 @@ public static class ClrTypeExtractor
         return new Guid(guidBytes).ToString("D").ToUpperInvariant();
     }
 
+    /// <summary>
+    /// Reports every public element type (a <c>StyledElement</c>) that is not
+    /// projected, so that whole controls missing from the ABI show in the
+    /// gaps next to missing members.
+    /// </summary>
+    private static void ReportUnprojectedElements(
+        IReadOnlyCollection<Type> allTypes,
+        IReadOnlyDictionary<Type, string> projectedNames,
+        ProjectionPolicy policy,
+        List<SkippedMember> skipped)
+    {
+        foreach (var type in allTypes
+                     .Where(t => t.IsPublic && t.IsClass && !t.IsGenericTypeDefinition &&
+                                 !projectedNames.ContainsKey(t) && IsStyledElement(t))
+                     .OrderBy(t => t.FullName, StringComparer.Ordinal))
+        {
+            Skip(skipped, type, "(type)",
+                policy.ExcludeTypeNames.Contains(type.FullName, StringComparer.Ordinal)
+                    ? "Type excluded by projection policy"
+                    : "Type not projected");
+        }
+    }
+
+    private static bool IsStyledElement(Type type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.FullName == "Avalonia.StyledElement")
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a member that the policy leaves out is reported against
+    /// <paramref name="type"/>: members it declares itself, and members it
+    /// inherits from bases that are not projected, when no projected type
+    /// sits between them. A member of an unprojected base is then reported
+    /// once, on the first projected type that inherits it, instead of
+    /// silently missing from the gaps.
+    /// </summary>
+    private static bool ReportsMember(
+        Type type,
+        Type? declaringType,
+        IReadOnlyDictionary<Type, string> projectedNames)
+    {
+        if (declaringType is null)
+            return false;
+        if (declaringType == type)
+            return true;
+        if (declaringType == typeof(object) || projectedNames.ContainsKey(declaringType))
+            return false;
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (current == declaringType)
+                return true;
+            if (projectedNames.ContainsKey(current))
+                return false;
+        }
+        return false;
+    }
+
     private static ProjectedType ProjectType(
         Type type,
         IReadOnlyCollection<Type> selected,
@@ -197,7 +260,7 @@ public static class ClrTypeExtractor
         {
             if (!policy.Includes(type, property))
             {
-                if (property.DeclaringType == type)
+                if (ReportsMember(type, property.DeclaringType, projectedNames))
                     Skip(skipped, type, property.Name,
                         policy.TryGetByDesignReason(property.Name, out var byDesign)
                             ? $"By design: {byDesign}"
@@ -251,7 +314,7 @@ public static class ClrTypeExtractor
         {
             if (!policy.Includes(type, @event))
             {
-                if (@event.DeclaringType == type)
+                if (ReportsMember(type, @event.DeclaringType, projectedNames))
                     Skip(skipped, type, @event.Name,
                         policy.TryGetByDesignReason(@event.Name, out var byDesign)
                             ? $"By design: {byDesign}"
@@ -456,7 +519,7 @@ public static class ClrTypeExtractor
         {
             if (!policy.Includes(type, method))
             {
-                if (method.DeclaringType == type)
+                if (ReportsMember(type, method.DeclaringType, projectedNames))
                     Skip(skipped, type, FormatMethod(method),
                         policy.TryGetByDesignReason(method.Name, out var byDesign)
                             ? $"By design: {byDesign}"

@@ -69,6 +69,11 @@ switch ($Command) {
         if ($actualSkia -ne [string]$config['skiaCommit']) {
             throw "Skia submodule commit $actualSkia does not match pinned $($config['skiaCommit'])."
         }
+        # Source fixes for the pinned Skia, such as building with current clang.
+        foreach ($patch in @(Get-ChildItem -LiteralPath (Join-Path $skiaConfigDir 'patches' 'skia') -Filter '*.patch' | Sort-Object Name -CaseSensitive)) {
+            Invoke-Checked -FilePath 'git' -Arguments @('apply', '--check', $patch.FullName) -WorkingDirectory $skiaDir
+            Invoke-Checked -FilePath 'git' -Arguments @('apply', $patch.FullName) -WorkingDirectory $skiaDir
+        }
         $py = if ($IsWindows) { 'python' } else { 'python3' }
         Invoke-Checked -FilePath $py -Arguments @('tools/git-sync-deps') -WorkingDirectory $skiaDir
     }
@@ -78,6 +83,13 @@ switch ($Command) {
         New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
         $buildDirAbs = (Resolve-Path -LiteralPath $buildDir).Path
         $argsText = (Get-Content -LiteralPath (Join-Path $skiaConfigDir 'args.win.gn') -Raw -Encoding utf8).Replace('target_cpu = "x64"', "target_cpu = `"$Arch`"").Replace("`r`n", "`n")
+        if ($env:LLVM_HOME) {
+            $argsText = $argsText.Replace('clang_win = "C:/Program Files/LLVM"', "clang_win = `"$($env:LLVM_HOME.Replace('\', '/'))`"")
+        }
+        $clangWin = [regex]::Match($argsText, 'clang_win = "([^"]+)"').Groups[1].Value
+        if (-not (Test-Path -LiteralPath (Join-Path $clangWin 'bin' 'clang-cl.exe') -PathType Leaf)) {
+            throw "clang-cl.exe not found under $clangWin; install LLVM or set LLVM_HOME."
+        }
         [System.IO.File]::WriteAllText((Join-Path $buildDirAbs 'args.gn'), $argsText, [System.Text.Encoding]::ASCII)
         Invoke-Checked -FilePath 'gn' -Arguments @('gen', $buildDirAbs) -WorkingDirectory $skiaDir
         Invoke-Checked -FilePath 'autoninja' -Arguments @('-C', $buildDirAbs, 'skia', 'SkiaSharp') -WorkingDirectory $skiaDir

@@ -78,12 +78,14 @@ jobs:
           $depot | Out-File -FilePath $env:GITHUB_PATH -Append
           $env:PATH = "$depot;$env:PATH"
           & "$depot/update_depot_tools.bat"
-      - name: Fetch source and dependencies
+      # The DEPS hooks download the Chromium clang pinned with this ANGLE
+      # revision; args.win.gn builds with it (is_clang) for both architectures.
+      - name: Fetch source, dependencies and clang
         shell: pwsh
         run: |
           Enter-VsDevShell ${{ matrix.arch }}
           ./rust/static-deps/angle/build-angle.ps1 prepare -Arch ${{ matrix.arch }}
-      - name: Build complete static libraries
+      - name: Build complete static libraries with clang-cl
         shell: pwsh
         run: |
           Enter-VsDevShell ${{ matrix.arch }}
@@ -91,6 +93,7 @@ jobs:
       - name: Check architecture and collect libraries and licenses
         shell: pwsh
         run: ./rust/static-deps/angle/build-angle.ps1 collect -Arch ${{ matrix.arch }}
+      # Links the clang-built archives with MSVC, as the host does.
       - name: Link static ANGLE smoke test
         shell: pwsh
         run: |

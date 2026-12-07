@@ -46,8 +46,48 @@ Avalonia.Controls.ComboBox.UpdateSelectionFromEvent(Control, RoutedEventArgs): B
 Avalonia.Controls.ContentControl.Presenter: By design: template-part presenters are internal layout plumbing
 Avalonia.Controls.ContextMenu.Open(): By design: overrides the projected base slot
 Avalonia.Controls.ContextMenu.Close(): By design: the suppressed override of the base Close slot
+Avalonia.Controls.Control.Clip: Not included by projection policy
+Avalonia.Controls.Control.OpacityMask: Not included by projection policy
+Avalonia.Controls.Control.CacheMode: Not included by projection policy
+Avalonia.Controls.Control.Effect: Not included by projection policy
+Avalonia.Controls.Control.BackdropEffect: Not included by projection policy
+Avalonia.Controls.Control.BackdropEffectBoundsSource: Not included by projection policy
+Avalonia.Controls.Control.BackdropEffectCache: Not included by projection policy
+Avalonia.Controls.Control.HasMirrorTransform: Not included by projection policy
 Avalonia.Controls.Control.FocusAdorner: By design: adorner plumbing is owned by the host
 Avalonia.Controls.Control.DataTemplates: By design: the default-template list is owned by the host
+Avalonia.Controls.Control.IsMeasureValid: Not included by projection policy
+Avalonia.Controls.Control.IsArrangeValid: Not included by projection policy
+Avalonia.Controls.Control.UseLayoutRounding: Not included by projection policy
+Avalonia.Controls.Control.KeyBindings: Not included by projection policy
+Avalonia.Controls.Control.GestureRecognizers: Not included by projection policy
+Avalonia.Controls.Control.EffectiveViewportChanged: Not included by projection policy
+Avalonia.Controls.Control.GettingFocus: Not included by projection policy
+Avalonia.Controls.Control.LosingFocus: Not included by projection policy
+Avalonia.Controls.Control.TextInputMethodClientRequested: Not included by projection policy
+Avalonia.Controls.Control.ContextRequested: Not included by projection policy
+Avalonia.Controls.Control.ContextCanceled: Not included by projection policy
+Avalonia.Controls.Control.Pinch: Not included by projection policy
+Avalonia.Controls.Control.PinchEnded: Not included by projection policy
+Avalonia.Controls.Control.PullGesture: Not included by projection policy
+Avalonia.Controls.Control.PullGestureEnded: Not included by projection policy
+Avalonia.Controls.Control.ScrollGesture: Not included by projection policy
+Avalonia.Controls.Control.ScrollGestureInertiaStarting: Not included by projection policy
+Avalonia.Controls.Control.ScrollGestureEnded: Not included by projection policy
+Avalonia.Controls.Control.PointerTouchPadGestureMagnify: Not included by projection policy
+Avalonia.Controls.Control.PointerTouchPadGestureRotate: Not included by projection policy
+Avalonia.Controls.Control.SwipeGesture: Not included by projection policy
+Avalonia.Controls.Control.SwipeGestureEnded: Not included by projection policy
+Avalonia.Controls.Control.PointerTouchPadGestureSwipe: Not included by projection policy
+Avalonia.Controls.Control.Render(DrawingContext): By design: custom drawing is not part of the projected model
+Avalonia.Controls.Control.ApplyTemplate(): By design: control-template plumbing is owned by the host
+Avalonia.Controls.Control.Measure(Size): Not included by projection policy
+Avalonia.Controls.Control.Arrange(Rect): Not included by projection policy
+Avalonia.Controls.Control.AddHandler(RoutedEvent, Delegate, RoutingStrategies, Boolean): Not included by projection policy
+Avalonia.Controls.Control.AddHandler(RoutedEvent`1, EventHandler`1, RoutingStrategies, Boolean): Not included by projection policy
+Avalonia.Controls.Control.RemoveHandler(RoutedEvent, Delegate): Not included by projection policy
+Avalonia.Controls.Control.RemoveHandler(RoutedEvent`1, EventHandler`1): Not included by projection policy
+Avalonia.Controls.Control.RaiseEvent(RoutedEventArgs): Not included by projection policy
 Avalonia.Controls.Expander.ContentTransition: By design: transitions are animation internals owned by the host
 Avalonia.Controls.Flyout.FlyoutPresenterClasses: By design: styling is owned by the host
 Avalonia.Controls.Flyout.FlyoutPresenterTheme: By design: styling is owned by the host
@@ -126,8 +166,6 @@ Avalonia.Controls.TableViewColumn.CellTemplate: By design: per-column templates 
 Avalonia.Controls.TableViewColumn.Binding: By design: bindings are not projected; use the imperative surface
 Avalonia.Controls.TableViewColumn.TableView: By design: the owning table is owned by the host
 Avalonia.Controls.TextBlock.TextLayout: By design: the text layout engine is not part of the projected model
-Avalonia.Controls.TextBlock.TextDecorations: By design: the text decoration model is not part of the projected surface
-Avalonia.Controls.TextBlock.Inlines: By design: the inline text object model is not part of the projected model
 Avalonia.Controls.TextBlock.Render(DrawingContext): By design: custom drawing is not part of the projected model
 Avalonia.Controls.TextBox.Watermark: By design: obsolete alias of PlaceholderText
 Avalonia.Controls.TextBox.UseFloatingWatermark: By design: obsolete alias of UseFloatingPlaceholder
@@ -141,10 +179,32 @@ Avalonia.Controls.TrayIcon.NativeMenuExporter: By design: internal exporter plum
 Avalonia.Controls.TrayIcon.Dispose(): By design: lifetime is owned by the host
 Avalonia.Controls.TreeView.GetRealizedTreeContainers(): By design: realized-container enumeration is owned by the host
 Avalonia.Controls.TreeView.UpdateSelectionFromEvent(Control, RoutedEventArgs): By design: initialization and internal plumbing is owned by the host
+Avalonia.Controls.Window.UseOverlayPopups: Not included by projection policy
+Avalonia.Controls.Window.NativePopupShowRequested: Not included by projection policy
+Avalonia.Controls.Window.TransparencyLevelHint: Not included by projection policy
+Avalonia.Controls.Window.ActualTransparencyLevel: Not included by projection policy
+Avalonia.Controls.Window.PlatformImpl: By design: the platform implementation is not ABI surface
+Avalonia.Controls.Window.RendererDiagnostics: Not included by projection policy
+Avalonia.Controls.Window.StorageProvider: Not included by projection policy
+Avalonia.Controls.Window.InsetsManager: Not included by projection policy
+Avalonia.Controls.Window.InputPane: Not included by projection policy
+Avalonia.Controls.Window.Launcher: Not included by projection policy
+Avalonia.Controls.Window.Clipboard: Not included by projection policy
+Avalonia.Controls.Window.FocusManager: Not included by projection policy
+Avalonia.Controls.Window.OpenedPopups: By design: popup enumeration is owned by the host
 Avalonia.Controls.Window.PlatformImpl: By design: the platform implementation is not ABI surface
 Avalonia.Controls.Window.OwnedWindows: By design: window enumeration is owned by the host
 Avalonia.Controls.Window.WindowDecorationsTheme: By design: theming is owned by the host
 Avalonia.Controls.Window.SystemDecorations: By design: decorations are owned by the platform chrome
+Avalonia.Controls.Window.PlatformImpl: By design: the platform implementation is not ABI surface
+Avalonia.Controls.Window.Screens: Not included by projection policy
+Avalonia.Controls.Window.Owner: Not included by projection policy
+Avalonia.Controls.Window.BackRequested: Not included by projection policy
+Avalonia.Controls.Window.PositionChanged: Not included by projection policy
+Avalonia.Controls.Window.TryGetPlatformHandle(): Not included by projection policy
+Avalonia.Controls.Window.TryGetClipboard(ClipboardType): Not included by projection policy
+Avalonia.Controls.Window.RequestPlatformInhibition(PlatformInhibitionType, String): Not included by projection policy
+Avalonia.Controls.Window.RequestAnimationFrame(Action`1): Not included by projection policy
 Avalonia.Controls.Window.BeginMoveDrag(PointerPressedEventArgs): By design: drag needs the pointer-event payload shape
 Avalonia.Controls.Window.BeginResizeDrag(WindowEdge, PointerPressedEventArgs): By design: drag needs the pointer-event payload shape
 Avalonia.Controls.Window.ShowDialog(Window): By design: the modal completion needs the dialog-owner lifetime the projected Show overloads do not carry
@@ -153,7 +213,71 @@ Avalonia.StyledElement.Styles: By design: the style system is not projected; use
 Avalonia.StyledElement.StyleKey: By design: styling is owned by the host
 Avalonia.StyledElement.Resources: By design: the resource dictionary is not part of the projected model
 Avalonia.StyledElement.Theme: By design: control themes are styling owned by the host
+Avalonia.StyledElement.Transitions: Not included by projection policy
 Avalonia.StyledElement.BeginInit(): By design: initialization and internal plumbing is owned by the host
 Avalonia.StyledElement.EndInit(): By design: initialization and internal plumbing is owned by the host
 Avalonia.StyledElement.ApplyStyling(): By design: styling is owned by the host
 Avalonia.StyledElement.TryGetResource(Object, ThemeVariant, Object&): By design: the resource dictionary is not part of the projected model
+Avalonia.Controls.CarouselPage.(type): Type not projected
+Avalonia.Controls.Chrome.WindowDrawnDecorations.(type): Type not projected
+Avalonia.Controls.Chrome.WindowDrawnDecorationsContent.(type): Type not projected
+Avalonia.Controls.ContentPage.(type): Type not projected
+Avalonia.Controls.DataValidationErrors.(type): Type not projected
+Avalonia.Controls.DatePickerPresenter.(type): Type not projected
+Avalonia.Controls.DrawerPage.(type): Type not projected
+Avalonia.Controls.Embedding.EmbeddableControlRoot.(type): Type not projected
+Avalonia.Controls.ExperimentalAcrylicBorder.(type): Type not projected
+Avalonia.Controls.FlyoutPresenter.(type): Type not projected
+Avalonia.Controls.InputPaneAwareDecorator.(type): Type not projected
+Avalonia.Controls.MenuFlyoutPresenter.(type): Type not projected
+Avalonia.Controls.MultiPage.(type): Type not projected
+Avalonia.Controls.NativeControlHost.(type): Type not projected
+Avalonia.Controls.NativeMenuBar.(type): Type not projected
+Avalonia.Controls.NavigationPage.(type): Type not projected
+Avalonia.Controls.Page.(type): Type not projected
+Avalonia.Controls.PageNavigationHost.(type): Type not projected
+Avalonia.Controls.Presenters.ContentPresenter.(type): Type not projected
+Avalonia.Controls.Presenters.ItemsPresenter.(type): Type not projected
+Avalonia.Controls.Presenters.ScrollContentPresenter.(type): Type not projected
+Avalonia.Controls.Presenters.TableViewCellsPresenter.(type): Type not projected
+Avalonia.Controls.Presenters.TableViewColumnHeadersPresenter.(type): Type not projected
+Avalonia.Controls.Presenters.TextPresenter.(type): Type not projected
+Avalonia.Controls.Primitives.AdornerLayer.(type): Type not projected
+Avalonia.Controls.Primitives.CalendarButton.(type): Type not projected
+Avalonia.Controls.Primitives.CalendarDayButton.(type): Type not projected
+Avalonia.Controls.Primitives.CalendarItem.(type): Type not projected
+Avalonia.Controls.Primitives.DateTimePickerPanel.(type): Type not projected
+Avalonia.Controls.Primitives.OverlayLayer.(type): Type not projected
+Avalonia.Controls.Primitives.OverlayPopupHost.(type): Type not projected
+Avalonia.Controls.Primitives.PickerPresenterBase.(type): Type not projected
+Avalonia.Controls.Primitives.PopupRoot.(type): Type not projected
+Avalonia.Controls.Primitives.ScrollBar.(type): Type not projected
+Avalonia.Controls.Primitives.TabStrip.(type): Type not projected
+Avalonia.Controls.Primitives.TabStripItem.(type): Type not projected
+Avalonia.Controls.Primitives.TextSelectionHandle.(type): Type not projected
+Avalonia.Controls.Primitives.TextSelectorLayer.(type): Type not projected
+Avalonia.Controls.Primitives.Track.(type): Type not projected
+Avalonia.Controls.Primitives.VisualLayerManager.(type): Type not projected
+Avalonia.Controls.RefreshVisualizer.(type): Type not projected
+Avalonia.Controls.ReversibleStackPanel.(type): Type not projected
+Avalonia.Controls.SelectingMultiPage.(type): Type not projected
+Avalonia.Controls.TabbedPage.(type): Type not projected
+Avalonia.Controls.TableViewColumnHeader.(type): Type not projected
+Avalonia.Controls.TickBar.(type): Type not projected
+Avalonia.Controls.TimePickerPresenter.(type): Type not projected
+Avalonia.Controls.TopLevel.(type): Type not projected
+Avalonia.Controls.VirtualizingCarouselPanel.(type): Type not projected
+Avalonia.Controls.VirtualizingPanel.(type): Type not projected
+Avalonia.Controls.VirtualizingStackPanel.(type): Type not projected
+Avalonia.Controls.WindowBase.(type): Type not projected
+Avalonia.Input.GestureRecognizers.GestureRecognizer.(type): Type not projected
+Avalonia.Input.GestureRecognizers.ScrollGestureRecognizer.(type): Type not projected
+Avalonia.Input.GestureRecognizers.SwipeGestureRecognizer.(type): Type not projected
+Avalonia.Input.InputElement.(type): Type not projected
+Avalonia.Input.PinchGestureRecognizer.(type): Type not projected
+Avalonia.Input.PullGestureRecognizer.(type): Type not projected
+Avalonia.Interactivity.Interactive.(type): Type not projected
+Avalonia.Layout.Layoutable.(type): Type not projected
+Avalonia.Media.BitmapCache.(type): Type not projected
+Avalonia.Media.CacheMode.(type): Type not projected
+Avalonia.Visual.(type): Type not projected

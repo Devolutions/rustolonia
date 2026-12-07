@@ -32,6 +32,15 @@ public class ComSourceEmitterTests
         typeof(Window),
         typeof(StackPanel),
         typeof(TextBlock),
+        typeof(Avalonia.Controls.Documents.TextElement),
+        typeof(Avalonia.Controls.Documents.Inline),
+        typeof(Avalonia.Controls.Documents.Span),
+        typeof(Avalonia.Controls.Documents.Bold),
+        typeof(Avalonia.Controls.Documents.Italic),
+        typeof(Avalonia.Controls.Documents.Underline),
+        typeof(Avalonia.Controls.Documents.Run),
+        typeof(Avalonia.Controls.Documents.LineBreak),
+        typeof(Avalonia.Controls.Documents.InlineUIContainer),
         typeof(AccessText),
         typeof(Avalonia.Automation.AutomationProperties),
         typeof(Image),
@@ -618,7 +627,11 @@ public class ComSourceEmitterTests
     [Fact]
     public void Checked_in_ir_and_host_sources_match_generator()
     {
-        var ir = ClrTypeExtractor.Extract(KernelTypes, AvaloniaProjectionProfiles.ObjectModelKernel);
+        // The tool reads every exported type, so that unprojected elements
+        // are reported in the gaps too.
+        var sourceTypes = typeof(AvaloniaObject).Assembly.GetExportedTypes()
+            .Concat(typeof(Control).Assembly.GetExportedTypes());
+        var ir = ClrTypeExtractor.Extract(sourceTypes, AvaloniaProjectionProfiles.ObjectModelKernel);
         var root = FindRepositoryRoot();
 
         Assert.Equal(

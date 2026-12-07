@@ -12,6 +12,11 @@ fn main() {
         .unwrap_or_else(|error| panic!("failed to read {}: {error}", header.display()));
     let abi_fingerprint = host::sha256_hex(&bytes);
     println!("cargo:rustc-env=RUSTOLONIA_ABI_FINGERPRINT={abi_fingerprint}");
+    // Dependents' build scripts read it as DEP_RUSTOLONIA_HOST_ABI_HEADER: the
+    // Rust host generates its side of the ABI from the same header.
+    let manifest_dir =
+        PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    println!("cargo:abi_header={}", manifest_dir.join(&header).display());
 
     let target = env::var("TARGET").expect("TARGET");
     let linux_drm = env::var_os("CARGO_FEATURE_LINUX_DRM").is_some();
@@ -34,6 +39,9 @@ fn main() {
         host_dir: env_var("RUSTOLONIA_HOST_DIR").map(PathBuf::from),
         skip_download: env::var_os("DOCS_RS").is_some()
             || env::var_os("CARGO_FEATURE_NO_DOWNLOAD").is_some()
+            // Only the in-process Rust host is used.
+            || (env::var_os("CARGO_FEATURE_IN_PROCESS_HOST").is_some()
+                && env::var_os("CARGO_FEATURE_DOTNET_HOST").is_none())
             || env_var("RUSTOLONIA_NO_DOWNLOAD").is_some_and(|value| is_truthy(&value)),
         offline: env_var("CARGO_NET_OFFLINE").is_some_and(|value| is_truthy(&value)),
         cache_root: cache_root(),

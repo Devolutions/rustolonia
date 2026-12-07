@@ -1009,6 +1009,20 @@ impl AppContext {
             .set_application_resource(&key, *abi_value)?)
     }
 
+    /// The laid-out visual tree of `window` as JSON, in the same shape on
+    /// both cores (see `rustolonia_sys::IAvnApplication::describe_visual_tree`).
+    /// For comparing the cores (rust/PARITY.md). UI thread only.
+    pub fn describe_visual_tree(&self, window: &crate::Window) -> Result<String> {
+        Ok(self.application.describe_visual_tree(&window.raw)?)
+    }
+
+    /// Renders `window` at scale 1, without a caret, to a PNG at `path`. For
+    /// comparing the cores (rust/PARITY.md). UI thread only.
+    pub fn capture_window(&self, window: &crate::Window, path: &std::path::Path) -> Result<()> {
+        let path: Vec<u16> = path.to_string_lossy().encode_utf16().collect();
+        Ok(self.application.capture_window(&window.raw, &path)?)
+    }
+
     /// Removes an entry previously set in `Application.Current.Resources`. UI thread only.
     pub fn remove_resource(&self, key: impl AsRef<str>) -> Result<()> {
         self.set_resource(key, crate::Variant::None)
@@ -1142,15 +1156,149 @@ pub fn discover_host_path() -> Result<PathBuf> {
     find_host(&dirs).map_err(Error::Load)
 }
 
-impl App {
-    /// Loads the native Avalonia host discovered by [`discover_host_path`]:
-    /// `RUSTOLONIA_HOST_LIB` if set, otherwise the platform host library next
-    /// to this executable.
+/// Environment variable naming the [`Core`] that [`App::load_from_env`] runs
+/// on when both are compiled in: `rust` or `dotnet` (ignoring case).
+pub const CORE_ENV_VAR: &str = "RUSTOLONIA_CORE";
+
+/// An implementation of the host ABI. Both serve the same COM interfaces, so
+/// an application behaves the same on either; the crate features
+/// `dotnet-core` and `rust-core` choose which are compiled in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Core {
+    /// Avalonia on .NET, compiled with NativeAOT: the `rustolonia_host`
+    /// library (feature `dotnet-core`, on by default).
+    Dotnet,
+    /// The Rust port of the Avalonia core, served in-process by
+    /// `rustolonia-host` (feature `rust-core`).
+    Rust,
+}
+
+impl Core {
+    /// Every core, in order of preference when both are compiled in and
+    /// nothing selects one: the .NET core is the default.
+    pub const ALL: [Core; 2] = [Core::Dotnet, Core::Rust];
+
+    /// Whether this core is compiled in. The .NET core is when the
+    /// `dotnet-core` feature is on or `rust-core` is off; in browser builds
+    /// only one core can be linked, and `rust-core` takes it.
+    pub const fn is_available(self) -> bool {
+        match self {
+            Core::Dotnet => {
+                cfg!(any(feature = "dotnet-core", not(feature = "rust-core")))
+                    && !cfg!(all(target_os = "emscripten", feature = "rust-core"))
+            }
+            Core::Rust => cfg!(feature = "rust-core"),
+        }
+    }
+
+    /// The cores compiled in, in order of preference.
+    pub fn available() -> impl Iterator<Item = Core> {
+        Core::ALL.into_iter().filter(|core| core.is_available())
+    }
+
+    /// The name [`CORE_ENV_VAR`] takes for this core.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Core::Dotnet => "dotnet",
+            Core::Rust => "rust",
+        }
+    }
+
+    const fn feature(self) -> &'static str {
+        match self {
+            Core::Dotnet => "dotnet-core",
+            Core::Rust => "rust-core",
+        }
+    }
+
+    /// The core [`App::load_from_env`] runs on:
     ///
-    /// In browser builds (`wasm32-unknown-emscripten`) and with the
-    /// `static-host` feature the host is statically linked into the app, so
-    /// no discovery takes place.
+    /// 1. the one [`CORE_ENV_VAR`] (`RUSTOLONIA_CORE`) names, if set to a
+    ///    non-empty value; an unknown name or a core that is not compiled in
+    ///    is an error;
+    /// 2. the only core compiled in;
+    /// 3. with both, the .NET core.
+    pub fn select() -> Result<Core> {
+        Self::select_from(std::env::var(CORE_ENV_VAR).ok().as_deref())
+    }
+
+    fn select_from(requested: Option<&str>) -> Result<Core> {
+        if let Some(name) = requested.map(str::trim).filter(|name| !name.is_empty()) {
+            let core = name.parse::<Core>()?;
+            if !core.is_available() {
+                return Err(Error::Load(format!(
+                    "{CORE_ENV_VAR}={name} selects the {core} core, which is not compiled in \
+                     (enable the rustolonia `{}` feature)",
+                    core.feature()
+                )));
+            }
+            return Ok(core);
+        }
+        Ok(Core::available().next().unwrap_or(Core::Dotnet))
+    }
+}
+
+impl fmt::Display for Core {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Core::Dotnet => ".NET",
+            Core::Rust => "Rust",
+        })
+    }
+}
+
+impl std::str::FromStr for Core {
+    type Err = Error;
+
+    /// `rust`, or `dotnet` (also `.net` and `net`), ignoring case.
+    fn from_str(value: &str) -> Result<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "rust" => Ok(Core::Rust),
+            "dotnet" | ".net" | "net" => Ok(Core::Dotnet),
+            _ => Err(Error::Load(format!(
+                "unknown core '{value}' in {CORE_ENV_VAR} (expected 'rust' or 'dotnet')"
+            ))),
+        }
+    }
+}
+
+impl App {
+    /// Loads the host for the core [`Core::select`] picks: with the `rust-core`
+    /// feature alone the in-process Rust host, with `dotnet-core` alone (the
+    /// default) the native .NET host, and with both the one
+    /// `RUSTOLONIA_CORE` names, the .NET host when it is unset. See
+    /// [`App::load_core`].
     pub fn load_from_env() -> Result<Self> {
+        Self::load_core(Core::select()?)
+    }
+
+    /// Loads the host for `core`, which must be compiled in
+    /// ([`Core::is_available`]).
+    ///
+    /// The .NET core is the native host discovered by
+    /// [`discover_host_path`]: `RUSTOLONIA_HOST_LIB` if set, otherwise the
+    /// platform host library next to this executable. In browser builds
+    /// (`wasm32-unknown-emscripten`) and with the `static-host` feature it is
+    /// statically linked into the app, so no discovery takes place.
+    ///
+    /// The Rust core is the in-process Rust host ([`App::load_rust_host`]).
+    pub fn load_core(core: Core) -> Result<Self> {
+        if !core.is_available() {
+            return Err(Error::Load(format!(
+                "the {core} core is not compiled in (enable the rustolonia `{}` feature)",
+                core.feature()
+            )));
+        }
+        match core {
+            #[cfg(feature = "rust-core")]
+            Core::Rust => Self::load_rust_host(),
+            #[cfg(not(feature = "rust-core"))]
+            Core::Rust => unreachable!("checked by is_available"),
+            Core::Dotnet => Self::load_dotnet_host(),
+        }
+    }
+
+    fn load_dotnet_host() -> Result<Self> {
         #[cfg(target_os = "emscripten")]
         return Self::load(Path::new(""));
         #[cfg(not(target_os = "emscripten"))]
@@ -1159,6 +1307,15 @@ impl App {
         } else {
             Self::load(discover_host_path()?)
         }
+    }
+
+    /// Connects to the in-process Rust host (`rustolonia-host`), which serves
+    /// the host ABI on top of `rustolonia-core` without the managed runtime.
+    #[cfg(feature = "rust-core")]
+    pub fn load_rust_host() -> Result<Self> {
+        // SAFETY: the Rust host's exports are static functions with the
+        // declared ABI and live for the whole process.
+        unsafe { Self::from_in_process(rustolonia_host::exports()) }
     }
 
     /// Binds the host linked into this binary by the `static-host` feature.
@@ -1835,5 +1992,37 @@ mod host_discovery_tests {
         std::fs::remove_dir_all(&root).ok();
         assert_eq!(from_build, Ok(build_dir.join(HOST_FILE_NAME)));
         assert_eq!(from_exe, Ok(exe_dir.join(HOST_FILE_NAME)));
+    }
+}
+
+#[cfg(test)]
+mod core_tests {
+    use super::Core;
+
+    #[test]
+    fn names_parse_ignoring_case() {
+        assert_eq!("Rust".parse::<Core>().unwrap(), Core::Rust);
+        assert_eq!(" DOTNET ".parse::<Core>().unwrap(), Core::Dotnet);
+        assert_eq!(".NET".parse::<Core>().unwrap(), Core::Dotnet);
+        assert!("mono".parse::<Core>().is_err());
+        for core in Core::ALL {
+            assert_eq!(core.name().parse::<Core>().unwrap(), core);
+        }
+    }
+
+    #[test]
+    fn selection_follows_the_compiled_cores() {
+        let dotnet = Core::Dotnet.is_available();
+        let rust = Core::Rust.is_available();
+        assert!(dotnet || rust, "a core is always compiled in");
+        let unset = Core::select_from(None).unwrap();
+        let empty = Core::select_from(Some(" ")).unwrap();
+        let expected = if dotnet { Core::Dotnet } else { Core::Rust };
+        assert_eq!((unset, empty), (expected, expected));
+        for core in Core::ALL {
+            let selected = Core::select_from(Some(core.name()));
+            assert_eq!(selected.ok(), core.is_available().then_some(core));
+        }
+        assert!(Core::select_from(Some("java")).is_err());
     }
 }

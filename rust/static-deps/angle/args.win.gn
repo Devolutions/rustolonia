@@ -2,9 +2,16 @@ target_os = "win"
 target_cpu = "x64"
 is_official_build = false
 is_component_build = false
-is_clang = false
+# clang-cl, as upstream ANGLE builds: the toolchain is the Chromium clang that
+# the DEPS "clang" hook downloads for this ANGLE revision, so it is pinned with
+# the source. The archives still use MSVC's STL and CRT and link with link.exe.
+is_clang = true
+clang_use_chrome_plugins = false
+treat_warnings_as_errors = false
+# ANGLE uses Abseil only under clang; keep std containers as the MSVC build did,
+# so the static libraries carry no Abseil symbols.
+angle_enable_abseil = false
 is_debug = false
-angle_is_msvc = true
 symbol_level = 0
 use_custom_libcxx = false
 use_lld = false

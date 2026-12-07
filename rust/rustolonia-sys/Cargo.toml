@@ -25,6 +25,13 @@ links = "rustolonia_host"
 default = ["dev-host-path"]
 # Never download the prebuilt host; the application provides it at run time.
 no-download = []
+# The host runs in-process (the Rust host, `rustolonia-host`): browser builds
+# then import no host exports from a statically linked .NET host. Without
+# `dotnet-host`, no host is downloaded either.
+in-process-host = []
+# The application can also load the .NET NativeAOT host, so it is staged
+# even with `in-process-host`.
+dotnet-host = []
 # Bake the staged host directory into the binary as a last-resort runtime
 # search path, so `cargo run` and `cargo test` work without setup.
 dev-host-path = []

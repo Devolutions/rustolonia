@@ -82,12 +82,14 @@ public class ApplicationInterfaceTests
         nameof(IAvnApplication.GetCurrentUICulture),
         nameof(IAvnApplication.SetCurrentCulture),
         nameof(IAvnApplication.SetApplicationResource),
+        nameof(IAvnApplication.DescribeVisualTree),
+        nameof(IAvnApplication.CaptureWindow),
     ];
 
     [Fact]
     public void Application_is_one_interface_in_rust_vtable_order()
     {
         Assert.Equal(s_slots, typeof(IAvnApplication).GetMethods().Select(m => m.Name));
-        Assert.Equal(71, s_slots.Length);
+        Assert.Equal(73, s_slots.Length);
     }
 }

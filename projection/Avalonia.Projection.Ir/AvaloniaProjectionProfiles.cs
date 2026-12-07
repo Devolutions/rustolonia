@@ -121,7 +121,18 @@ public static class AvaloniaProjectionProfiles
             "Avalonia.Controls.CommandBarSeparator",
             "Avalonia.Controls.PipsPager",
             "Avalonia.Controls.ThemeVariantScope",
-            // Wave K. Icons and TableView. Inlines stay a gap. Column Width is a GridLength
+            // The document inlines a TextBlock's Inlines hold. TextElement is a
+            // StyledElement, not a Control, so IAvnTextElement hangs off IAvnStyledElement.
+            "Avalonia.Controls.Documents.TextElement",
+            "Avalonia.Controls.Documents.Inline",
+            "Avalonia.Controls.Documents.Span",
+            "Avalonia.Controls.Documents.Bold",
+            "Avalonia.Controls.Documents.Italic",
+            "Avalonia.Controls.Documents.Underline",
+            "Avalonia.Controls.Documents.Run",
+            "Avalonia.Controls.Documents.LineBreak",
+            "Avalonia.Controls.Documents.InlineUIContainer",
+            // Wave K. Icons and TableView. Column Width is a GridLength
             // string. Columns is a projected collection of TableViewColumn.
             "Avalonia.Controls.IconElement",
             "Avalonia.Controls.PathIcon",
@@ -154,6 +165,15 @@ public static class AvaloniaProjectionProfiles
                 "PointerWheelChanged", "Focus", "Focusable",
                 "ContextMenu", "ContextFlyout", "IsLoaded", "Loaded", "Unloaded",
                 "SizeChanged", "Tag",
+                // Visual, Layoutable and InputElement members.
+                "ClipToBounds", "ZIndex", "IsHitTestVisible", "IsTabStop", "TabIndex",
+                "IsFocused", "IsPointerOver", "IsKeyboardFocusWithin", "IsEffectivelyEnabled",
+                "IsEffectivelyVisible", "Bounds", "DesiredSize", "RenderTransformOrigin",
+                "RenderTransform", "Cursor",
+                "PointerPressed", "PointerMoved", "PointerReleased", "PointerCaptureLost",
+                "TextInput", "RightTapped", "Holding", "AttachedToVisualTree",
+                "DetachedFromVisualTree", "LayoutUpdated",
+                "InvalidateVisual", "InvalidateMeasure", "InvalidateArrange", "UpdateLayout",
             ],
             ["Avalonia.Controls.ContentControl"] =
                 ["Content", "HorizontalContentAlignment", "VerticalContentAlignment", "ContentTemplate"],
@@ -172,8 +192,7 @@ public static class AvaloniaProjectionProfiles
                  "ClipToBoundsRadius", "BoxShadow"],
             ["Avalonia.Controls.Panel"] = ["Background", "Children"],
             ["Avalonia.Controls.Grid"] =
-                ["ShowGridLines", "RowSpacing", "ColumnSpacing", "ColumnDefinitions", "RowDefinitions",
-                 "IsEffectivelyVisible", "LayoutUpdated", "UpdateLayout"],
+                ["ShowGridLines", "RowSpacing", "ColumnSpacing", "ColumnDefinitions", "RowDefinitions"],
             ["Avalonia.Controls.Canvas"] = [],
             ["Avalonia.Controls.DockPanel"] = ["LastChildFill", "HorizontalSpacing", "VerticalSpacing"],
             ["Avalonia.Controls.Window"] =
@@ -185,6 +204,10 @@ public static class AvaloniaProjectionProfiles
                 "ExtendClientAreaTitleBarHeightHint", "IsExtendedIntoWindowDecorations",
                 "WindowDecorationMargin", "OffScreenMargin", "IsDialog", "Closing", "Position",
                 "Icon",
+                // TopLevel and WindowBase members.
+                "ClientSize", "FrameSize", "Topmost", "IsActive", "RenderScaling", "DesktopScaling",
+                "RequestedThemeVariant", "TransparencyBackgroundFallback", "Activate",
+                "Opened", "Closed", "Activated", "Deactivated", "Resized", "ScalingChanged",
             ],
             ["Avalonia.Controls.StackPanel"] =
                 ["Orientation", "Spacing", "AreHorizontalSnapPointsRegular", "AreVerticalSnapPointsRegular"],
@@ -193,8 +216,21 @@ public static class AvaloniaProjectionProfiles
                 "Text", "FontSize", "FontWeight", "FontFamily", "FontStyle", "FontStretch",
                 "Foreground", "Background", "Padding", "TextAlignment", "LetterSpacing",
                 "LineSpacing", "LineHeight", "BaselineOffset", "MaxLines", "TextWrapping",
-                "TextTrimming", "FontFeatures", "FontVariations",
+                "TextTrimming", "FontFeatures", "FontVariations", "TextDecorations", "Inlines",
             ],
+            ["Avalonia.Controls.Documents.TextElement"] =
+            [
+                "Background", "FontFamily", "FontFeatures", "FontSize", "FontStyle", "FontWeight",
+                "FontStretch", "FontVariations", "Foreground", "LetterSpacing",
+            ],
+            ["Avalonia.Controls.Documents.Inline"] = ["TextDecorations", "BaselineAlignment"],
+            ["Avalonia.Controls.Documents.Span"] = ["Inlines"],
+            ["Avalonia.Controls.Documents.Bold"] = [],
+            ["Avalonia.Controls.Documents.Italic"] = [],
+            ["Avalonia.Controls.Documents.Underline"] = [],
+            ["Avalonia.Controls.Documents.Run"] = ["Text"],
+            ["Avalonia.Controls.Documents.LineBreak"] = [],
+            ["Avalonia.Controls.Documents.InlineUIContainer"] = ["Child"],
             ["Avalonia.Controls.Primitives.AccessText"] = ["AccessKey", "ShowAccessKey"],
             ["Avalonia.Controls.Image"] =
                 ["Source", "Stretch", "StretchDirection", "BlendMode"],
@@ -597,6 +633,55 @@ public static class AvaloniaProjectionProfiles
             {
                 Kind = MarshallingKind.StringUtf16,
                 StringConverterTypeName = "Avalonia.Host.Com.AvnDoubleList",
+                IsNullable = true,
+            },
+            // Inlines cross as a live list of inline objects, as Panel.Children does
+            // for controls. A TextBlock's list can be replaced or cleared to null.
+            ["Avalonia.Controls.TextBlock.Inlines"] = new()
+            {
+                Kind = MarshallingKind.ComCollection,
+                InterfaceName = "Avalonia.Host.Com.IAvnInlineList",
+                ElementInterfaceName = "Avalonia.Host.Com.IAvnInline",
+                ElementKind = MarshallingKind.ComInterface,
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.Span.Inlines"] = new()
+            {
+                Kind = MarshallingKind.ComCollection,
+                InterfaceName = "Avalonia.Host.Com.IAvnInlineList",
+                ElementInterfaceName = "Avalonia.Host.Com.IAvnInline",
+                ElementKind = MarshallingKind.ComInterface,
+                IsNullable = false,
+            },
+            // A decoration collection crosses as the comma-separated locations
+            // TextDecorationCollection.Parse reads ("Underline, Strikethrough").
+            ["Avalonia.Controls.TextBlock.TextDecorations"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnTextDecorations",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.Inline.TextDecorations"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnTextDecorations",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.TextElement.FontFamily"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                IsNullable = false,
+            },
+            ["Avalonia.Controls.Documents.TextElement.FontFeatures"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnFontFeatures",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Documents.TextElement.FontVariations"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnFontVariations",
                 IsNullable = true,
             },
             ["Avalonia.Controls.TextBlock.FontFeatures"] = new()
@@ -1147,6 +1232,33 @@ public static class AvaloniaProjectionProfiles
                 StringConverterTypeName = "Avalonia.Host.Com.AvnThemeVariant",
                 IsNullable = true,
             },
+            // Visual members whose types have no ABI shape cross as text: a transform
+            // as Avalonia's transform syntax (reading back as its matrix), the origin
+            // as RelativePoint text, the cursor as its standard cursor name.
+            ["Avalonia.Controls.Control.RenderTransform"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnRenderTransform",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Control.RenderTransformOrigin"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnRelativePointText",
+                IsNullable = false,
+            },
+            ["Avalonia.Controls.Control.Cursor"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnCursor",
+                IsNullable = true,
+            },
+            ["Avalonia.Controls.Window.RequestedThemeVariant"] = new()
+            {
+                Kind = MarshallingKind.StringUtf16,
+                StringConverterTypeName = "Avalonia.Host.Com.AvnThemeVariant",
+                IsNullable = true,
+            },
             // BoxShadows prints and parses through its own ToString; the host converter
             // owns both halves because the struct pair has no single static Parse.
             ["Avalonia.Controls.Border.BoxShadow"] = new()
@@ -1182,7 +1294,6 @@ public static class AvaloniaProjectionProfiles
                         ["RenderedGeometry"] = "geometry internals are owned by the host",
                         ["Render"] = "custom drawing is not part of the projected model",
                         ["TextLayout"] = "the text layout engine is not part of the projected model",
-                        ["Inlines"] = "the inline text object model is not part of the projected model",
                         ["DataTemplates"] = "the default-template list is owned by the host",
                         ["Styles"] = "the style system is not projected; use the imperative surface",
                         ["Resources"] = "the resource dictionary is not part of the projected model",
@@ -1216,7 +1327,6 @@ public static class AvaloniaProjectionProfiles
                         ["Watermark"] = "obsolete alias of PlaceholderText",
                         ["WatermarkForeground"] = "obsolete alias of PlaceholderForeground",
                         ["UseFloatingWatermark"] = "obsolete alias of UseFloatingPlaceholder",
-                        ["TextDecorations"] = "the text decoration model is not part of the projected surface",
                         ["PreparingContainer"] = "container lifecycle is owned by the host",
                         ["ContainerPrepared"] = "container lifecycle is owned by the host",
                         ["ContainerIndexChanged"] = "container lifecycle is owned by the host",
@@ -1277,10 +1387,6 @@ public static class AvaloniaProjectionProfiles
         },
         EventOverrides = new Dictionary<string, EventProjection>(StringComparer.Ordinal)
         {
-            ["Avalonia.Controls.Grid.LayoutUpdated"] = new()
-            {
-                PayloadKind = EventPayloadKind.None,
-            },
             ["Avalonia.Controls.Button.Click"] = new()
             {
                 PayloadKind = EventPayloadKind.None,
@@ -1780,6 +1886,97 @@ public static class AvaloniaProjectionProfiles
                     new() { Name = "Delta" },
                     new() { Name = "KeyModifiers" },
                 ],
+            },
+            // Pointer presses and releases carry the device-independent scalars, as
+            // PointerEntered does, and can be handled to stop their routing.
+            ["Avalonia.Controls.Control.PointerPressed"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "ClickCount" },
+                    new() { Name = "KeyModifiers" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.PointerMoved"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "KeyModifiers" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.PointerReleased"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "InitialPressMouseButton" },
+                    new() { Name = "KeyModifiers" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.TextInput"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters =
+                [
+                    new() { Name = "Text" },
+                    new() { Name = "Handled", Direction = ParameterDirection.InOut },
+                ],
+            },
+            ["Avalonia.Controls.Control.RightTapped"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters = [new() { Name = "KeyModifiers" }],
+            },
+            ["Avalonia.Controls.Control.Holding"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters = [new() { Name = "HoldingState" }],
+            },
+            ["Avalonia.Controls.Window.Resized"] = new()
+            {
+                PayloadKind = EventPayloadKind.Fields,
+                Parameters = [new() { Name = "ClientSize" }, new() { Name = "Reason" }],
+            },
+            ["Avalonia.Controls.Control.PointerCaptureLost"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Control.AttachedToVisualTree"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Control.DetachedFromVisualTree"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Control.LayoutUpdated"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Opened"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Closed"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Activated"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.Deactivated"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
+            },
+            ["Avalonia.Controls.Window.ScalingChanged"] = new()
+            {
+                PayloadKind = EventPayloadKind.None,
             },
         },
         AttachedProperties = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
