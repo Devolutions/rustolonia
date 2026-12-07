@@ -212,6 +212,17 @@ To cover more of Avalonia, add a scene: a `Window` of a fixed size with the
 controls to compare, no animations and no time- or machine-dependent content.
 Keep a scene focused on one area so its findings stay readable.
 
+## In CI
+
+The `host-parity` job of `.github/workflows/avalonia-rust.yml` publishes the
+.NET host on Windows and runs both comparisons: the scenes with `-FailOnNew`,
+then the probe with every non-informational category in `-FailOn`. Its
+reports and images are uploaded as the `host-parity-win-x64` artifact. The
+`rust-core` jobs run the rustolonia tests and the native AXAML fixture on the
+Rust core (`RUSTOLONIA_CORE=rust`) on Windows, Linux and macOS. Both run in
+parallel with `release-gate`, which runs the same applications on the .NET
+core, so they do not lengthen the workflow.
+
 ## Workflow for closing gaps
 
 1. Run `pwsh ./rust/parity.ps1`. Pick a group from `report.md` or `report.json`.
