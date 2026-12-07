@@ -208,6 +208,12 @@ Findings have stable ids (`scene|category|path`). `rust/parity-scenes/baseline.j
 lists the known ones; the report marks new findings and lists those fixed since
 the baseline, and `-FailOnNew` fails on any new one.
 
+Anti-aliased edges can land just over the pixel threshold on one machine and
+under it on another (the CI runners report a few rounded corners that a
+developer machine does not). `-UpdateBaseline` records only the findings of
+the machine it runs on, so keep the entries the CI report adds when you
+regenerate the baseline locally.
+
 To cover more of Avalonia, add a scene: a `Window` of a fixed size with the
 controls to compare, no animations and no time- or machine-dependent content.
 Keep a scene focused on one area so its findings stay readable.
