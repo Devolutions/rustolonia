@@ -2709,7 +2709,6 @@ fn replace_range(ui: &mut Ui, tb: NodeId, a: usize, b: usize, with: &str) {
         st.caret = a + insert.len();
         st.selection_anchor = None;
     }
-    ui.raise(tb, "TextChanging", EventArgs::None);
     ui.set_from_ui(tb, p::TEXT, Value::from(new));
     sync_box_selection(ui, tb);
     ensure_caret_visible(ui, tb);

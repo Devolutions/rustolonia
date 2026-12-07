@@ -88,6 +88,11 @@ pub trait ListSource {
 pub trait Command {
     fn can_execute(&self, parameter: &Value) -> bool;
     fn execute(&self, parameter: Value);
+    /// The implementation, for a host that hands back the command object it
+    /// was given.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
 }
 
 /// `IValueConverter`.

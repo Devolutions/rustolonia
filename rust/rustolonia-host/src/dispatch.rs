@@ -56,6 +56,12 @@ fn not_impl(iface: &str, member: &str) -> i32 {
 pub(crate) fn dispatch(obj: &ComObj, member: &'static str, args: &mut [Arg]) -> i32 {
     let outer = coverage::begin();
     let hr = dispatch_inner(obj, member, args);
+    // Avalonia raises change events (TextChanged, SelectionChanged, ...)
+    // before a setter returns, so their handlers, two-way bindings among
+    // them, see the change at once; the core queues them.
+    if platform::check_access() {
+        convert::flush_pending_effects();
+    }
     coverage::finish(outer, IFACES[obj.iface].name, member, hr);
     hr
 }
@@ -311,6 +317,11 @@ pub fn set_prop(ui: &mut Ui, n: NodeId, prop: Prop, value: Value) {
     }
     match value {
         Value::Double(d) if d.is_nan() => ui.clear(n, prop),
+        // For a nullable bool, null is a state of its own (indeterminate), not
+        // the default.
+        Value::Null if convert::is_nullable_bool(&props::name(prop)) => {
+            ui.set(n, prop, Value::Null)
+        }
         Value::Null => ui.clear(n, prop),
         v => ui.set(n, prop, v),
     }
@@ -1185,6 +1196,9 @@ unsafe fn method(n: NodeId, member: &str, args: &mut [Arg]) -> Option<i32> {
         // Lays out the control's window now, as Avalonia's `UpdateLayout`.
         "update_layout" => {
             with_host_ui(|ui| {
+                // Avalonia's layout pass applies templates and presents new
+                // content first.
+                rustolonia_core::controls::reconcile(ui);
                 if let Some(root) = attached_root(ui, n) {
                     let size = match ui.get(root, props::p::CLIENT_SIZE) {
                         Value::Size(s) => s,
@@ -1405,6 +1419,7 @@ fn scroll(ui: &mut Ui, n: NodeId, member: &str) {
 const RAISED: &[&str] = &[
     "Activated",
     "Checked",
+    "ChildrenChanged",
     "Click",
     "Closed",
     "Closing",
@@ -1868,6 +1883,7 @@ fn children(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
                 with_host_ui(|ui| {
                     ui.add_child(n, c);
                     ui.node_mut(c).logical_parent = Some(n);
+                    children_changed(ui, n);
                 });
             }
             "insert" => {
@@ -1877,6 +1893,7 @@ fn children(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
                 with_host_ui(|ui| {
                     ui.insert_child(n, args[0].i32().max(0) as usize, c);
                     ui.node_mut(c).logical_parent = Some(n);
+                    children_changed(ui, n);
                 });
             }
             "index_of" => {
@@ -1889,14 +1906,23 @@ fn children(n: NodeId, member: &str, args: &mut [Arg]) -> i32 {
                 with_host_ui(|ui| {
                     if let Some(c) = ui.children(n).get(args[0].i32().max(0) as usize).copied() {
                         ui.detach(c);
+                        children_changed(ui, n);
                     }
                 });
             }
-            "clear" => with_host_ui(|ui| ui.clear_children(n)),
+            "clear" => with_host_ui(|ui| {
+                ui.clear_children(n);
+                children_changed(ui, n);
+            }),
             _ => return E_NOTIMPL,
         }
     }
     S_OK
+}
+
+/// A panel's `Children` changed: the projection's `ChildrenChanged` event.
+fn children_changed(ui: &mut Ui, n: NodeId) {
+    ui.raise(n, "ChildrenChanged", EventArgs::None);
 }
 
 /// Avalonia's `Classes`: its pseudo-classes (`:pointerover`, `:empty`, as

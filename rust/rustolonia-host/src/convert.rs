@@ -36,6 +36,18 @@ pub fn with_host_ui<R>(f: impl FnOnce(&mut Ui) -> R) -> R {
     }
 }
 
+/// Runs the effects the core queued (raised events, deferred updates). Left
+/// queued while the arena is lent or borrowed: the core runs them once it is
+/// released.
+pub fn flush_pending_effects() {
+    if !LENT.with(Cell::get).is_null() {
+        return;
+    }
+    while let Some(Some(effect)) = rustolonia_core::tree::try_with_ui(|ui| ui.effects.pop_front()) {
+        effect();
+    }
+}
+
 /// Like [`with_host_ui`], returning `None` instead of panicking when the arena is busy.
 pub fn try_with_host_ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     let lent = LENT.with(|l| l.replace(ptr::null_mut()));
@@ -221,11 +233,20 @@ static NEXT_COMMAND: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 /// command: which cache to clear.
 pub struct CanExecuteChanged(pub u64);
 
-/// `IAvnCommandCanExecuteChangedHandler::invoke`, from any thread.
+/// `IAvnCommandCanExecuteChangedHandler::invoke`, from any thread. On the UI
+/// thread the attached controls re-query `CanExecute` before it returns, as
+/// Avalonia's controls do.
 pub fn can_execute_changed(id: u64) {
-    rustolonia_core::platform::post(Box::new(move || {
+    fn requery(id: u64) -> bool {
         CAN_EXECUTE.with(|c| c.borrow_mut().remove(&id));
         rustolonia_core::platform::request_update();
+        try_with_host_ui(rustolonia_core::controls::requery_commands).is_some()
+    }
+    if rustolonia_core::platform::check_access() && requery(id) {
+        return;
+    }
+    rustolonia_core::platform::post(Box::new(move || {
+        requery(id);
     }));
 }
 
@@ -276,6 +297,10 @@ impl Drop for ForeignCommand {
 }
 
 impl Command for ForeignCommand {
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
     fn can_execute(&self, parameter: &Value) -> bool {
         let cached = self
             .subscription
@@ -483,7 +508,7 @@ fn enum_text(prop_name: &str, i: i64) -> String {
     i.to_string()
 }
 
-fn is_nullable_bool(prop: &str) -> bool {
+pub(crate) fn is_nullable_bool(prop: &str) -> bool {
     matches!(
         prop,
         "IsChecked" | "CanUserResize" | "MaskCompleted" | "MaskFull"
@@ -673,6 +698,17 @@ pub unsafe fn write_value(prop_name: &str, arg: &Arg, value: &Value) -> bool {
                     },
                     Target::Brush(std::cell::RefCell::new(b.clone())),
                 ),
+                // The applications own command, as Avalonia returns the
+                // object it was given.
+                Value::Command(c) if iface == "IAvnCommand" => c
+                    .as_any()
+                    .and_then(|a| a.downcast_ref::<ForeignCommand>())
+                    .and_then(|f| Foreign::add_ref(f.command.as_ptr(), "IAvnCommand"))
+                    .map_or(ptr::null_mut(), |f| {
+                        let p = f.as_ptr();
+                        std::mem::forget(f);
+                        p
+                    }),
                 _ => ptr::null_mut(),
             };
             crate::com::out(p, obj);

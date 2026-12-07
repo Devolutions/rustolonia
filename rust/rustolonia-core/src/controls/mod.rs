@@ -415,7 +415,18 @@ pub fn on_property_changed(ui: &mut Ui, id: NodeId, prop: Prop, old: &Value, new
                 }
             }
             crate::input::sync_box_selection(ui, id);
+            // TextBox.RaiseTextChangeEvents: TextChanging for every change,
+            // typed or set, then TextChanged.
+            ui.raise(id, "TextChanging", EventArgs::None);
             ui.raise(id, "TextChanged", EventArgs::None);
+        }
+        // A new command or parameter re-queries CanExecute.
+        p::COMMAND | p::COMMAND_PARAMETER if kind.is_button() || kind == Kind::MenuItem => {
+            let parent = ui
+                .inheritance_parent(id)
+                .is_none_or(|p| is_effectively_enabled(ui, p));
+            let enabled = parent && ui.get_bool(id, p::IS_ENABLED) && !command_disabled(ui, id);
+            ui.set_pseudo(id, pseudo::DISABLED, !enabled);
         }
         p::CARET_INDEX | p::SELECTION_START | p::SELECTION_END | p::SELECTED_TEXT
             if kind == Kind::TextBox =>
@@ -591,6 +602,16 @@ fn command_disabled(ui: &Ui, id: NodeId) -> bool {
     match ui.get(id, p::COMMAND) {
         Value::Command(c) => !c.can_execute(&ui.get(id, p::COMMAND_PARAMETER)),
         _ => false,
+    }
+}
+
+/// Re-queries `CanExecute` of the commands that buttons and menu items hold,
+/// as they do when a command raises `CanExecuteChanged`.
+pub fn requery_commands(ui: &mut Ui) {
+    for w in ui.windows.clone() {
+        if ui.exists(w) {
+            update_enabled(ui, w, true);
+        }
     }
 }
 
