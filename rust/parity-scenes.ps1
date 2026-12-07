@@ -76,7 +76,7 @@ function Find-DotnetHost {
     $artifacts = Join-Path $PSScriptRoot 'target' "dotnet-$rid"
     Write-Host "Publishing the .NET host for $rid..."
     dotnet publish (Join-Path $repositoryRoot 'host' 'Avalonia.Host.csproj') `
-        -c Release -r $rid '-p:AvaloniaRustHostPlatform=Win32' --artifacts-path $artifacts
+        -c Release -r $rid '-p:AvaloniaRustHostPlatform=Win32' --artifacts-path $artifacts | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'publishing the .NET host failed' }
     return Join-Path $artifacts 'publish' 'Avalonia.Host' "release_$rid" $hostFileName
 }

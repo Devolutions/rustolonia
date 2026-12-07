@@ -216,16 +216,23 @@ jobs:
       - name: Restore packages (retries on NuGet flakes)
         shell: pwsh
         run: |
+          $projects = @(
+            'projection/Avalonia.Projection.Tool/Avalonia.Projection.Tool.csproj',
+            'projection/Avalonia.ViewModelProjection.Tool/Avalonia.ViewModelProjection.Tool.csproj',
+            'avalonia-src/src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj'
+          )
           $delays = @(15, 30, 60, 90, 120)
-          $attempt = 0
-          while ($true) {
-            $attempt++
-            dotnet restore avalonia-src/src/Avalonia.Build.Tasks/Avalonia.Build.Tasks.csproj
-            if ($LASTEXITCODE -eq 0) { break }
-            if ($attempt -gt $delays.Length) { throw "restore failed after $attempt attempts" }
-            $delay = $delays[$attempt - 1]
-            Write-Host "restore failed (attempt $attempt); retrying in ${delay}s"
-            Start-Sleep -Seconds $delay
+          foreach ($project in $projects) {
+            $attempt = 0
+            while ($true) {
+              $attempt++
+              dotnet restore $project
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($attempt -gt $delays.Length) { throw "restore failed after $attempt attempts: $project" }
+              $delay = $delays[$attempt - 1]
+              Write-Host "restore of $project failed (attempt $attempt); retrying in ${delay}s"
+              Start-Sleep -Seconds $delay
+            }
           }
 
       - name: Compare the scenes of both hosts
