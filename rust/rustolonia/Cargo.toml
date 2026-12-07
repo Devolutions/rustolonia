@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia"
-version = "12.2.2"
+version = "12.2.3"
 edition = "2021"
 license = "MIT"
 description = "Idiomatic Rust API for Avalonia"
@@ -57,9 +57,9 @@ static-host = ["dotnet-core", "rustolonia-sys/static-host"]
 gpu = ["rust-core", "rustolonia-host/gpu"]
 
 [dependencies]
-rustolonia-macros = { version = "=12.2.2", path = "../rustolonia-macros" }
-rustolonia-sys = { version = "=12.2.2", path = "../rustolonia-sys", default-features = false }
-rustolonia-host = { version = "=12.2.2", path = "../rustolonia-host", optional = true }
+rustolonia-macros = { version = "=12.2.3", path = "../rustolonia-macros" }
+rustolonia-sys = { version = "=12.2.3", path = "../rustolonia-sys", default-features = false }
+rustolonia-host = { version = "=12.2.3", path = "../rustolonia-host", optional = true }
 chrono = { version = "0.4", default-features = false, optional = true }
 time = { version = "0.3", default-features = false, optional = true }
 rust_decimal = { version = "1", default-features = false, optional = true }

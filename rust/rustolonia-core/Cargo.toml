@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia-core"
-version = "12.2.2"
+version = "12.2.3"
 edition = "2021"
 license = "MIT"
 description = "Pure-Rust Avalonia core: object model, styling, layout, rendering, input and AXAML loading"
