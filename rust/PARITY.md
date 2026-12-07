@@ -140,9 +140,13 @@ appended to the file as JSON lines. Then summarise it:
 ```powershell
 $env:RUSTOLONIA_HOST_COVERAGE = "$PWD/coverage.jsonl"
 $env:RUSTOLONIA_CORE = "rust"
-cargo run -p my-app --features rustolonia/rust-core
+cargo run -p my-app --no-default-features --features rust-core
 rust/target/release/rustolonia-parity coverage coverage.jsonl
 ```
+
+The application must forward its `rust-core` feature to `rustolonia/rust-core`
+and disable default features on that dependency so it does not enable both
+cores.
 
 The summary lists the members the application relies on that are not
 implemented, fail, or are silent. Fix those first.
@@ -174,8 +178,8 @@ both cores receive the identical sequence of COM calls, then for each scene:
 3. writes `<scene>.png` with `IAvnApplication.CaptureWindow`, rendered at
    scale 1 without a caret.
 
-The script runs it with `RUSTOLONIA_CORE=dotnet` (the reference) and
-`RUSTOLONIA_CORE=rust` into `rust/target/parity-scenes/{dotnet,rust}`, then
+The script builds and runs a .NET-only runner (the reference), then rebuilds
+and runs a Rust-only runner into `rust/target/parity-scenes/{dotnet,rust}`, then
 `tools/ParityScenes` (C#) compares them and writes `report.md`, `report.json`,
 `<scene>.diff.png` (.NET | Rust | differing pixels in red) and crops of the
 visuals that differ most. The .NET host must include `DescribeVisualTree`, so

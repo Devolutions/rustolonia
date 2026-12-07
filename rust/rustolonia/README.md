@@ -97,30 +97,31 @@ accept the option before `run`; do not call it inside the startup callback.
 
 An application runs on one of two cores. Both serve the same COM interfaces,
 so the application's code and behaviour do not change. The .NET core is the
-default; the Rust core is opt-in, and only the cores you enable are built:
+default; the Rust core is opt-in, and each application compiles only one core:
 
 | Feature | Core | At build time | At run time |
 | --- | --- | --- | --- |
 | `dotnet-core` (default) | Avalonia on .NET, compiled with NativeAOT | downloads the prebuilt `rustolonia_host` library | loads it beside the executable |
 | `rust-core` (opt-in) | the Rust port of the Avalonia core (`rustolonia-core`) | builds it into the application | serves the ABI in-process, no .NET runtime |
 
-Enable one or both on the dependency:
+Select one core on the dependency:
 
 ```toml
 # The .NET core only (the default): rustolonia-core is not compiled.
 rustolonia = "12"
 # The Rust core only: no .NET host is downloaded or shipped.
 rustolonia = { version = "12", default-features = false, features = ["rust-core"] }
-# Both cores, chosen at run time.
-rustolonia = { version = "12", features = ["rust-core"] }
 ```
 
-`App::load_from_env()` (used by `App::run`) loads the core `Core::select()`
-picks: the only one compiled in, or with both the one the `RUSTOLONIA_CORE`
-environment variable names (`rust` or `dotnet`). With both and the variable
-unset, the .NET core is used. To choose in code, call `App::load_core(Core::Dotnet)` or
-`App::load_core(Core::Rust)`; `Core::available()` lists the cores compiled in.
-Browser builds link a single core, and `rust-core` takes precedence there.
+`dotnet-core` and `rust-core` are mutually exclusive: enabling both is a
+compile-time error, including when a dependency enables the other core through
+Cargo feature unification. Disable default features to select the Rust core.
+With neither feature enabled, the .NET core remains the fallback.
+
+`App::load_from_env()` (used by `App::run`) loads the single compiled core.
+`RUSTOLONIA_CORE`, if set to `rust` or `dotnet`, must match that core; it cannot
+switch cores at runtime. Likewise, `App::load_core` rejects an unavailable core,
+and `Core::available()` lists only the compiled core.
 `static-host` and `linux-drm` apply to the .NET core and enable `dotnet-core`;
 `gpu` applies to the Rust core and enables `rust-core`.
 

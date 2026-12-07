@@ -1156,13 +1156,14 @@ pub fn discover_host_path() -> Result<PathBuf> {
     find_host(&dirs).map_err(Error::Load)
 }
 
-/// Environment variable naming the [`Core`] that [`App::load_from_env`] runs
-/// on when both are compiled in: `rust` or `dotnet` (ignoring case).
+/// Optional assertion of the compiled [`Core`]: `rust` or `dotnet` (ignoring
+/// case). Naming a different core is an error, not a runtime switch.
 pub const CORE_ENV_VAR: &str = "RUSTOLONIA_CORE";
 
 /// An implementation of the host ABI. Both serve the same COM interfaces, so
-/// an application behaves the same on either; the crate features
-/// `dotnet-core` and `rust-core` choose which are compiled in.
+/// an application behaves the same on either; the mutually exclusive
+/// `dotnet-core` and `rust-core` features choose which
+/// one is compiled in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Core {
     /// Avalonia on .NET, compiled with NativeAOT: the `rustolonia_host`
@@ -1174,24 +1175,19 @@ pub enum Core {
 }
 
 impl Core {
-    /// Every core, in order of preference when both are compiled in and
-    /// nothing selects one: the .NET core is the default.
+    /// Every supported core. Only one is compiled into an application.
     pub const ALL: [Core; 2] = [Core::Dotnet, Core::Rust];
 
     /// Whether this core is compiled in. The .NET core is when the
-    /// `dotnet-core` feature is on or `rust-core` is off; in browser builds
-    /// only one core can be linked, and `rust-core` takes it.
+    /// `rust-core` feature is off (including when neither core feature is set).
     pub const fn is_available(self) -> bool {
         match self {
-            Core::Dotnet => {
-                cfg!(any(feature = "dotnet-core", not(feature = "rust-core")))
-                    && !cfg!(all(target_os = "emscripten", feature = "rust-core"))
-            }
+            Core::Dotnet => !cfg!(feature = "rust-core"),
             Core::Rust => cfg!(feature = "rust-core"),
         }
     }
 
-    /// The cores compiled in, in order of preference.
+    /// The single core compiled in.
     pub fn available() -> impl Iterator<Item = Core> {
         Core::ALL.into_iter().filter(|core| core.is_available())
     }
@@ -1216,8 +1212,7 @@ impl Core {
     /// 1. the one [`CORE_ENV_VAR`] (`RUSTOLONIA_CORE`) names, if set to a
     ///    non-empty value; an unknown name or a core that is not compiled in
     ///    is an error;
-    /// 2. the only core compiled in;
-    /// 3. with both, the .NET core.
+    /// 2. otherwise, the only core compiled in.
     pub fn select() -> Result<Core> {
         Self::select_from(std::env::var(CORE_ENV_VAR).ok().as_deref())
     }
@@ -1234,7 +1229,11 @@ impl Core {
             }
             return Ok(core);
         }
-        Ok(Core::available().next().unwrap_or(Core::Dotnet))
+        Ok(if cfg!(feature = "rust-core") {
+            Core::Rust
+        } else {
+            Core::Dotnet
+        })
     }
 }
 
@@ -1264,10 +1263,9 @@ impl std::str::FromStr for Core {
 
 impl App {
     /// Loads the host for the core [`Core::select`] picks: with the `rust-core`
-    /// feature alone the in-process Rust host, with `dotnet-core` alone (the
-    /// default) the native .NET host, and with both the one
-    /// `RUSTOLONIA_CORE` names, the .NET host when it is unset. See
-    /// [`App::load_core`].
+    /// feature the in-process Rust host, otherwise the native .NET host
+    /// (the default). `RUSTOLONIA_CORE`, if set, must match the compiled core.
+    /// See [`App::load_core`].
     pub fn load_from_env() -> Result<Self> {
         Self::load_core(Core::select()?)
     }
@@ -1294,10 +1292,14 @@ impl App {
             Core::Rust => Self::load_rust_host(),
             #[cfg(not(feature = "rust-core"))]
             Core::Rust => unreachable!("checked by is_available"),
+            #[cfg(not(feature = "rust-core"))]
             Core::Dotnet => Self::load_dotnet_host(),
+            #[cfg(feature = "rust-core")]
+            Core::Dotnet => unreachable!("checked by is_available"),
         }
     }
 
+    #[cfg(not(feature = "rust-core"))]
     fn load_dotnet_host() -> Result<Self> {
         #[cfg(target_os = "emscripten")]
         return Self::load(Path::new(""));
@@ -2014,7 +2016,8 @@ mod core_tests {
     fn selection_follows_the_compiled_cores() {
         let dotnet = Core::Dotnet.is_available();
         let rust = Core::Rust.is_available();
-        assert!(dotnet || rust, "a core is always compiled in");
+        assert_ne!(dotnet, rust, "exactly one core must be compiled in");
+        assert_eq!(Core::available().count(), 1);
         let unset = Core::select_from(None).unwrap();
         let empty = Core::select_from(Some(" ")).unwrap();
         let expected = if dotnet { Core::Dotnet } else { Core::Rust };

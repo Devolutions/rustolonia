@@ -1,5 +1,11 @@
 extern crate self as rustolonia;
 
+#[cfg(all(feature = "dotnet-core", feature = "rust-core"))]
+compile_error!(
+    "`dotnet-core` and `rust-core` are mutually exclusive; select the Rust core with \
+     default-features = false and features = [\"rust-core\"]"
+);
+
 #[rustfmt::skip]
 mod generated;
 pub mod android;

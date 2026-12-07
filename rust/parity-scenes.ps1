@@ -4,8 +4,8 @@ Renders the same AXAML scenes on the .NET core and the Rust core and compares
 their visual trees, layout and pixels.
 
 .DESCRIPTION
-Builds rust/parity-scenes, runs it once per core (RUSTOLONIA_CORE=dotnet with
-the NativeAOT host, then RUSTOLONIA_CORE=rust), and compares the dumps with
+Builds rust/parity-scenes separately for each core, runs the .NET build with
+the NativeAOT host, then the Rust build, and compares the dumps with
 tools/ParityScenes. The .NET core is the reference. Writes report.md,
 report.json and diff images to -OutDir. See rust/PARITY.md.
 
@@ -82,6 +82,19 @@ function Find-DotnetHost {
 }
 
 function Invoke-Scenes([string]$Core, [string]$Dir) {
+    $previousTarget = $env:CARGO_TARGET_DIR
+    $previousDownload = $env:RUSTOLONIA_NO_DOWNLOAD
+    try {
+        $env:CARGO_TARGET_DIR = Join-Path $PSScriptRoot 'target'
+        $env:RUSTOLONIA_NO_DOWNLOAD = '1'
+        cargo build --manifest-path (Join-Path $PSScriptRoot 'parity-scenes' 'Cargo.toml') `
+            --release --no-default-features --features "$Core-core"
+        if ($LASTEXITCODE -ne 0) { throw "building rust/parity-scenes for the $Core core failed" }
+    }
+    finally {
+        $env:CARGO_TARGET_DIR = $previousTarget
+        $env:RUSTOLONIA_NO_DOWNLOAD = $previousDownload
+    }
     if (Test-Path -LiteralPath $Dir) { Remove-Item -LiteralPath $Dir -Recurse -Force }
     $runArgs = @('--out', $Dir, '--settle-ms', $SettleMs)
     if ($Scene.Count -gt 0) { $runArgs += @('--scene', ($Scene -join ',')) }
@@ -109,19 +122,6 @@ if (-not $SkipRun) {
     }
     Write-Host ".NET host: $hostLib"
 
-    # The runner has its own workspace (it enables rust-core) but shares the target directory.
-    $previousTarget = $env:CARGO_TARGET_DIR
-    $previousDownload = $env:RUSTOLONIA_NO_DOWNLOAD
-    try {
-        $env:CARGO_TARGET_DIR = Join-Path $PSScriptRoot 'target'
-        $env:RUSTOLONIA_NO_DOWNLOAD = '1'
-        cargo build --manifest-path (Join-Path $PSScriptRoot 'parity-scenes' 'Cargo.toml') --release
-        if ($LASTEXITCODE -ne 0) { throw 'building rust/parity-scenes failed' }
-    }
-    finally {
-        $env:CARGO_TARGET_DIR = $previousTarget
-        $env:RUSTOLONIA_NO_DOWNLOAD = $previousDownload
-    }
     $runner = Join-Path $PSScriptRoot 'target' 'release' 'parity-scenes'
     if ($onWindows) { $runner += '.exe' }
 
