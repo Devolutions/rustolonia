@@ -1,0 +1,335 @@
+//! The hand-written part of the Fluent theme: resources the Fluent XAML
+//! does not define, and styles and templates for the controls whose Fluent
+//! control theme is not used yet (see `CONTROLS` in `lib.rs`).
+
+pub const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <Color x:Key="SystemAccentColor">#0078D4</Color>
+          <Color x:Key="SystemAccentColorLight1">#429CE3</Color>
+          <Color x:Key="SystemAccentColorDark1">#005A9E</Color>
+          <Color x:Key="SystemAltHighColor">#FFFFFF</Color>
+          <Color x:Key="SystemBaseHighColor">#000000</Color>
+          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="CaptionButtonForeground" Color="Black"/>
+          <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ffe5e5e5"/>
+          <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#ffcacaca"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#F9F9F9"/>
+          <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#F2F2F2"/>
+          <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#F3F3F3"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#33000000"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#66000000"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#E4000000"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumBrush" Color="#99000000"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumLowBrush" Color="#66000000"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseLowBrush" Color="#33000000"/>
+          <SolidColorBrush x:Key="SystemControlForegroundAltHighBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#E4000000"/>
+          <SolidColorBrush x:Key="SystemControlPageTextBaseMediumBrush" Color="#99000000"/>
+          <SolidColorBrush x:Key="SystemControlPageTextBaseHighBrush" Color="#E4000000"/>
+          <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#0078D4"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#0F000000"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#1A000000"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#330078D4"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#4D0078D4"/>
+          <SolidColorBrush x:Key="SystemControlDisabledBaseMediumLowBrush" Color="#5C000000"/>
+          <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="#C42B1C"/>
+          <SolidColorBrush x:Key="ButtonBackground" Color="#FDFDFD"/>
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F6F6F6"/>
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#F0F0F0"/>
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#F5F5F5"/>
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#9E000000"/>
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#D5D5D5"/>
+          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1A86D9"/>
+          <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3593DC"/>
+          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#F9F9F9"/>
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#C8C8C8"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9E000000"/>
+          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#660078D4"/>
+          <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#8A000000"/>
+          <SolidColorBrush x:Key="CheckBoxBackground" Color="#08000000"/>
+          <SolidColorBrush x:Key="PopupBackground" Color="#F9F9F9"/>
+          <SolidColorBrush x:Key="PopupBorderBrush" Color="#D9D9D9"/>
+          <SolidColorBrush x:Key="MenuBarBackground" Color="#00FFFFFF"/>
+          <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#8A000000"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <Color x:Key="SystemAccentColor">#0078D4</Color>
+          <Color x:Key="SystemAccentColorLight1">#429CE3</Color>
+          <Color x:Key="SystemAccentColorDark1">#005A9E</Color>
+          <Color x:Key="SystemAltHighColor">#000000</Color>
+          <Color x:Key="SystemBaseHighColor">#FFFFFF</Color>
+          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#000000"/>
+          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#202020"/>
+          <SolidColorBrush x:Key="CaptionButtonForeground" Color="White"/>
+          <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ff1d170f"/>
+          <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#ffcacaca"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99000000"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#2C2C2C"/>
+          <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#171717"/>
+          <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99000000"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#282828"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#33FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#66FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumBrush" Color="#C5FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumLowBrush" Color="#66FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlForegroundBaseLowBrush" Color="#33FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlForegroundAltHighBrush" Color="#000000"/>
+          <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlPageTextBaseMediumBrush" Color="#C5FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlPageTextBaseHighBrush" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#0078D4"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#0FFFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#19FFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#660078D4"/>
+          <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#800078D4"/>
+          <SolidColorBrush x:Key="SystemControlDisabledBaseMediumLowBrush" Color="#5DFFFFFF"/>
+          <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="#FF99A4"/>
+          <SolidColorBrush x:Key="ButtonBackground" Color="#2D2D2D"/>
+          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#323232"/>
+          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#272727"/>
+          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#2A2A2A"/>
+          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#C5FFFFFF"/>
+          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3A3A3A"/>
+          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1A86D9"/>
+          <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#005A9E"/>
+          <SolidColorBrush x:Key="TextControlBackground" Color="#2B2B2B"/>
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#323232"/>
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1F1F1F"/>
+          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A4A4A"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8AFFFFFF"/>
+          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#990078D4"/>
+          <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#8AFFFFFF"/>
+          <SolidColorBrush x:Key="CheckBoxBackground" Color="#08FFFFFF"/>
+          <SolidColorBrush x:Key="PopupBackground" Color="#2C2C2C"/>
+          <SolidColorBrush x:Key="PopupBorderBrush" Color="#404040"/>
+          <SolidColorBrush x:Key="MenuBarBackground" Color="#00000000"/>
+          <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#8AFFFFFF"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+      <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+      <x:Double x:Key="ControlContentThemeFontSize">14</x:Double>
+      <Thickness x:Key="ButtonPadding">11,5,11,6</Thickness>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- Window and text -->
+  <Style Selector="Window">
+    <!-- Fluent's ContentControlThemeFontFamily (Inter, else the default),
+         as Avalonia reports it. -->
+    <Setter Property="FontFamily" Value="compositefont:fonts:Inter#Inter, $Default#Inter, $Default"/>
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
+    <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+    <Setter Property="FontSize" Value="14"/>
+  </Style>
+
+  <!-- Buttons, CheckBox, RadioButton, Separator and ToggleSwitch: Fluent control themes (lib.rs). -->
+
+  <!-- Text input: TextBox is a Fluent control theme (lib.rs); MaskedTextBox
+       is still drawn natively. -->
+  <Style Selector="MaskedTextBox">
+    <Setter Property="Background" Value="{DynamicResource TextControlBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="MaskedTextBox:pointerover">
+    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundPointerOver}"/>
+  </Style>
+  <Style Selector="MaskedTextBox:focus">
+    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundFocused}"/>
+  </Style>
+  <!-- Fluent dims a disabled text box through its brushes, not its opacity;
+       the box is drawn natively, so they go on the control itself. -->
+  <Style Selector="MaskedTextBox:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundDisabled}"/>
+    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundDisabled}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushDisabled}"/>
+  </Style>
+  <Style Selector="NumericUpDown">
+    <Setter Property="Background" Value="{DynamicResource TextControlBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}"/>
+    <Setter Property="MinHeight" Value="32"/>
+  </Style>
+
+  <!-- ContentControl's default template, which Avalonia sets in code. -->
+  <Style Selector="ContentControl">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter"
+                          Background="{TemplateBinding Background}"
+                          BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Lists: ListBox and ListBoxItem are Fluent control themes (lib.rs);
+       ComboBox and ComboBoxItem too. -->
+  <Style Selector="TreeView">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="border" Background="{TemplateBinding Background}"
+                BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                CornerRadius="{TemplateBinding CornerRadius}">
+          <ScrollViewer Name="PART_ScrollViewer">
+            <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}"/>
+          </ScrollViewer>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TreeViewItem">
+    <Setter Property="Padding" Value="0,6"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="TreeViewItem:selected">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
+  </Style>
+
+  <!-- TableView -->
+  <Style Selector="TableView">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="TableViewRow">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="MinHeight" Value="28"/>
+  </Style>
+  <Style Selector="TableViewRow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
+  </Style>
+  <Style Selector="TableViewRow:selected">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
+  </Style>
+  <Style Selector="TableViewCell">
+    <Setter Property="Padding" Value="8,4"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="ContentPresenter.columnHeader">
+    <Setter Property="Padding" Value="8,6"/>
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+  </Style>
+  <Style Selector="Thumb#PART_Resizer">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Width" Value="6"/>
+  </Style>
+
+  <!-- Tabs -->
+  <Style Selector="TabItem">
+    <Setter Property="Padding" Value="12,8"/>
+    <Setter Property="FontSize" Value="16"/>
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="TabItem:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+  </Style>
+  <Style Selector="TabItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+  </Style>
+
+  <!-- SplitView -->
+  <Style Selector="SplitView">
+    <Setter Property="PaneBackground" Value="{DynamicResource SystemControlPageBackgroundChromeLowBrush}"/>
+  </Style>
+
+  <!-- Expander -->
+  <Style Selector="Expander">
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+  </Style>
+
+  <!-- Range controls: Slider is a Fluent control theme (lib.rs). -->
+  <Style Selector="ProgressBar">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
+    <Setter Property="MinHeight" Value="4"/>
+  </Style>
+
+  <!-- Menus and popups -->
+  <Style Selector="Menu">
+    <Setter Property="Background" Value="{DynamicResource MenuBarBackground}"/>
+  </Style>
+  <Style Selector="NativeMenuBar">
+    <Setter Property="Background" Value="{DynamicResource MenuBarBackground}"/>
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="Padding" Value="11,6,11,7"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="4"/>
+  </Style>
+  <Style Selector="MenuItem:pointerover">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:submenuopen">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlDisabledBaseMediumLowBrush}"/>
+  </Style>
+  <Style Selector="Border.popup">
+    <Setter Property="Background" Value="{DynamicResource PopupBackground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="4"/>
+  </Style>
+  <Style Selector="Border.popup.menu">
+    <Setter Property="MinWidth" Value="140"/>
+  </Style>
+  <Style Selector="Border.popup.dropdown">
+    <Setter Property="Padding" Value="0,3"/>
+  </Style>
+  <Style Selector="Border.popup.tooltip">
+    <Setter Property="Padding" Value="8,5,8,7"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="MaxWidth" Value="320"/>
+  </Style>
+  <Style Selector="Border.popup.flyout">
+    <Setter Property="Padding" Value="12"/>
+  </Style>
+  <Style Selector="Border.popup.bare">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+
+  <Style Selector="GridSplitter">
+    <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
+    <Setter Property="MinWidth" Value="1"/>
+    <Setter Property="MinHeight" Value="1"/>
+  </Style>
+</Styles>
+"##;

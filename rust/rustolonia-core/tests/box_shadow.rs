@@ -13,7 +13,7 @@ fn load(body: &str) -> NodeId {
     let text =
         format!("<Window {NS} Width=\"200\" Height=\"200\" Background=\"White\">{body}</Window>");
     with_ui(|ui| {
-        rustolonia_core::theme::ensure_installed(ui);
+        rustolonia_theme_fluent::install(ui);
         let ctx = XamlContext::new(Rc::new(NoHooks));
         let window = xaml::load(ui, &ctx, &text).unwrap();
         ui.windows.push(window);

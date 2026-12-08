@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-Copies Avalonia's Fluent theme XAML into rustolonia-core, which loads it as
-its built-in theme (rust/rustolonia-core/src/fluent.rs).
+Copies Avalonia's Fluent theme XAML into rustolonia-theme-fluent, the Rust
+core's Fluent theme (rust/rustolonia-theme-fluent/src/lib.rs).
 
 .DESCRIPTION
 The Rust core renders with Avalonia's own Fluent resources and control
@@ -13,7 +13,7 @@ refreshes the resource files and every control theme the core already uses.
 .PARAMETER Add
 Control theme files to start using, for example Expander,TabControl (file
 names under Avalonia.Themes.Fluent/Controls, without .xaml). Then list the
-control in CONTROLS in rust/rustolonia-core/src/fluent.rs.
+control in CONTROLS in rust/rustolonia-theme-fluent/src/lib.rs.
 
 .EXAMPLE
 pwsh ./rust/sync-fluent-theme.ps1
@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $source = Join-Path $PSScriptRoot '..' 'avalonia-src' 'src' 'Avalonia.Themes.Fluent'
-$target = Join-Path $PSScriptRoot 'rustolonia-core' 'fluent'
+$target = Join-Path $PSScriptRoot 'rustolonia-theme-fluent' 'fluent'
 if (-not (Test-Path -LiteralPath (Join-Path $source 'FluentTheme.xaml'))) {
     throw "Avalonia sources not found at ${source}: run git submodule update --init avalonia-src"
 }

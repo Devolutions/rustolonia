@@ -3290,6 +3290,7 @@ dependencies = [
  "image",
  "pollster",
  "roxmltree 0.21.2",
+ "rustolonia-theme-fluent",
  "softbuffer",
  "tiny-skia",
  "tray-icon",
@@ -3306,6 +3307,8 @@ dependencies = [
  "rfd",
  "rustolonia-core",
  "rustolonia-sys",
+ "rustolonia-theme",
+ "rustolonia-theme-fluent",
  "serde_json",
  "tiny-skia",
 ]
@@ -3333,6 +3336,22 @@ dependencies = [
  "sha2",
  "tar",
  "ureq",
+]
+
+[[package]]
+name = "rustolonia-theme"
+version = "12.2.3"
+dependencies = [
+ "rustolonia-core",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "rustolonia-theme-fluent"
+version = "12.2.3"
+dependencies = [
+ "rustolonia-core",
+ "rustolonia-theme",
 ]
 
 [[package]]

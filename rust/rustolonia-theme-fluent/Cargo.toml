@@ -1,0 +1,14 @@
+[package]
+name = "rustolonia-theme-fluent"
+version = "12.2.3"
+edition = "2021"
+license = "MIT"
+description = "Avalonia's Fluent theme for rustolonia-core, loaded from Avalonia's own XAML"
+repository = "https://github.com/Devolutions/rustolonia"
+rust-version = "1.88"
+keywords = ["avalonia", "gui", "ui", "xaml", "theme"]
+categories = ["gui"]
+
+[dependencies]
+rustolonia-core = { version = "=12.2.3", path = "../rustolonia-core" }
+rustolonia-theme = { version = "=12.2.3", path = "../rustolonia-theme" }

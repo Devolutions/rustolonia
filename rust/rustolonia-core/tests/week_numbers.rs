@@ -9,6 +9,7 @@ fn d(y: i32, m: u32, day: u32) -> Date {
 
 #[test]
 fn week_of_year_matches_dotnet() {
+    rustolonia_theme_fluent::register();
     // FirstFourDayWeek, Monday.
     assert_eq!(d(2021, 1, 1).week_of_year(2, 1), 53);
     assert_eq!(d(2021, 1, 4).week_of_year(2, 1), 1);

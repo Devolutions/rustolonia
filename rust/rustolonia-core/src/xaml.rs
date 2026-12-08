@@ -1619,6 +1619,9 @@ impl<'a> Loader<'a> {
                         }
                     }
                 }
+                // A registered theme, which the element selects (theme.rs).
+                n if crate::theme::request_from_xaml(n) => {}
+                // Themes the core does not have registered.
                 "FluentTheme" | "SimpleTheme" | "DataGridTheme" => {}
                 n if n.ends_with(".Resources") => {
                     let dict = ResourceDict::new();

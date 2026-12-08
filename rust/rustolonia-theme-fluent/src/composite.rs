@@ -1,7 +1,7 @@
 //! Theme templates for the composite controls (pickers, calendar,
 //! auto-complete, split and drop-down buttons, command bar, pager,
 //! notifications, refresh container, transitioning content). Their behaviour
-//! lives in `controls::composite`, which wires the named `PART_` elements.
+//! lives in `rustolonia_core::controls::composite`, which wires the named `PART_` elements.
 
 pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

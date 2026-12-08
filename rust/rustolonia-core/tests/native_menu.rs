@@ -28,6 +28,7 @@ fn bounds(node: NodeId) -> Rect {
 
 #[test]
 fn native_menu_submenu_opens_as_popup() {
+    rustolonia_theme_fluent::register();
     let (window, file, open) = with_ui(|ui| {
         let ctx = XamlContext::new(Rc::new(NoHooks));
         let window = xaml::load(

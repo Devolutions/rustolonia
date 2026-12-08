@@ -28,6 +28,12 @@ pub mod values;
 pub mod view;
 pub mod view_model;
 
+/// Theming for the Rust core (feature `rust-core`): choose the theme the
+/// application renders with, extend the Fluent theme or build another from
+/// XAML. The .NET core always uses Avalonia's Fluent theme.
+#[cfg(feature = "rust-core")]
+pub use rustolonia_host::theming;
+
 /// Escape hatch for low-level `rustolonia-sys` COM handles (`HostExports`, `ComPtr`).
 pub mod raw {
     pub use rustolonia_sys::{ComPtr, HostExports};

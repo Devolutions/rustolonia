@@ -39,6 +39,7 @@ fn at(window: NodeId, t: f64) {
 
 #[test]
 fn opacity_transition_runs_and_finishes() {
+    rustolonia_theme_fluent::register();
     anim::set_clock(Some(0.0));
     let window = load(
         r#"<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -65,6 +66,7 @@ fn opacity_transition_runs_and_finishes() {
 
 #[test]
 fn style_keyframes_loop_and_stop_with_the_style() {
+    rustolonia_theme_fluent::register();
     anim::set_clock(Some(10.0));
     let window = load(
         r#"<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">

@@ -336,8 +336,8 @@ not signing inputs. Missing explicitly requested signing inputs fail the build.
 
 The first release is **12.1.0**, backed by upstream Avalonia **12.1.3**.
 Keep all the crates (`rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
-`rustolonia-bindgen`, and the opt-in Rust core's `rustolonia-core` and
-`rustolonia-host`) and the native host at that version. Major/minor
+`rustolonia-bindgen`, and the opt-in Rust core's `rustolonia-core`,
+`rustolonia-theme`, `rustolonia-theme-fluent` and `rustolonia-host`) and the native host at that version. Major/minor
 identify the Avalonia line; the patch starts at zero and counts Rustolonia
 releases independently, not upstream patches. The exact upstream revision
 remains recorded in `release-manifest.json` and the producer submodule.
@@ -362,11 +362,13 @@ for code-first apps; compiled AXAML/view-model apps still build their own host.
 Release tags and host assets must remain immutable after publication.
 
 Optionally, `rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
-`rustolonia-bindgen`, `rustolonia-core` and `rustolonia-host` can be published
+`rustolonia-bindgen`, `rustolonia-core`, `rustolonia-theme`,
+`rustolonia-theme-fluent` and `rustolonia-host` can be published
 to crates.io at the same version as the NativeAOT host tarballs attached to the
 GitHub release `v<version>`. `rustolonia` pins `rustolonia-sys = "=<version>"`,
 `rustolonia-macros = "=<version>"` and its optional (`rust-core`)
-`rustolonia-host = "=<version>"`, which pins `rustolonia-core`, and `rustolonia-sys` embeds
+`rustolonia-host = "=<version>"`, which pins `rustolonia-core` and the theme
+crates, and `rustolonia-sys` embeds
 `host-checksums.txt` (the SHA-256 of every RID tarball), so a published crate
 can only ever load the host it was released with. `avalonia-sample` stays
 `publish = false`.
@@ -379,7 +381,7 @@ host. Packaging is checked in CI with:
 
 ```bash
 cd rust
-cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen   -p rustolonia-core -p rustolonia-host -p rustolonia \
+cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen   -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-host -p rustolonia \
   --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' \
   --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 ```

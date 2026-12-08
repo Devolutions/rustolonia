@@ -25,6 +25,7 @@ fn string(tb: NodeId, prop: props::Prop) -> String {
 
 #[test]
 fn caret_index_is_coerced_to_the_text() {
+    rustolonia_theme_fluent::register();
     let tb = text_box("abc");
     with_ui(|ui| ui.set(tb, p::CARET_INDEX, Value::Int(10)));
     assert_eq!(int(tb, p::CARET_INDEX), 3);
@@ -36,6 +37,7 @@ fn caret_index_is_coerced_to_the_text() {
 
 #[test]
 fn caret_index_skips_into_a_line_break() {
+    rustolonia_theme_fluent::register();
     let tb = text_box("a\r\nb");
     with_ui(|ui| ui.set(tb, p::CARET_INDEX, Value::Int(2)));
     assert_eq!(int(tb, p::CARET_INDEX), 3, "not between \\r and \\n");
@@ -43,6 +45,7 @@ fn caret_index_skips_into_a_line_break() {
 
 #[test]
 fn selection_properties_select_text() {
+    rustolonia_theme_fluent::register();
     let tb = text_box("hello world");
     with_ui(|ui| {
         ui.set(tb, p::SELECTION_START, Value::Int(6));
@@ -54,6 +57,7 @@ fn selection_properties_select_text() {
 
 #[test]
 fn setting_selected_text_replaces_the_selection() {
+    rustolonia_theme_fluent::register();
     let tb = text_box("hello world");
     with_ui(|ui| {
         ui.set(tb, p::SELECTION_START, Value::Int(0));
@@ -67,6 +71,7 @@ fn setting_selected_text_replaces_the_selection() {
 
 #[test]
 fn undo_keeps_at_most_the_undo_limit() {
+    rustolonia_theme_fluent::register();
     let tb = text_box("");
     with_ui(|ui| {
         ui.set(tb, p::UNDO_LIMIT, Value::Int(2));
@@ -84,6 +89,7 @@ fn undo_keeps_at_most_the_undo_limit() {
 
 #[test]
 fn disabled_undo_records_nothing() {
+    rustolonia_theme_fluent::register();
     let tb = text_box("");
     with_ui(|ui| {
         ui.set(tb, p::IS_UNDO_ENABLED, Value::Bool(false));

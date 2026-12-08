@@ -90,7 +90,7 @@ if (-not $IsWindows) {
 }
 
 # The workspace's default members: the .NET core path, without the opt-in
-# Rust core (rustolonia-core, rustolonia-host).
+# Rust core (rustolonia-core, its themes, rustolonia-host).
 cargo test --manifest-path (Join-Path $PSScriptRoot 'Cargo.toml')
 Write-Host "$rid NativeAOT host: $hostFile"
 
