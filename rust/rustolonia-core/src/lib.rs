@@ -19,6 +19,14 @@
 //! Frames are drawn by tiny-skia on the CPU. With the `gpu` feature they are
 //! presented through a wgpu swapchain (Direct3D 12, Vulkan, Metal, OpenGL or
 //! WebGPU) instead of a CPU blit; `RUSTOLONIA_SOFTWARE=1` turns that off.
+//!
+//! # Rendering in memory
+//!
+//! [`offscreen::OffscreenView`] renders a UI tree into a caller's BGRA
+//! buffer and reports the rectangles that changed, with input injected by
+//! the embedder. Without the default `windowing` feature the crate links no
+//! winit, softbuffer, tray or system clipboard code, and views are the only
+//! way to show anything.
 
 pub mod a11y;
 pub mod anim;
@@ -33,8 +41,14 @@ pub mod geometry;
 pub mod gpu;
 pub mod input;
 pub mod layout;
-pub mod pixel;
 #[cfg(not(target_os = "emscripten"))]
+pub mod offscreen;
+pub mod pixel;
+#[cfg(all(not(target_os = "emscripten"), feature = "windowing"))]
+pub mod platform;
+/// Without `windowing`: no event loop or OS windows, only offscreen views.
+#[cfg(all(not(target_os = "emscripten"), not(feature = "windowing")))]
+#[path = "platform_headless.rs"]
 pub mod platform;
 /// The browser has no winit backend: its own single-view platform.
 #[cfg(target_os = "emscripten")]

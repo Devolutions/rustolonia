@@ -62,7 +62,7 @@ struct Tray {
     dirty_tool_tip: bool,
     dirty_visible: bool,
     dirty_menu: bool,
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(all(feature = "windowing", any(windows, target_os = "macos")))]
     os: Option<tray_icon::TrayIcon>,
 }
 
@@ -75,7 +75,10 @@ thread_local! {
 
 /// True where trays show an operating-system icon.
 pub fn supported() -> bool {
-    cfg!(any(windows, target_os = "macos"))
+    cfg!(all(
+        feature = "windowing",
+        any(windows, target_os = "macos")
+    ))
 }
 
 fn update(tray: u64, f: impl FnOnce(&mut Tray)) -> bool {
@@ -107,7 +110,7 @@ pub fn create(handler: Rc<dyn Fn(TrayEvent)>) -> u64 {
                 dirty_tool_tip: true,
                 dirty_visible: true,
                 dirty_menu: true,
-                #[cfg(any(windows, target_os = "macos"))]
+                #[cfg(all(feature = "windowing", any(windows, target_os = "macos")))]
                 os: None,
             },
         )
@@ -320,11 +323,11 @@ pub fn tray_of(id: NodeId) -> Option<u64> {
 /// Applies pending changes to the operating-system icons. Called from the
 /// event loop.
 pub fn sync() {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(all(feature = "windowing", any(windows, target_os = "macos")))]
     os::sync();
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(all(feature = "windowing", any(windows, target_os = "macos")))]
 mod os {
     use super::*;
     use tray_icon::menu::{

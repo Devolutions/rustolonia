@@ -844,6 +844,89 @@ platform drag loop is not safe. File type associations are packaging metadata
 (template snippets), not application code; MSIX and platform installers remain
 out of scope.
 
+## In memory (Rust core, no window)
+
+The Rust core can draw a small UI tree into memory for an embedder that has
+no window of its own to give it: a remote desktop server drawing its own
+chrome, an overlay, a test. `rustolonia_core::offscreen::OffscreenView` is a
+`Window` node with a size in device pixels and a scale factor; the embedder
+renders it into its own buffer, feeds it input and changes the tree between
+renders. No .NET host, window or OS compositor is involved.
+
+```toml
+[dependencies]
+# Without the default `windowing` feature: no winit, softbuffer, AccessKit
+# adapter, tray icon or system clipboard is linked.
+rustolonia-core = { git = "https://github.com/Devolutions/rustolonia", default-features = false }
+rustolonia-theme-fluent = { git = "https://github.com/Devolutions/rustolonia" }
+```
+
+```rust
+use rustolonia_core::offscreen::{key, OffscreenView, PointerButton};
+use rustolonia_core::{props::p, tree::with_ui, Value};
+
+with_ui(rustolonia_theme_fluent::install);
+let mut view = OffscreenView::from_xaml(TOOLBAR_AXAML, 1920, 72, 1.5)?;
+let address = view.find("Address").unwrap();
+view.on_click(view.find("Reload").unwrap(), || reload());
+
+// Each turn of the embedder's loop:
+view.pointer_move(x, y);                                   // device pixels
+view.pointer_button(x, y, PointerButton::Left, true);
+view.key_down(key::ENTER, None);
+with_ui(|ui| ui.set(address, p::TEXT, Value::from(url))); // bound state
+let damage = view.render(&mut frame[offset..], stride);   // BGRA, top-down
+for rect in damage { send(rect) }                          // only what changed
+```
+
+| Need | API |
+| --- | --- |
+| A view of a size and scale | `OffscreenView::new(node, width, height, scale)`, `from_xaml`; `resize` |
+| Render | `render(&mut [u8], stride)`: BGRA rows from the top, premultiplied, opaque unless the window's background is transparent; `snapshot` draws the whole view into another buffer without disturbing `render`'s damage tracking |
+| What changed | `render`'s result: the rectangles whose pixels differ from the last render, merged into their bounding box past `set_max_damage_rects` (32); the whole view after `new`, `resize` and `invalidate` |
+| Cheap when idle | `update`/`needs_render`: `render` draws nothing and returns no rectangles when nothing drawn changed |
+| Pointer | `pointer_move`, `pointer_button` (double clicks are counted), `pointer_wheel`, `pointer_leave` |
+| Keyboard | `set_modifiers`, `key_down(key, text)` (true when the view used the key), `key_up`, `text_input`; `key::*` and `key::from_name` give Avalonia `Key` values |
+| State | `is_pointer_over`, `is_pressed`, `is_focused`, `focused`, `focus`, `hit_test`, `cursor` (an Avalonia cursor name) |
+| Callbacks | `on_click(node, f)`, `on_event(node, "TextChanged", f)`; handlers run outside the UI borrow and may change the tree |
+| Activation | `set_active(false)` when the embedder loses focus: popups close and focus visuals follow |
+| Scheduling | `offscreen::next_wakeup()` (caret blink, tooltips, animations, posted work); `offscreen::set_waker` for work posted from other threads |
+
+Coordinates are device pixels; layout runs in device-independent pixels
+(`size()` is the pixel size divided by the scale). Changing the scale with
+`resize` lays the view out again and re-renders text for the new scale.
+
+`render` settles the UI first (posted work, due timers, animations,
+bindings, styles, layout), then draws only if something it shows changed.
+It diffs the new frame against the previous one in 16-pixel tiles and
+tightens each rectangle to the pixels that differ, so the damage is exact:
+a hover reports the button, a caret blink the caret. It writes only those
+rectangles, so the target must keep what the previous render left; call
+`invalidate` if it did not. On a 1920x48 toolbar (release build, one core),
+a change such as a hover or a new status text takes about 0.35 ms to
+render and diff, and an unchanged view about 1 µs; at 2880x72 (scale 1.5)
+a change takes about 0.75 ms. The first render, which installs the theme and
+loads fonts, takes about 35 ms. `cargo run --release -p rustolonia-core
+--no-default-features --example offscreen` measures this.
+
+### Rules
+
+- The UI arena is per thread: create, drive and drop views on one thread.
+  `platform::post` from other threads runs in the next `update` or `render`.
+- Several views may share the thread; each tracks its own damage. Hover,
+  pointer capture and keyboard modifiers are per thread, as they are for the
+  windows of one application.
+- Text uses the system fonts (cosmic-text's font database), Segoe UI first.
+  Load an application font with `text::load_font_data` before the first
+  render to get the same text everywhere.
+- Without `windowing`, the clipboard stays in the process unless the
+  embedder installs one with `platform::set_clipboard`;
+  `platform::set_system_theme_variant` chooses light or dark; popups
+  (tooltips, flyouts, drop-downs) draw inside the view and are clipped to it;
+  `Window`s other than views are never shown; and links are not opened.
+- With `windowing`, views work beside native windows on the event loop's
+  thread.
+
 ## Browser (WebAssembly)
 
 Avalonia runs in the browser on the .NET WebAssembly runtime (Mono), and so
