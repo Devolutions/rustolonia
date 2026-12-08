@@ -409,7 +409,7 @@ SHA-256 of `avalonia-rust-abi.h`), which `rustolonia-sys` checks after
 extraction; it also records the platform, source revision, producer pin, patches, and
 per-file hashes. Archives are deterministic: sorted entries, uid/gid 0, fixed
 modes, and an mtime from `SOURCE_DATE_EPOCH` (or the HEAD commit time). The
-version comes from `release-manifest.json` and must match all three crates.
+version comes from `release-manifest.json` and must match every crate's version.
 Platform floors for release builds are listed in [PLATFORMS.md](PLATFORMS.md#prebuilt-host-platform-floors).
 
 Both Linux architectures additionally publish a `-drm` archive selected by the
@@ -646,8 +646,8 @@ to the publish phase.
 
 #### One-dispatch release
 
-1. `pwsh rust/prepare-release.ps1 -Version X.Y.Z` sets the version of the
-   three crates, the exact `rustolonia-sys` pin, `release-manifest.json`, and
+1. `pwsh rust/prepare-release.ps1 -Version X.Y.Z` sets the version of every
+   crate, the exact pins between them, `release-manifest.json`, and
    `build/SharedVersion.props`, clears `host-checksums.txt`, and refreshes
    `Cargo.lock`. Merge that change to `master` through a pull request.
 2. Dispatch **Release** from `master`:
@@ -738,8 +738,15 @@ a `build_run_id` whose run succeeded.
    or environment approval.
 5. To also publish crates, select `publish_crates = true`. The separate
    `publish-crates` job requires approval in the `crates-io` environment and
-   configured crates.io trusted publishing for all three crates. It packages
-   and publishes `rustolonia-sys`, `rustolonia-bindgen`, and `rustolonia`.
+   crates.io trusted publishing configured for every crate it publishes. It
+   packages and publishes, in dependency order, `rustolonia-sys`,
+   `rustolonia-macros`, `rustolonia-bindgen`, `rustolonia-core`,
+   `rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple`,
+   `rustolonia-host` and `rustolonia`. `rustolonia-apk` (installed from the
+   tag) and `rustolonia-parity` are not published. A crate it cannot publish
+   stops the job after the crates before it are already published, so
+   publish a release that adds a crate by hand (see
+   [Publishing a new crate](#publishing-a-new-crate)).
    This cannot be combined with `draft = true`. Re-running publication for
    an existing release fails rather than overwriting assets.
 
@@ -779,6 +786,30 @@ uses GitHub's `id-token: write` and `attestations: write` permissions.
 
 Signing is enabled by setting the `AVALONIA_RUST_SIGN_COMMAND` repository
 variable (see [Signing hook](#signing-hook)).
+
+#### Publishing a new crate
+
+crates.io accepts trusted publishing only for a crate that already exists,
+so the `publish-crates` job cannot publish a crate's first version. Publish
+the first release that contains a new crate (for example the theme crates,
+`rustolonia-theme`, `rustolonia-theme-fluent` and `rustolonia-theme-simple`)
+by hand:
+
+1. Dispatch the release with `publish_crates = false`.
+2. From a checkout of the `vX.Y.Z` tag, a maintainer publishes every crate,
+   with a personal crates.io API token, using the job's command:
+
+   ```powershell
+   cd rust
+   cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
+   ```
+
+3. On crates.io, add the other maintainers as owners of each new crate,
+   and in its settings add a trusted publisher: repository
+   `Devolutions/rustolonia`, workflow `release.yml`, environment
+   `crates-io`. Then revoke the personal token if it was created for this.
+
+Later releases publish the crate through the job.
 
 ## SBOM (EU CRA) scope
 
