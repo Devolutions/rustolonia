@@ -5,6 +5,7 @@ use crate::geom::*;
 use crate::layout::{self, display_text, text_layout, text_style};
 use crate::props::{p, Prop};
 use crate::text::{self, Target};
+use crate::theme::native::{self, NativeColor, NativeLength};
 use crate::tree::{pseudo, NodeId, Ui};
 use crate::types::Kind;
 use crate::value::*;
@@ -55,11 +56,11 @@ pub fn render_window(
         .as_brush()
         .and_then(|b| b.solid_color())
         .or_else(|| {
-            crate::resources::find_resource(ui, window, "SystemControlBackgroundAltHighBrush")
+            crate::resources::find_resource(ui, window, native::WINDOW_BACKGROUND.key)
                 .and_then(|v| v.as_brush())
                 .and_then(|b| b.solid_color())
         })
-        .unwrap_or(Color::WHITE);
+        .unwrap_or(native::WINDOW_BACKGROUND.fallback);
     // A transparent window lets its background's alpha through; any other
     // draws it over its `TransparencyBackgroundFallback`, as Avalonia does.
     if crate::window_style::is_transparent(window) {
@@ -777,12 +778,12 @@ impl Renderer<'_> {
         text::draw(&mut target, layout, origin, t.sx, color, state.alpha);
     }
 
-    /// The colour of a brush property, else of the theme resource `key`.
-    fn brush_color(&self, id: NodeId, prop: Prop, key: &str) -> Color {
+    /// The colour of a brush property, else of the theme resource `fill`.
+    fn brush_color(&self, id: NodeId, prop: Prop, fill: NativeColor) -> Color {
         self.ui
             .get_brush(id, prop)
             .map(|b| b.approx_color())
-            .unwrap_or_else(|| theme_color(self.ui, id, key, Color::BLACK))
+            .unwrap_or_else(|| native_color(self.ui, id, fill))
     }
 
     fn foreground(&self, id: NodeId) -> Color {
@@ -790,14 +791,7 @@ impl Renderer<'_> {
             .get(id, p::FOREGROUND)
             .as_brush()
             .map(|b| b.approx_color())
-            .unwrap_or_else(|| {
-                theme_color(
-                    self.ui,
-                    id,
-                    "SystemControlForegroundBaseHighBrush",
-                    Color::BLACK,
-                )
-            })
+            .unwrap_or_else(|| native_color(self.ui, id, native::FOREGROUND))
     }
 
     fn draw_node(&mut self, id: NodeId, parent: &State) {
@@ -926,12 +920,7 @@ impl Renderer<'_> {
             .flatten();
             for c in children {
                 if Some(c) == dim_before {
-                    let dim = theme_color(
-                        ui,
-                        id,
-                        "SplitViewLightDismissOverlayBackground",
-                        Color::argb(0x99, 0xFF, 0xFF, 0xFF),
-                    );
+                    let dim = native_color(ui, id, native::LIGHT_DISMISS_OVERLAY);
                     self.fill_rect(Rect::from_size(size), dim, &state);
                 }
                 self.draw_node(c, &state);
@@ -1104,12 +1093,12 @@ impl Renderer<'_> {
                 self.draw_box_sized(size, bg, bb, bt, cr, background_sizing(ui, id), state);
                 // Fluent's DropDownGlyph: its chevron fitted (Uniform) into a
                 // 12 x 12 icon, 10 from the right edge, vertically centred.
-                let key = if ui.get_bool(id, p::IS_ENABLED) {
-                    "ComboBoxDropDownGlyphForeground"
+                let glyph = if ui.get_bool(id, p::IS_ENABLED) {
+                    native::COMBO_BOX_GLYPH
                 } else {
-                    "ComboBoxDropDownGlyphForegroundDisabled"
+                    native::COMBO_BOX_GLYPH_DISABLED
                 };
-                let fg = theme_color(ui, id, key, self.foreground(id));
+                let fg = theme_color(ui, id, glyph.key, self.foreground(id));
                 if let Some(g) = crate::geometry::Geometry::parse(COMBO_BOX_GLYPH) {
                     let b = g.bounds();
                     let s = 12.0 / b.width.max(b.height);
@@ -1133,14 +1122,7 @@ impl Renderer<'_> {
                 let c = ui
                     .get_brush(id, p::BACKGROUND)
                     .map(|b| b.approx_color())
-                    .unwrap_or_else(|| {
-                        theme_color(
-                            ui,
-                            id,
-                            "SystemControlForegroundBaseLowBrush",
-                            Color::rgba(0, 0, 0, 0x33),
-                        )
-                    });
+                    .unwrap_or_else(|| native_color(ui, id, native::SEPARATOR));
                 self.fill_rect(Rect::from_size(size), c, state);
             }
             Kind::Expander => {
@@ -1234,12 +1216,7 @@ impl Renderer<'_> {
     fn draw_focus(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
         let ui = self.ui;
         if ui.has_pseudo(id, pseudo::FOCUS_VISIBLE) && kind != Kind::TextBox {
-            let c = theme_color(
-                ui,
-                id,
-                "SystemControlFocusVisualPrimaryBrush",
-                Color::rgba(0, 0, 0, 0xCC),
-            );
+            let c = native_color(ui, id, native::FOCUS_VISUAL);
             let cr = ui.get_corner_radius(id, p::CORNER_RADIUS);
             if let Some(path) = rounded_rect(
                 Rect::new(-1.0, -1.0, size.width + 2.0, size.height + 2.0),
@@ -1278,10 +1255,7 @@ impl Renderer<'_> {
             let sel = ui
                 .get_brush(id, p::SELECTION_BRUSH)
                 .map(|b| b.approx_color())
-                .unwrap_or_else(|| {
-                    theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4))
-                        .with_alpha_factor(0.4)
-                });
+                .unwrap_or_else(|| native_color(ui, id, native::ACCENT).with_alpha_factor(0.4));
             for r in layout.range_rects(ba, bb) {
                 let r = r.translate(x0, inner.y);
                 self.fill_rect(r, sel, state);
@@ -1428,7 +1402,7 @@ impl Renderer<'_> {
         let focused = ui.has_pseudo(id, pseudo::FOCUS);
         if focused && !bt.is_zero() {
             // Fluent focus underline.
-            let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+            let accent = native_color(ui, id, native::ACCENT);
             self.fill_rect(
                 Rect::new(
                     cr.bottom_left.min(4.0),
@@ -1494,12 +1468,7 @@ impl Renderer<'_> {
                     text::Trimming::Character,
                     0,
                 );
-                let c = theme_color(
-                    ui,
-                    id,
-                    "SystemControlPageTextBaseMediumBrush",
-                    Color::rgba(0, 0, 0, 0x99),
-                );
+                let c = native_color(ui, id, native::PLACEHOLDER);
                 let c = match ui.get_brush(id, p::PLACEHOLDER_FOREGROUND) {
                     // Fluent's TextControlPlaceholderOpacity.
                     Some(b) => b.approx_color().with_alpha_factor(0.6),
@@ -1523,10 +1492,7 @@ impl Renderer<'_> {
                 let sel = ui
                     .get_brush(id, p::SELECTION_BRUSH)
                     .map(|b| b.approx_color())
-                    .unwrap_or_else(|| {
-                        theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4))
-                            .with_alpha_factor(0.4)
-                    });
+                    .unwrap_or_else(|| native_color(ui, id, native::ACCENT).with_alpha_factor(0.4));
                 for r in layout.range_rects(ba, bb2) {
                     let r = r.translate(origin.x, origin.y);
                     self.fill_rect(r, sel, &st);
@@ -1988,19 +1954,12 @@ impl Renderer<'_> {
         let track = ui
             .get_brush(id, p::BACKGROUND)
             .map(|b| b.approx_color())
-            .unwrap_or_else(|| {
-                theme_color(
-                    ui,
-                    id,
-                    "SystemControlBackgroundBaseLowBrush",
-                    Color::rgba(0, 0, 0, 0x33),
-                )
-            });
+            .unwrap_or_else(|| native_color(ui, id, native::PROGRESS_TRACK));
         let fill = ui
             .get_brush(id, p::FOREGROUND)
             .filter(|_| ui.get_set_value(id, p::FOREGROUND).is_some())
             .map(|b| b.approx_color())
-            .unwrap_or_else(|| theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4)));
+            .unwrap_or_else(|| native_color(ui, id, native::ACCENT));
         let text_h = if ui.get_bool(id, p::SHOW_PROGRESS_TEXT) {
             0.0
         } else {
@@ -2067,13 +2026,8 @@ impl Renderer<'_> {
         let ui = self.ui;
         let horizontal = ui.get_i64(id, p::ORIENTATION) == 0;
         let frac = self.range_fraction(id);
-        let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
-        let track = theme_color(
-            ui,
-            id,
-            "SystemControlForegroundBaseMediumLowBrush",
-            Color::rgba(0, 0, 0, 0x66),
-        );
+        let accent = native_color(ui, id, native::ACCENT);
+        let track = native_color(ui, id, native::SLIDER_TICK);
         let enabled = !ui.has_pseudo(id, pseudo::DISABLED);
         let accent = if enabled { accent } else { track };
         // `IsDirectionReversed`: the value grows from the far end.
@@ -2100,12 +2054,7 @@ impl Renderer<'_> {
                     v += freq;
                 }
             }
-            let tick_color = theme_color(
-                ui,
-                id,
-                "SystemControlForegroundBaseMediumLowBrush",
-                Color::rgba(0, 0, 0, 0x66),
-            );
+            let tick_color = native_color(ui, id, native::SLIDER_TICK);
             for t in ticks {
                 if max <= min || t < min || t > max {
                     continue;
@@ -2135,15 +2084,15 @@ impl Renderer<'_> {
         // increase part, on a 2 high track centred in the thumb's row (15
         // below the top: SliderPreContentMargin).
         let pad = layout::padding_of(ui, id);
-        let value_fill = self.brush_color(id, p::FOREGROUND, "SliderTrackValueFill");
-        let track_fill = self.brush_color(id, p::BACKGROUND, "SliderTrackFill");
-        let key = if enabled {
-            "SliderThumbBackground"
+        let value_fill = self.brush_color(id, p::FOREGROUND, native::SLIDER_VALUE_FILL);
+        let track_fill = self.brush_color(id, p::BACKGROUND, native::SLIDER_TRACK_FILL);
+        let thumb = if enabled {
+            native::SLIDER_THUMB
         } else {
-            "SliderThumbBackgroundDisabled"
+            native::SLIDER_THUMB_DISABLED
         };
-        let thumb_fill = theme_color(ui, id, key, accent);
-        let track_h = theme_f64(ui, id, "SliderTrackThemeHeight", 2.0);
+        let thumb_fill = theme_color(ui, id, thumb.key, accent);
+        let track_h = theme_f64(ui, id, native::SLIDER_TRACK_HEIGHT);
         let radius = 3.0_f64.min(track_h / 2.0);
         let along = if horizontal {
             size.width - pad.horizontal()
@@ -2302,7 +2251,7 @@ impl Renderer<'_> {
     fn draw_toggle_switch(&mut self, id: NodeId, size: Size, state: &State) {
         let ui = self.ui;
         let on = ui.get(id, p::IS_CHECKED).as_bool() == Some(true);
-        let accent = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+        let accent = native_color(ui, id, native::ACCENT);
         let fg = self.foreground(id);
         let top = crate::layout::toggle_switch_row_top(ui, id);
         let y = top + (size.height - top - 20.0) / 2.0;
@@ -2346,12 +2295,7 @@ impl Renderer<'_> {
         let (extent, viewport) = (st.extent, st.viewport);
         let offset = st.deferred_offset.unwrap_or(st.offset);
         let hover = ui.has_pseudo(id, pseudo::POINTEROVER) || ui.captured == Some(id);
-        let color = theme_color(
-            ui,
-            id,
-            "SystemControlForegroundBaseMediumBrush",
-            Color::rgba(0, 0, 0, 0x99),
-        );
+        let color = native_color(ui, id, native::SCROLL_BAR_THUMB);
         // Without `AllowAutoHide` the bars stay expanded.
         let hover = hover || !ui.get_bool(id, p::ALLOW_AUTO_HIDE);
         let color = color.with_alpha_factor(if hover { 0.8 } else { 0.45 });
@@ -2392,8 +2336,7 @@ impl Renderer<'_> {
                 self.fill_path(&path, &paint, state, FillRule::Winding);
             }
         } else if ui.has_pseudo(id, pseudo::SELECTED) {
-            let c = theme_color(ui, id, "SystemAccentColor", Color::rgb(0, 0x78, 0xD4))
-                .with_alpha_factor(0.25);
+            let c = native_color(ui, id, native::ACCENT).with_alpha_factor(0.25);
             self.fill_round(row, 4.0, c, state);
         } else if ui.has_pseudo(id, pseudo::POINTEROVER)
             && ui.hover_path.last().is_some_and(|h| {
@@ -2646,10 +2589,15 @@ fn device_rect(t: &SkTransform, r: Rect) -> (i32, i32, i32, i32) {
 }
 
 /// A theme number (an `x:Double` resource) with a fallback.
-fn theme_f64(ui: &Ui, id: NodeId, key: &str, fallback: f64) -> f64 {
-    crate::resources::find_resource(ui, id, key)
+fn theme_f64(ui: &Ui, id: NodeId, length: NativeLength) -> f64 {
+    crate::resources::find_resource(ui, id, length.key)
         .and_then(|v| v.as_f64())
-        .unwrap_or(fallback)
+        .unwrap_or(length.fallback)
+}
+
+/// A color the core draws with: the theme's, else the core's default.
+pub fn native_color(ui: &Ui, id: NodeId, color: NativeColor) -> Color {
+    theme_color(ui, id, color.key, color.fallback)
 }
 
 /// A theme color (resource brush or color) with a fallback.

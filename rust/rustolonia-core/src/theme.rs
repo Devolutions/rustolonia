@@ -155,3 +155,118 @@ pub fn ensure_installed(ui: &mut Ui) {
         crate::controls::invalidate_dynamic_resources();
     }
 }
+
+/// The theme resources the core reads when it draws a control natively,
+/// without a template (window backgrounds, focus visuals, scroll bars and
+/// the controls a theme leaves untemplated), with the value used when the
+/// current theme does not define one.
+///
+/// The keys are Avalonia's resource names. A theme that templates every
+/// control needs none of them; a theme that leaves controls to the core's
+/// drawing should define these to color them.
+pub mod native {
+    use crate::value::Color;
+
+    /// A color the core draws with: a `Color` or brush resource.
+    #[derive(Clone, Copy, Debug)]
+    pub struct NativeColor {
+        pub key: &'static str,
+        pub fallback: Color,
+    }
+
+    /// A length the core draws with: a `Double` resource.
+    #[derive(Clone, Copy, Debug)]
+    pub struct NativeLength {
+        pub key: &'static str,
+        pub fallback: f64,
+    }
+
+    const fn color(key: &'static str, fallback: Color) -> NativeColor {
+        NativeColor { key, fallback }
+    }
+
+    /// The platform's default accent color.
+    pub const ACCENT: NativeColor = color("SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+    /// A window without a `Background`.
+    pub const WINDOW_BACKGROUND: NativeColor =
+        color("SystemControlBackgroundAltHighBrush", Color::WHITE);
+    /// Text and glyphs of a control without a `Foreground`.
+    pub const FOREGROUND: NativeColor = color("SystemControlForegroundBaseHighBrush", Color::BLACK);
+    /// The keyboard focus rectangle.
+    pub const FOCUS_VISUAL: NativeColor = color(
+        "SystemControlFocusVisualPrimaryBrush",
+        Color::rgba(0, 0, 0, 0xCC),
+    );
+    /// A `Separator` without a `Background`.
+    pub const SEPARATOR: NativeColor = color(
+        "SystemControlForegroundBaseLowBrush",
+        Color::rgba(0, 0, 0, 0x33),
+    );
+    /// The overlay a light-dismiss `SplitView` pane casts on its content.
+    pub const LIGHT_DISMISS_OVERLAY: NativeColor = color(
+        "SplitViewLightDismissOverlayBackground",
+        Color::argb(0x99, 0xFF, 0xFF, 0xFF),
+    );
+    /// The drop-down chevron of a `ComboBox` (else its foreground).
+    pub const COMBO_BOX_GLYPH: NativeColor = color("ComboBoxDropDownGlyphForeground", Color::BLACK);
+    /// The chevron of a disabled `ComboBox` (else its foreground).
+    pub const COMBO_BOX_GLYPH_DISABLED: NativeColor =
+        color("ComboBoxDropDownGlyphForegroundDisabled", Color::BLACK);
+    /// Placeholder text of a text box without `PlaceholderForeground`.
+    pub const PLACEHOLDER: NativeColor = color(
+        "SystemControlPageTextBaseMediumBrush",
+        Color::rgba(0, 0, 0, 0x99),
+    );
+    /// The track of a `ProgressBar` without a `Background`.
+    pub const PROGRESS_TRACK: NativeColor = color(
+        "SystemControlBackgroundBaseLowBrush",
+        Color::rgba(0, 0, 0, 0x33),
+    );
+    /// Slider ticks, and the track and thumb of a disabled slider.
+    pub const SLIDER_TICK: NativeColor = color(
+        "SystemControlForegroundBaseMediumLowBrush",
+        Color::rgba(0, 0, 0, 0x66),
+    );
+    /// The filled part of a slider's track without a `Foreground`.
+    pub const SLIDER_VALUE_FILL: NativeColor = color("SliderTrackValueFill", Color::BLACK);
+    /// The rest of a slider's track without a `Background`.
+    pub const SLIDER_TRACK_FILL: NativeColor = color("SliderTrackFill", Color::BLACK);
+    /// A slider's thumb (else the accent color).
+    pub const SLIDER_THUMB: NativeColor = color("SliderThumbBackground", ACCENT.fallback);
+    /// A disabled slider's thumb (else the accent color).
+    pub const SLIDER_THUMB_DISABLED: NativeColor =
+        color("SliderThumbBackgroundDisabled", ACCENT.fallback);
+    /// Scroll bar thumbs.
+    pub const SCROLL_BAR_THUMB: NativeColor = color(
+        "SystemControlForegroundBaseMediumBrush",
+        Color::rgba(0, 0, 0, 0x99),
+    );
+    /// The thickness of a slider's track.
+    pub const SLIDER_TRACK_HEIGHT: NativeLength = NativeLength {
+        key: "SliderTrackThemeHeight",
+        fallback: 2.0,
+    };
+
+    /// Every color above.
+    pub const COLORS: &[NativeColor] = &[
+        ACCENT,
+        WINDOW_BACKGROUND,
+        FOREGROUND,
+        FOCUS_VISUAL,
+        SEPARATOR,
+        LIGHT_DISMISS_OVERLAY,
+        COMBO_BOX_GLYPH,
+        COMBO_BOX_GLYPH_DISABLED,
+        PLACEHOLDER,
+        PROGRESS_TRACK,
+        SLIDER_TICK,
+        SLIDER_VALUE_FILL,
+        SLIDER_TRACK_FILL,
+        SLIDER_THUMB,
+        SLIDER_THUMB_DISABLED,
+        SCROLL_BAR_THUMB,
+    ];
+
+    /// Every length above.
+    pub const LENGTHS: &[NativeLength] = &[SLIDER_TRACK_HEIGHT];
+}

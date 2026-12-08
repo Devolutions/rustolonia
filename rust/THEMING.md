@@ -53,6 +53,17 @@ theming::set_theme(Arc::new(custom));
 Anything that implements `Theme` can be registered. `install` fills
 `Ui::theme_resources` and `Ui::theme_styles`.
 
+## Controls the core draws itself
+
+Some visuals are drawn by the core itself, not by a template: window
+backgrounds, focus rectangles, scroll bars, and controls that the theme leaves
+untemplated. For these, the core reads the resources listed in
+`rustolonia_core::theme::native`. These are Avalonia resource names such as
+`SystemAccentColor` and `SystemControlFocusVisualPrimaryBrush`. A theme that
+does not define one gets the core's neutral default for it. Define them in
+your theme to restyle those visuals. The Fluent crate's tests check that
+Fluent defines every one of them in both the light and the dark variant.
+
 ## Updating the Fluent theme
 
 After updating `avalonia-src`, run `pwsh ./rust/sync-fluent-theme.ps1`. To
