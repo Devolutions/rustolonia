@@ -521,6 +521,13 @@ impl<'a> Loader<'a> {
                 Value::Null
             }));
         }
+        // Avalonia's `StringFormatConverter` (the Fluent and Simple
+        // progress bar text): the first value formats the others.
+        if name == "StringFormatConverter" {
+            return Ok(Value::Any(Rc::new(binding::MultiConverterResource(
+                Rc::new(binding::StringFormatConverter),
+            ))));
+        }
         if avalonia || ns.starts_with("clr-namespace:System") || ns.starts_with("using:System") {
             if let Some(v) = self.build_builtin_object(el, parent)? {
                 return Ok(v);
@@ -1287,11 +1294,16 @@ impl<'a> Loader<'a> {
                 }
             }
             "TemplateBinding" => {
-                let src = m
-                    .first()
-                    .or(m.get("Property"))
-                    .and_then(MArg::as_str)
-                    .ok_or("TemplateBinding without property")?;
+                let Some(src) = m.first().or(m.get("Property")).and_then(MArg::as_str) else {
+                    // `{TemplateBinding}`: the templated parent itself (a
+                    // popup's `PlacementTarget`).
+                    let mut b = build_binding(m, Some(self))?;
+                    b.source = Source::TemplatedParent;
+                    b.path = binding::Path::default();
+                    b.layer = Layer::Template;
+                    self.ui.set_binding(node, prop, Rc::new(b));
+                    return Ok(());
+                };
                 let src = props::prop(src.rsplit('.').next().unwrap_or(src));
                 if m.get("Converter").is_some() {
                     let mut b = build_binding(m, Some(self))?;
@@ -1857,6 +1869,7 @@ impl<'a> Loader<'a> {
                         "Binding" | "CompiledBinding" | "ReflectionBinding" => {
                             SetterValue::Binding(Rc::new(build_binding(&m, Some(self))?))
                         }
+                        "TemplateBinding" => self.template_binding_setter(&m)?,
                         "x:Null" => SetterValue::Value(Value::Null),
                         "x:Static" => SetterValue::Value(
                             self.static_member(m.first().and_then(MArg::as_str).unwrap_or("")),
@@ -1904,6 +1917,25 @@ impl<'a> Loader<'a> {
         Ok(Some(Setter { prop, value }))
     }
 
+    /// A binding of a `MultiBinding`: a `<Binding>`, or a
+    /// `<TemplateBinding Property="..."/>` of the templated parent.
+    fn multi_binding_part(&mut self, el: &XElement) -> Result<Binding, String> {
+        let mut b = self.binding_from_element(el)?;
+        if &*el.name == "TemplateBinding" {
+            b.source = Source::TemplatedParent;
+            b.path = match el.attr("Property") {
+                Some(name) => binding::Path {
+                    negate: 0,
+                    segments: vec![binding::Segment::Member(Rc::from(
+                        name.rsplit('.').next().unwrap_or(name),
+                    ))],
+                },
+                None => binding::Path::default(),
+            };
+        }
+        Ok(b)
+    }
+
     fn binding_from_element(&mut self, el: &XElement) -> Result<Binding, String> {
         // Treat attributes as named markup args.
         let mut m = Markup {
@@ -1927,13 +1959,13 @@ impl<'a> Loader<'a> {
             for c in el.elements() {
                 if c.name.ends_with(".Bindings") {
                     for cc in c.elements() {
-                        parts.push(Rc::new(self.binding_from_element(cc)?));
+                        parts.push(Rc::new(self.multi_binding_part(cc)?));
                     }
                 } else if matches!(
                     &*c.name,
-                    "Binding" | "CompiledBinding" | "ReflectionBinding"
+                    "Binding" | "CompiledBinding" | "ReflectionBinding" | "TemplateBinding"
                 ) {
-                    parts.push(Rc::new(self.binding_from_element(c)?));
+                    parts.push(Rc::new(self.multi_binding_part(c)?));
                 }
             }
             let conv = m.get("Converter").and_then(|c| match c {
@@ -1951,6 +1983,33 @@ impl<'a> Loader<'a> {
             b.multi = Some((parts, conv));
         }
         Ok(b)
+    }
+
+    /// A setter's `{TemplateBinding}`: a template binding of the part, or,
+    /// with a converter or without a property, a binding to the templated
+    /// parent.
+    fn template_binding_setter(&mut self, m: &Markup) -> Result<SetterValue, String> {
+        let source = m
+            .first()
+            .or(m.get("Property"))
+            .and_then(MArg::as_str)
+            .map(|s| props::prop(s.rsplit('.').next().unwrap_or(s)));
+        if let (Some(source), None) = (source, m.get("Converter")) {
+            return Ok(SetterValue::TemplateBinding {
+                source,
+                two_way: m.get("Mode").and_then(MArg::as_str) == Some("TwoWay"),
+            });
+        }
+        let mut b = build_binding(m, Some(self))?;
+        b.source = Source::TemplatedParent;
+        b.path = match source {
+            Some(source) => binding::Path {
+                negate: 0,
+                segments: vec![binding::Segment::Member(props::name(source))],
+            },
+            None => binding::Path::default(),
+        };
+        Ok(SetterValue::Binding(Rc::new(b)))
     }
 
     fn resolve_resource_value(&mut self, key: &str) -> Option<Value> {

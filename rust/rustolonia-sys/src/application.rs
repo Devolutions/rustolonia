@@ -137,7 +137,7 @@ impl ComPtr<IAvnResourceValue> {
 ///
 /// A cross-language tripwire: the managed `IAvnApplication` and
 /// [`IAvnApplicationVtbl`] must list the same methods in the same order.
-pub const IAVN_APPLICATION_METHOD_COUNT: usize = 73;
+pub const IAVN_APPLICATION_METHOD_COUNT: usize = 75;
 
 type App = IAvnApplication;
 
@@ -346,6 +346,10 @@ pub(crate) struct IAvnApplicationVtbl {
     pub(crate) set_application_resource:
         unsafe extern "system" fn(*mut App, *const u16, AvnVariant) -> i32,
 
+    // Application theme.
+    pub(crate) get_theme: unsafe extern "system" fn(*mut App, *mut *mut u16) -> i32,
+    pub(crate) set_theme: unsafe extern "system" fn(*mut App, *const u16) -> i32,
+
     // Diagnostics for comparing the cores (rust/PARITY.md).
     pub(crate) describe_visual_tree:
         unsafe extern "system" fn(*mut App, *mut IAvnWindow, *mut *mut u16) -> i32,
@@ -446,6 +450,23 @@ impl ComPtr<IAvnApplication> {
                 value,
             ))
         }
+    }
+
+    /// The name of the application theme (`FluentTheme`, `SimpleTheme`), the
+    /// XAML element that selects it.
+    pub fn theme(&self) -> Result<String> {
+        unsafe {
+            let mut ptr = ptr::null_mut();
+            hresult::check((self.vtbl().get_theme)(self.as_raw(), &mut ptr))?;
+            Ok(crate::take_utf16(ptr).unwrap_or_default())
+        }
+    }
+
+    /// Replaces the application theme with the one named `name`. Fails with
+    /// `E_INVALIDARG` for a theme the host does not have.
+    pub fn set_theme(&self, name: &[u16]) -> Result<()> {
+        let name = terminated_utf16(name);
+        unsafe { hresult::check((self.vtbl().set_theme)(self.as_raw(), name.as_ptr())) }
     }
 
     /// The laid-out visual tree of `window` as JSON: one object per visual

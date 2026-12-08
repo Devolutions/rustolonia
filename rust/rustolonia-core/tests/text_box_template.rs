@@ -1,5 +1,6 @@
 //! The Fluent TextBox template: the text presenter takes the text's size,
-//! and the theme's context flyout reaches the box's methods.
+//! the placeholder follows the text and IME composition, and the theme's
+//! context flyout reaches the box's methods.
 
 use rustolonia_core::controls::menu;
 use rustolonia_core::geom::{Point, Size};
@@ -102,4 +103,43 @@ fn the_context_flyout_binds_to_the_box() {
     });
     settle(w);
     assert!(with_ui(|ui| ui.get_bool(cut, p::IS_ENABLED)));
+}
+
+/// The template's placeholder shows while the box is empty and has no IME
+/// composition: its `MultiBinding` reads `PART_TextPresenter.PreeditText`.
+#[test]
+fn the_placeholder_shows_while_empty() {
+    let w = load(
+        r#"<TextBox Name="T" PlaceholderText="Search" Width="200" HorizontalAlignment="Left" VerticalAlignment="Top"/>"#,
+    );
+    settle(w);
+    let (tb, placeholder) = with_ui(|ui| {
+        let tb = ui.find_name(w, "T").unwrap();
+        let mut stack = vec![tb];
+        let mut placeholder = None;
+        while let Some(n) = stack.pop() {
+            if ui.get(n, p::NAME).as_str() == Some("PART_Placeholder") {
+                placeholder = Some(n);
+                break;
+            }
+            stack.extend(ui.children(n).iter().copied());
+        }
+        let placeholder = placeholder.expect("no PART_Placeholder");
+        (tb, placeholder)
+    });
+    let visible = || with_ui(|ui| ui.get_bool(placeholder, p::IS_VISIBLE));
+    assert!(visible());
+    with_ui(|ui| {
+        input::set_focus(ui, Some(tb));
+        input::set_preedit(ui, "ka", None);
+    });
+    settle(w);
+    assert!(!visible(), "hidden while composing");
+    with_ui(|ui| input::set_preedit(ui, "", None));
+    settle(w);
+    assert!(visible());
+    with_ui(|ui| input::text_input(ui, w, "x"));
+    settle(w);
+    assert_eq!(with_ui(|ui| ui.get_string(tb, p::TEXT)), "x");
+    assert!(!visible(), "hidden with text");
 }

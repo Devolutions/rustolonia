@@ -3309,6 +3309,7 @@ dependencies = [
  "rustolonia-sys",
  "rustolonia-theme",
  "rustolonia-theme-fluent",
+ "rustolonia-theme-simple",
  "serde_json",
  "tiny-skia",
 ]
@@ -3348,6 +3349,14 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-theme-fluent"
+version = "12.2.3"
+dependencies = [
+ "rustolonia-core",
+ "rustolonia-theme",
+]
+
+[[package]]
+name = "rustolonia-theme-simple"
 version = "12.2.3"
 dependencies = [
  "rustolonia-core",

@@ -138,8 +138,11 @@ pub const ABI_FINGERPRINT: &str = env!("RUSTOLONIA_ABI_FINGERPRINT");
 
 pub const HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH: u32 = 1;
 pub const HOST_CAPABILITY_I18N_AND_INPUT: u32 = 1 << 1;
-pub const HOST_REQUIRED_CAPABILITIES: u32 =
-    HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH | HOST_CAPABILITY_I18N_AND_INPUT;
+/// `IAvnApplication::GetTheme` and `SetTheme`.
+pub const HOST_CAPABILITY_THEMES: u32 = 1 << 2;
+pub const HOST_REQUIRED_CAPABILITIES: u32 = HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH
+    | HOST_CAPABILITY_I18N_AND_INPUT
+    | HOST_CAPABILITY_THEMES;
 
 /// Directory where `build.rs` staged the host, when the `dev-host-path`
 /// feature is enabled and a host was staged. Only meaningful on the build

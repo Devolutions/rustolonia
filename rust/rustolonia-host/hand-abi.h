@@ -92,8 +92,10 @@ struct IAvnApplicationVtbl {
     AvnHResult (AVN_CALL *get_current_ui_culture)(IAvnApplication* self, uint16_t** p0); /* slot 71 */
     AvnHResult (AVN_CALL *set_current_culture)(IAvnApplication* self, const uint16_t* p0, const uint16_t* p1); /* slot 72 */
     AvnHResult (AVN_CALL *set_application_resource)(IAvnApplication* self, const uint16_t* p0, AvnVariant p1); /* slot 73 */
-    AvnHResult (AVN_CALL *describe_visual_tree)(IAvnApplication* self, IAvnWindow* p0, uint16_t** p1); /* slot 74 */
-    AvnHResult (AVN_CALL *capture_window)(IAvnApplication* self, IAvnWindow* p0, const uint16_t* p1); /* slot 75 */
+    AvnHResult (AVN_CALL *get_theme)(IAvnApplication* self, uint16_t** p0); /* slot 74 */
+    AvnHResult (AVN_CALL *set_theme)(IAvnApplication* self, const uint16_t* p0); /* slot 75 */
+    AvnHResult (AVN_CALL *describe_visual_tree)(IAvnApplication* self, IAvnWindow* p0, uint16_t** p1); /* slot 76 */
+    AvnHResult (AVN_CALL *capture_window)(IAvnApplication* self, IAvnWindow* p0, const uint16_t* p1); /* slot 77 */
 };
 struct IAvnAsyncCompletionVtbl {
     AvnHResult (AVN_CALL *query_interface)(IAvnAsyncCompletion* self); /* slot 0 */

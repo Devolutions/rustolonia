@@ -7,7 +7,9 @@
 //! - [`XamlTheme`] assembles a theme from resource dictionaries, control
 //!   themes and styles, in the order Avalonia layers them;
 //! - [`accent`] reads the system accent color and derives the accent palette
-//!   from it.
+//!   from it;
+//! - [`fallback`] styles and templates the controls a theme leaves to the
+//!   core, colored through a documented set of resources.
 //!
 //! Avalonia's Fluent theme is built this way in `rustolonia-theme-fluent`; an
 //! application can extend it, or build a theme of its own:
@@ -34,6 +36,7 @@
 //! ```
 
 pub mod accent;
+pub mod fallback;
 
 pub use rustolonia_core::theme::{
     current, ensure_installed, register, registered, select, set_theme, Theme,
@@ -41,7 +44,7 @@ pub use rustolonia_core::theme::{
 pub use rustolonia_core::value::Color;
 
 use rustolonia_core::resources::ResourceDict;
-use rustolonia_core::style::Styles;
+use rustolonia_core::style::{Style, Styles};
 use rustolonia_core::tree::Ui;
 use rustolonia_core::value::Value;
 use rustolonia_core::xaml::{self, NoHooks, XamlContext};
@@ -60,6 +63,9 @@ enum Part {
         /// The types whose keyed `ControlTheme` in the document becomes
         /// their implicit theme.
         control_themes: Vec<Text>,
+        /// The fallback layer: its styles for the theme's templated types
+        /// are left out.
+        fallback: bool,
     },
     /// Resources computed when the theme is installed.
     Resources(Arc<dyn Fn() -> Rc<ResourceDict> + Send + Sync>),
@@ -118,6 +124,7 @@ impl XamlTheme {
             name: name.into(),
             text: text.into(),
             control_themes: types.iter().map(|t| Cow::Borrowed(*t)).collect(),
+            fallback: false,
         });
         self
     }
@@ -129,6 +136,26 @@ impl XamlTheme {
         resources: impl Fn() -> Rc<ResourceDict> + Send + Sync + 'static,
     ) -> Self {
         self.parts.push(Part::Resources(Arc::new(resources)));
+        self
+    }
+
+    /// Adds the [`fallback`] styles and templates, for the controls this
+    /// theme does not template itself: its styles for a type the theme
+    /// gives a control theme (in any part), such as `ProgressBar`, are left
+    /// out. The theme must define the resources they use
+    /// ([`fallback::KEYS`]).
+    pub fn fallback(mut self) -> Self {
+        for (name, text) in [
+            ("fallback controls", fallback::CONTROLS),
+            ("fallback composite controls", fallback::COMPOSITE),
+        ] {
+            self.parts.push(Part::Xaml {
+                name: name.into(),
+                text: text.into(),
+                control_themes: Vec::new(),
+                fallback: true,
+            });
+        }
         self
     }
 
@@ -144,6 +171,23 @@ impl XamlTheme {
     }
 }
 
+/// Whether `style` restyles one of `types` as a whole: a selector starts
+/// with the bare type (`ProgressBar`, `TreeViewItem:selected`). Styles for
+/// the parts the fallback layer builds carry a class (`Button.calendarItem`)
+/// and stay.
+fn targets_any(style: &Style, types: &[&str]) -> bool {
+    style.selectors.iter().any(|sel| {
+        sel.parts.first().is_some_and(|(_, part)| {
+            part.classes.is_empty()
+                && part.name.is_none()
+                && part
+                    .type_name
+                    .as_deref()
+                    .is_some_and(|t| types.contains(&t))
+        })
+    })
+}
+
 impl Theme for XamlTheme {
     fn name(&self) -> &str {
         &self.name
@@ -156,6 +200,7 @@ impl Theme for XamlTheme {
         ui.theme_resources = root.clone();
         let mut control_themes = Styles::default();
         let mut styles = Styles::default();
+        let themed: Vec<&str> = self.themed_types().collect();
         for part in &self.parts {
             match part {
                 Part::Resources(make) => root.merged.borrow_mut().push(make()),
@@ -163,10 +208,14 @@ impl Theme for XamlTheme {
                     name,
                     text,
                     control_themes: types,
+                    fallback,
                 } => {
                     let theme = &self.name;
                     match xaml::load_styles(ui, &ctx, text.trim_start_matches('\u{feff}')) {
-                        Ok((loaded, dict)) => {
+                        Ok((mut loaded, dict)) => {
+                            if *fallback {
+                                loaded.items.retain(|s| !targets_any(s, &themed));
+                            }
                             for ty in types {
                                 match dict.map.borrow().get(&**ty) {
                                     Some(Value::Any(a)) => {

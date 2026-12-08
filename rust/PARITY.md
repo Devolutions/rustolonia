@@ -163,6 +163,7 @@ pwsh ./rust/parity-scenes.ps1 -Scene Buttons     # one or more scenes
 pwsh ./rust/parity-scenes.ps1 -FailOnNew         # gate: fail on findings not in the baseline
 pwsh ./rust/parity-scenes.ps1 -UpdateBaseline    # accept the current findings
 pwsh ./rust/parity-scenes.ps1 -SkipRun           # re-compare the last dumps
+pwsh ./rust/parity-scenes.ps1 -Theme SimpleTheme  # both cores with Avalonia's Simple theme
 ```
 
 Each scene is an AXAML file in `rust/parity-scenes/scenes/` whose `x:Class` is
@@ -209,8 +210,9 @@ The comparison:
   Rust and the difference vertically when the visual is wider than tall.
 
 Findings have stable ids (`scene|category|path`). `rust/parity-scenes/baseline.json`
-lists the known ones; the report marks new findings and lists those fixed since
-the baseline, and `-FailOnNew` fails on any new one.
+lists the known ones (`baseline-simple.json` with `-Theme SimpleTheme`); the
+report marks new findings and lists those fixed since the baseline, and
+`-FailOnNew` fails on any new one.
 
 Anti-aliased edges can land just over the pixel threshold on one machine and
 under it on another (the CI runners report a few rounded corners that a

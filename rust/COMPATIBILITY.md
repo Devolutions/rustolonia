@@ -120,7 +120,9 @@ also carries capability flags: bit 0 advertises the handwritten macOS
 background-launch slots, and bit 1 (`HOST_CAPABILITY_I18N_AND_INPUT`)
 advertises the host culture/resource slots on `IAvnApplication` and the
 extended `IAvnPixelSurfaceHandler::OnKey` signature (`PhysicalKey` and
-`KeySymbol`). New bindings require both bits before publishing host
+`KeySymbol`), and bit 2 (`HOST_CAPABILITY_THEMES`) advertises the
+application theme slots (`GetTheme` and `SetTheme` on `IAvnApplication`).
+New bindings require all three bits before publishing host
 exports or accessing application vtables, including on platforms where
 individual slots return `E_NOTIMPL`. An older host with the same header
 fingerprint but without those slots is rejected with

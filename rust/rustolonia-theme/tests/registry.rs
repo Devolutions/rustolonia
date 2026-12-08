@@ -85,3 +85,34 @@ fn themes_are_registered_selected_and_switched() {
     set_theme(probe_theme("ThirdTheme", 4.0));
     assert_eq!(installed_probe(), Some(4.0));
 }
+
+/// The fallback layer leaves out its styles for the types the theme gives a
+/// control theme, and keeps those for the parts it builds.
+#[test]
+fn the_fallback_steps_aside_for_themed_types() {
+    const PROGRESS: &str = r#"<ResourceDictionary xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+      <ControlTheme x:Key="{x:Type ProgressBar}" TargetType="ProgressBar"/>
+    </ResourceDictionary>"#;
+    let starts_with = |theme: &XamlTheme, ty: &str| {
+        with_ui(|ui| {
+            theme.install(ui);
+            let styles = ui.theme_styles.borrow();
+            styles.items.iter().any(|s| {
+                !s.is_theme
+                    && s.selectors.iter().any(|sel| {
+                        sel.parts.first().is_some_and(|(_, part)| {
+                            part.type_name.as_deref() == Some(ty) && part.classes.is_empty()
+                        })
+                    })
+            })
+        })
+    };
+    let plain = XamlTheme::new("Plain").fallback();
+    assert!(starts_with(&plain, "ProgressBar"));
+    let themed = XamlTheme::new("Themed")
+        .control_themes("ProgressBar", PROGRESS, &["ProgressBar"])
+        .fallback();
+    assert!(!starts_with(&themed, "ProgressBar"));
+    assert!(starts_with(&themed, "Expander"));
+}

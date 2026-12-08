@@ -4,6 +4,7 @@
 //! cores through `rust/parity-scenes.ps1`, which compares the outputs.
 //!
 //! Usage: parity-scenes --out <dir> [--scene <name>[,<name>...]] [--settle-ms <ms>]
+//! [--theme <FluentTheme|SimpleTheme>]
 
 use rustolonia::{App, AppScope, Core, ShutdownMode, ThemeVariant, Window};
 use std::path::{Path, PathBuf};
@@ -20,12 +21,14 @@ struct Options {
     out: PathBuf,
     scenes: Vec<&'static Scene>,
     settle: Duration,
+    theme: Option<String>,
 }
 
 fn parse_args() -> Result<Options, String> {
     let mut out = None;
     let mut filter: Option<Vec<String>> = None;
     let mut settle = Duration::from_millis(400);
+    let mut theme = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -42,6 +45,7 @@ fn parse_args() -> Result<Options, String> {
                     .ok_or("--settle-ms needs a number")?;
                 settle = Duration::from_millis(ms);
             }
+            "--theme" => theme = Some(args.next().ok_or("--theme needs a theme name")?),
             "--list" => {
                 for scene in SCENES {
                     println!("{}", scene.name);
@@ -70,6 +74,7 @@ fn parse_args() -> Result<Options, String> {
         out,
         scenes,
         settle,
+        theme,
     })
 }
 
@@ -93,6 +98,9 @@ fn run(options: Options) -> rustolonia::Result<()> {
     App::load_core(core)?.run(move |scope| {
         scope.set_shutdown_mode(ShutdownMode::OnExplicitShutdown)?;
         scope.set_requested_theme_variant(ThemeVariant::Light)?;
+        if let Some(theme) = &options.theme {
+            scope.set_theme(theme)?;
+        }
         let task_scope = scope.clone();
         scope.spawn_local(async move {
             let mut results = Vec::new();

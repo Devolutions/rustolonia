@@ -7,6 +7,7 @@ members = [
     "rustolonia-core",
     "rustolonia-theme",
     "rustolonia-theme-fluent",
+    "rustolonia-theme-simple",
     "rustolonia-host",
     "rustolonia-bindgen",
     "rustolonia-parity",

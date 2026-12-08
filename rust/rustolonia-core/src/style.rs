@@ -61,8 +61,16 @@ impl Selector {
 pub enum SetterValue {
     Value(Value),
     Raw(Rc<str>),
-    Resource { key: Rc<str> },
+    Resource {
+        key: Rc<str>,
+    },
     Binding(Rc<Binding>),
+    /// `{TemplateBinding Source}` on a template part: the part follows (and,
+    /// two-way, writes) the templated parent's `source`.
+    TemplateBinding {
+        source: Prop,
+        two_way: bool,
+    },
 }
 
 #[derive(Clone)]
@@ -600,8 +608,23 @@ pub fn apply_styles(ui: &mut Ui, id: NodeId) {
             ui.set_layer(id, *prop, Layer::StyleTrigger, None);
         }
     }
+    let previously_bound = std::mem::take(&mut ui.node_mut(id).style_template_bound);
+    for prop in &previously_bound {
+        if !matches!(
+            style_values.get(prop),
+            Some((_, SetterValue::TemplateBinding { .. }))
+        ) {
+            ui.clear_template_binding(id, *prop);
+        }
+    }
     let mut applied = Vec::with_capacity(style_values.len());
+    let mut bound = Vec::new();
     for (prop, (layer, value)) in style_values {
+        if let SetterValue::TemplateBinding { source, two_way } = value {
+            ui.set_template_binding_mode(id, prop, source, two_way);
+            bound.push(prop);
+            continue;
+        }
         let other = if layer == Layer::Style {
             Layer::StyleTrigger
         } else {
@@ -621,6 +644,7 @@ pub fn apply_styles(ui: &mut Ui, id: NodeId) {
     }
     if let Some(n) = ui.try_node_mut(id) {
         n.style_applied = applied;
+        n.style_template_bound = bound;
         n.style_dirty = false;
     }
     crate::anim::sync_style_animations(ui, id, &animations);
@@ -634,6 +658,10 @@ fn resolve_setter_value(ui: &mut Ui, id: NodeId, prop: Prop, value: &SetterValue
         SetterValue::Binding(b) => {
             let b = b.clone();
             Some(crate::binding::evaluate_detached(ui, id, prop, &b).unwrap_or_default())
+        }
+        SetterValue::TemplateBinding { source, .. } => {
+            let tp = ui.node(id).templated_parent?;
+            Some(ui.get(tp, *source))
         }
     }
 }

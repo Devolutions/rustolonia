@@ -3,7 +3,7 @@
 //! notifications, refresh container, transitioning content). Their behaviour
 //! lives in `rustolonia_core::controls::composite`, which wires the named `PART_` elements.
 
-pub const CONTROLS: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
+pub const STYLES: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!-- Shared bits -->

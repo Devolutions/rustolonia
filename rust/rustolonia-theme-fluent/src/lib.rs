@@ -3,9 +3,9 @@
 //! core styles, templates and lays out controls the way the .NET core does.
 //!
 //! The resource dictionaries (palette, brushes, sizes, strings) all load.
-//! Control themes load for the controls in [`CONTROLS`]; the others keep the
-//! hand-written styles and templates of `base.rs` and `composite.rs` until
-//! the core supports what their Fluent templates need.
+//! Control themes load for the controls in [`CONTROLS`]; the others take
+//! [`rustolonia_theme::fallback`] until the core supports what their Fluent
+//! templates need.
 //!
 //! [`register`] makes the theme available (the Rust host does so, as the
 //! .NET host always adds `FluentTheme`); [`theme`] builds it, to extend or
@@ -19,7 +19,6 @@
 //! ```
 
 mod base;
-mod composite;
 
 use rustolonia_core::tree::Ui;
 use rustolonia_theme::{accent, Color, Theme, XamlTheme};
@@ -146,7 +145,7 @@ pub fn with_accent(accent: Color) -> XamlTheme {
 }
 
 fn build(accent_override: Option<Color>) -> XamlTheme {
-    // The hand-written resources lie beneath Fluent's, and its styles above
+    // The hand-written resources lie beneath Fluent's, and the styles above
     // Fluent's control themes (which apply beneath every style).
     let mut theme = XamlTheme::new(NAME)
         .xaml("base", base::THEME)
@@ -159,7 +158,7 @@ fn build(accent_override: Option<Color>) -> XamlTheme {
     for (name, text, types) in CONTROLS {
         theme = theme.control_themes(*name, *text, types);
     }
-    theme.xaml("composite", composite::CONTROLS)
+    theme.fallback()
 }
 
 /// The shared Fluent theme instance [`register`] registers.

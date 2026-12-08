@@ -50,8 +50,9 @@ static REGISTRY: Mutex<Registry> = Mutex::new(Registry {
 });
 
 thread_local! {
-    /// The theme installed into this thread's [`Ui`].
-    static INSTALLED: RefCell<Option<Arc<dyn Theme>>> = const { RefCell::new(None) };
+    /// The theme installed into this thread's [`Ui`]: `None` before the
+    /// first installation, `Some(None)` when it ran without a theme.
+    static INSTALLED: RefCell<Option<Option<Arc<dyn Theme>>>> = const { RefCell::new(None) };
 }
 
 fn registry() -> MutexGuard<'static, Registry> {
@@ -138,21 +139,61 @@ pub fn ensure_installed(ui: &mut Ui) {
     let current = current();
     let previous = INSTALLED.with(|i| i.borrow().clone());
     match (&previous, &current) {
-        (Some(a), Some(b)) if same(a, b) => return,
-        (None, None) => return,
+        (Some(Some(a)), Some(b)) if same(a, b) => return,
+        (Some(None), None) => return,
         _ => {}
     }
     // Recorded first: installing loads XAML, which may come back here.
-    INSTALLED.with(|i| *i.borrow_mut() = current.clone());
+    INSTALLED.with(|i| *i.borrow_mut() = Some(current.clone()));
     ui.theme_resources = ResourceDict::new();
     *ui.theme_styles.borrow_mut() = Styles::default();
     if let Some(theme) = current {
         theme.install(ui);
     }
+    // Beneath the theme: what Avalonia's controls set in code.
+    let theme = std::mem::take(&mut *ui.theme_styles.borrow_mut());
+    let mut styles = code_defaults(ui);
+    styles.extend(&theme);
+    *ui.theme_styles.borrow_mut() = styles;
     ui.mark_all_style_dirty();
     if previous.is_some() {
         ui.render_dirty = true;
         crate::controls::invalidate_dynamic_resources();
+    }
+}
+
+/// Defaults Avalonia's controls set in code rather than in a theme, which
+/// apply under every theme and without one.
+const CODE_DEFAULTS: &str = r##"<Styles xmlns="https://github.com/avaloniaui">
+  <!-- ContentControl's default template. -->
+  <Style Selector="ContentControl">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Name="PART_ContentPresenter"
+                          Background="{TemplateBinding Background}"
+                          BackgroundSizing="{TemplateBinding BackgroundSizing}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}"
+                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                          Content="{TemplateBinding Content}"
+                          Padding="{TemplateBinding Padding}"
+                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+</Styles>
+"##;
+
+fn code_defaults(ui: &mut Ui) -> Styles {
+    let ctx = crate::xaml::XamlContext::new(std::rc::Rc::new(crate::xaml::NoHooks));
+    match crate::xaml::load_styles(ui, &ctx, CODE_DEFAULTS) {
+        Ok((styles, _)) => styles,
+        Err(e) => {
+            crate::xaml::log_warn(&format!("control defaults failed to load: {e}"));
+            Styles::default()
+        }
     }
 }
 
