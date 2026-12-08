@@ -12,7 +12,7 @@ const NS: &str = r#"xmlns="https://github.com/avaloniaui" xmlns:x="http://schema
 fn masked(attrs: &str) -> NodeId {
     let text = format!(r#"<Window {NS}><MaskedTextBox Name="M" Mask="000" {attrs}/></Window>"#);
     let w = with_ui(|ui| {
-        rustolonia_core::theme::ensure_installed(ui);
+        rustolonia_theme_fluent::install(ui);
         let ctx = XamlContext::new(Rc::new(NoHooks));
         let window = xaml::load(ui, &ctx, &text).unwrap();
         ui.windows.push(window);

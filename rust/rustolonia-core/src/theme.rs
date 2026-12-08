@@ -1,215 +1,171 @@
-//! The built-in Fluent-like theme: light and dark resources, default styles
-//! for natively drawn controls and control templates for templated ones.
+//! Themes: the resources and the styles that apply beneath an application's
+//! own, as Avalonia's `FluentTheme` or `SimpleTheme`.
+//!
+//! The core ships no theme. A theme is a [`Theme`] implementation, usually
+//! built from XAML with the `rustolonia-theme` crate (Avalonia's Fluent
+//! theme is `rustolonia-theme-fluent`), and becomes available once
+//! [`register`]ed. One theme is current at a time:
+//!
+//! - the first theme registered, until another is chosen;
+//! - the theme an application's XAML names, as
+//!   `<Application.Styles><FluentTheme/></Application.Styles>`;
+//! - the theme chosen in code with [`set_theme`] or [`select`], which XAML
+//!   then no longer overrides.
+//!
+//! [`ensure_installed`] loads the current theme into a [`Ui`], and loads it
+//! again whenever another theme becomes current, so themes can be switched
+//! at run time. Without a theme, templated controls have no template, as in
+//! Avalonia.
 
+use crate::resources::ResourceDict;
+use crate::style::Styles;
 use crate::tree::Ui;
-use crate::xaml::{self, NoHooks, XamlContext};
-use std::cell::Cell;
-use std::rc::Rc;
+use std::cell::RefCell;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+/// A theme that can be installed into a [`Ui`].
+pub trait Theme: Send + Sync {
+    /// The theme's name, which is also the XAML element that selects it
+    /// (`FluentTheme`).
+    fn name(&self) -> &str;
+
+    /// Loads the theme into `ui`: fills [`Ui::theme_resources`] (which may
+    /// be replaced) and [`Ui::theme_styles`]. Both are empty when this is
+    /// called. Problems are logged, not returned: a theme that loads in
+    /// part still applies that part.
+    fn install(&self, ui: &mut Ui);
+}
+
+struct Registry {
+    themes: Vec<Arc<dyn Theme>>,
+    current: Option<Arc<dyn Theme>>,
+    /// The application chose the current theme in code.
+    chosen: bool,
+}
+
+static REGISTRY: Mutex<Registry> = Mutex::new(Registry {
+    themes: Vec::new(),
+    current: None,
+    chosen: false,
+});
 
 thread_local! {
-    static INSTALLED: Cell<bool> = const { Cell::new(false) };
+    /// The theme installed into this thread's [`Ui`]: `None` before the
+    /// first installation, `Some(None)` when it ran without a theme.
+    static INSTALLED: RefCell<Option<Option<Arc<dyn Theme>>>> = const { RefCell::new(None) };
 }
 
-/// Loads the theme into `ui` once.
-pub fn ensure_installed(ui: &mut Ui) {
-    if INSTALLED.with(|i| i.replace(true)) {
-        return;
-    }
-    let ctx = XamlContext::new(Rc::new(NoHooks));
-    match xaml::load_styles(ui, &ctx, THEME) {
-        Ok((styles, dict)) => {
-            // Avalonia's Fluent resources override these hand-written ones,
-            // and its control themes apply before every other style.
-            let mut themes = crate::fluent::install(ui, &ctx, dict);
-            themes.extend(&styles);
-            *ui.theme_styles.borrow_mut() = themes;
-            ui.mark_all_style_dirty();
-        }
-        Err(e) => xaml::log_warn(&format!("built-in theme failed to load: {e}")),
-    }
-    match xaml::load_styles(ui, &ctx, crate::theme_controls::CONTROLS) {
-        Ok((styles, _)) => {
-            let mut theme = ui.theme_styles.borrow_mut();
-            for s in styles.items {
-                theme.push(s);
+fn registry() -> MutexGuard<'static, Registry> {
+    REGISTRY.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn same(a: &Arc<dyn Theme>, b: &Arc<dyn Theme>) -> bool {
+    std::ptr::addr_eq(Arc::as_ptr(a), Arc::as_ptr(b))
+}
+
+impl Registry {
+    fn add(&mut self, theme: &Arc<dyn Theme>) {
+        if let Some(slot) = self.themes.iter_mut().find(|t| t.name() == theme.name()) {
+            if !same(slot, theme) {
+                let was_current = self.current.as_ref().is_some_and(|c| same(c, slot));
+                *slot = theme.clone();
+                if was_current {
+                    self.current = Some(theme.clone());
+                }
             }
+        } else {
+            self.themes.push(theme.clone());
         }
-        Err(e) => xaml::log_warn(&format!("built-in control theme failed to load: {e}")),
+        if self.current.is_none() {
+            self.current = Some(theme.clone());
+        }
     }
 }
 
-const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Styles.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <Color x:Key="SystemAccentColor">#0078D4</Color>
-          <Color x:Key="SystemAccentColorLight1">#429CE3</Color>
-          <Color x:Key="SystemAccentColorDark1">#005A9E</Color>
-          <Color x:Key="SystemAltHighColor">#FFFFFF</Color>
-          <Color x:Key="SystemBaseHighColor">#000000</Color>
-          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="CaptionButtonForeground" Color="Black"/>
-          <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ffe5e5e5"/>
-          <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#ffcacaca"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#F9F9F9"/>
-          <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#F2F2F2"/>
-          <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#F3F3F3"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#33000000"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#66000000"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#E4000000"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumBrush" Color="#99000000"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumLowBrush" Color="#66000000"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseLowBrush" Color="#33000000"/>
-          <SolidColorBrush x:Key="SystemControlForegroundAltHighBrush" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#E4000000"/>
-          <SolidColorBrush x:Key="SystemControlPageTextBaseMediumBrush" Color="#99000000"/>
-          <SolidColorBrush x:Key="SystemControlPageTextBaseHighBrush" Color="#E4000000"/>
-          <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#0078D4"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#0F000000"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#1A000000"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#330078D4"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#4D0078D4"/>
-          <SolidColorBrush x:Key="SystemControlDisabledBaseMediumLowBrush" Color="#5C000000"/>
-          <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="#C42B1C"/>
-          <SolidColorBrush x:Key="ButtonBackground" Color="#FDFDFD"/>
-          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#F6F6F6"/>
-          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#F0F0F0"/>
-          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#F5F5F5"/>
-          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#9E000000"/>
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#D5D5D5"/>
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1A86D9"/>
-          <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#3593DC"/>
-          <SolidColorBrush x:Key="TextControlBackground" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#F9F9F9"/>
-          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#C8C8C8"/>
-          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9E000000"/>
-          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#660078D4"/>
-          <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#8A000000"/>
-          <SolidColorBrush x:Key="CheckBoxBackground" Color="#08000000"/>
-          <SolidColorBrush x:Key="PopupBackground" Color="#F9F9F9"/>
-          <SolidColorBrush x:Key="PopupBorderBrush" Color="#D9D9D9"/>
-          <SolidColorBrush x:Key="MenuBarBackground" Color="#00FFFFFF"/>
-          <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#8A000000"/>
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <Color x:Key="SystemAccentColor">#0078D4</Color>
-          <Color x:Key="SystemAccentColorLight1">#429CE3</Color>
-          <Color x:Key="SystemAccentColorDark1">#005A9E</Color>
-          <Color x:Key="SystemAltHighColor">#000000</Color>
-          <Color x:Key="SystemBaseHighColor">#FFFFFF</Color>
-          <SolidColorBrush x:Key="SystemControlBackgroundAltHighBrush" Color="#000000"/>
-          <SolidColorBrush x:Key="TitleBarBackgroundBrush" Color="#202020"/>
-          <SolidColorBrush x:Key="CaptionButtonForeground" Color="White"/>
-          <SolidColorBrush x:Key="CaptionButtonBackground" Color="#ff1d170f"/>
-          <SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="#ffcacaca"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundAltMediumBrush" Color="#99000000"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumLowBrush" Color="#2C2C2C"/>
-          <SolidColorBrush x:Key="SystemControlPageBackgroundChromeLowBrush" Color="#171717"/>
-          <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99000000"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundChromeMediumBrush" Color="#282828"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundBaseLowBrush" Color="#33FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlBackgroundBaseMediumLowBrush" Color="#66FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseHighBrush" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumBrush" Color="#C5FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseMediumLowBrush" Color="#66FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlForegroundBaseLowBrush" Color="#33FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlForegroundAltHighBrush" Color="#000000"/>
-          <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlPageTextBaseMediumBrush" Color="#C5FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlPageTextBaseHighBrush" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#0078D4"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListLowBrush" Color="#0FFFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListMediumBrush" Color="#19FFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListAccentLowBrush" Color="#660078D4"/>
-          <SolidColorBrush x:Key="SystemControlHighlightListAccentMediumBrush" Color="#800078D4"/>
-          <SolidColorBrush x:Key="SystemControlDisabledBaseMediumLowBrush" Color="#5DFFFFFF"/>
-          <SolidColorBrush x:Key="SystemControlErrorTextForegroundBrush" Color="#FF99A4"/>
-          <SolidColorBrush x:Key="ButtonBackground" Color="#2D2D2D"/>
-          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#323232"/>
-          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#272727"/>
-          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#2A2A2A"/>
-          <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#C5FFFFFF"/>
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#3A3A3A"/>
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF"/>
-          <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#1A86D9"/>
-          <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#005A9E"/>
-          <SolidColorBrush x:Key="TextControlBackground" Color="#2B2B2B"/>
-          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#323232"/>
-          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1F1F1F"/>
-          <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A4A4A"/>
-          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8AFFFFFF"/>
-          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#990078D4"/>
-          <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#8AFFFFFF"/>
-          <SolidColorBrush x:Key="CheckBoxBackground" Color="#08FFFFFF"/>
-          <SolidColorBrush x:Key="PopupBackground" Color="#2C2C2C"/>
-          <SolidColorBrush x:Key="PopupBorderBrush" Color="#404040"/>
-          <SolidColorBrush x:Key="MenuBarBackground" Color="#00000000"/>
-          <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#8AFFFFFF"/>
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
-      <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
-      <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
-      <x:Double x:Key="ControlContentThemeFontSize">14</x:Double>
-      <Thickness x:Key="ButtonPadding">11,5,11,6</Thickness>
-    </ResourceDictionary>
-  </Styles.Resources>
+/// Makes `theme` available by its name, replacing a theme of the same name.
+/// The first theme registered is current until another is chosen.
+pub fn register(theme: Arc<dyn Theme>) {
+    registry().add(&theme);
+}
 
-  <!-- Window and text -->
-  <Style Selector="Window">
-    <!-- Fluent's ContentControlThemeFontFamily (Inter, else the default),
-         as Avalonia reports it. -->
-    <Setter Property="FontFamily" Value="compositefont:fonts:Inter#Inter, $Default#Inter, $Default"/>
-    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
-    <Setter Property="TransparencyBackgroundFallback" Value="{DynamicResource SystemControlBackgroundAltHighBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    <Setter Property="FontSize" Value="14"/>
-  </Style>
+/// Registers `theme` and makes it current: XAML theme elements no longer
+/// change the current theme.
+pub fn set_theme(theme: Arc<dyn Theme>) {
+    let mut reg = registry();
+    reg.add(&theme);
+    reg.current = Some(theme);
+    reg.chosen = true;
+}
 
-  <!-- Buttons, CheckBox, RadioButton, Separator and ToggleSwitch: Fluent control themes (fluent.rs). -->
+/// Makes the registered theme named `name` current, as [`set_theme`].
+/// Returns `false`, and changes nothing, when no such theme is registered.
+pub fn select(name: &str) -> bool {
+    let mut reg = registry();
+    let Some(theme) = reg.themes.iter().find(|t| t.name() == name).cloned() else {
+        return false;
+    };
+    reg.current = Some(theme);
+    reg.chosen = true;
+    true
+}
 
-  <!-- Text input: TextBox is a Fluent control theme (fluent.rs); MaskedTextBox
-       is still drawn natively. -->
-  <Style Selector="MaskedTextBox">
-    <Setter Property="Background" Value="{DynamicResource TextControlBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}"/>
-    <Setter Property="MinHeight" Value="32"/>
-    <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}"/>
-    <Setter Property="CaretBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="MaskedTextBox:pointerover">
-    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundPointerOver}"/>
-  </Style>
-  <Style Selector="MaskedTextBox:focus">
-    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundFocused}"/>
-  </Style>
-  <!-- Fluent dims a disabled text box through its brushes, not its opacity;
-       the box is drawn natively, so they go on the control itself. -->
-  <Style Selector="MaskedTextBox:disabled">
-    <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundDisabled}"/>
-    <Setter Property="Background" Value="{DynamicResource TextControlBackgroundDisabled}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushDisabled}"/>
-  </Style>
-  <Style Selector="NumericUpDown">
-    <Setter Property="Background" Value="{DynamicResource TextControlBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}"/>
-    <Setter Property="MinHeight" Value="32"/>
-  </Style>
+/// A theme element in XAML (`<FluentTheme/>`): makes the registered theme of
+/// that name current, unless the application chose one in code. Returns
+/// whether a theme of that name is registered.
+pub(crate) fn request_from_xaml(name: &str) -> bool {
+    let mut reg = registry();
+    let Some(theme) = reg.themes.iter().find(|t| t.name() == name).cloned() else {
+        return false;
+    };
+    if !reg.chosen {
+        reg.current = Some(theme);
+    }
+    true
+}
 
-  <!-- ContentControl's default template, which Avalonia sets in code. -->
+/// The current theme.
+pub fn current() -> Option<Arc<dyn Theme>> {
+    registry().current.clone()
+}
+
+/// The registered themes, in registration order.
+pub fn registered() -> Vec<Arc<dyn Theme>> {
+    registry().themes.clone()
+}
+
+/// Loads the current theme into `ui` unless it is already installed,
+/// replacing the theme installed before.
+pub fn ensure_installed(ui: &mut Ui) {
+    let current = current();
+    let previous = INSTALLED.with(|i| i.borrow().clone());
+    match (&previous, &current) {
+        (Some(Some(a)), Some(b)) if same(a, b) => return,
+        (Some(None), None) => return,
+        _ => {}
+    }
+    // Recorded first: installing loads XAML, which may come back here.
+    INSTALLED.with(|i| *i.borrow_mut() = Some(current.clone()));
+    ui.theme_resources = ResourceDict::new();
+    *ui.theme_styles.borrow_mut() = Styles::default();
+    if let Some(theme) = current {
+        theme.install(ui);
+    }
+    // Beneath the theme: what Avalonia's controls set in code.
+    let theme = std::mem::take(&mut *ui.theme_styles.borrow_mut());
+    let mut styles = code_defaults(ui);
+    styles.extend(&theme);
+    *ui.theme_styles.borrow_mut() = styles;
+    ui.mark_all_style_dirty();
+    if previous.is_some() {
+        ui.render_dirty = true;
+        crate::controls::invalidate_dynamic_resources();
+    }
+}
+
+/// Defaults Avalonia's controls set in code rather than in a theme, which
+/// apply under every theme and without one.
+const CODE_DEFAULTS: &str = r##"<Styles xmlns="https://github.com/avaloniaui">
+  <!-- ContentControl's default template. -->
   <Style Selector="ContentControl">
     <Setter Property="Template">
       <ControlTemplate>
@@ -227,145 +183,131 @@ const THEME: &str = r##"<Styles xmlns="https://github.com/avaloniaui"
       </ControlTemplate>
     </Setter>
   </Style>
-
-  <!-- Lists: ListBox and ListBoxItem are Fluent control themes (fluent.rs);
-       ComboBox and ComboBoxItem too. -->
-  <Style Selector="TreeView">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Name="border" Background="{TemplateBinding Background}"
-                BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}"
-                CornerRadius="{TemplateBinding CornerRadius}">
-          <ScrollViewer Name="PART_ScrollViewer">
-            <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}"/>
-          </ScrollViewer>
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="TreeViewItem">
-    <Setter Property="Padding" Value="0,6"/>
-    <Setter Property="Background" Value="Transparent"/>
-  </Style>
-  <Style Selector="TreeViewItem:selected">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
-  </Style>
-
-  <!-- TableView -->
-  <Style Selector="TableView">
-    <Setter Property="Background" Value="Transparent"/>
-  </Style>
-  <Style Selector="TableViewRow">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="MinHeight" Value="28"/>
-  </Style>
-  <Style Selector="TableViewRow:pointerover">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="TableViewRow:selected">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
-  </Style>
-  <Style Selector="TableViewCell">
-    <Setter Property="Padding" Value="8,4"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="ContentPresenter.columnHeader">
-    <Setter Property="Padding" Value="8,6"/>
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
-  </Style>
-  <Style Selector="Thumb#PART_Resizer">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Width" Value="6"/>
-  </Style>
-
-  <!-- Tabs -->
-  <Style Selector="TabItem">
-    <Setter Property="Padding" Value="12,8"/>
-    <Setter Property="FontSize" Value="16"/>
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
-    <Setter Property="Background" Value="Transparent"/>
-  </Style>
-  <Style Selector="TabItem:pointerover">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-  </Style>
-  <Style Selector="TabItem:selected">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-  </Style>
-
-  <!-- SplitView -->
-  <Style Selector="SplitView">
-    <Setter Property="PaneBackground" Value="{DynamicResource SystemControlPageBackgroundChromeLowBrush}"/>
-  </Style>
-
-  <!-- Expander -->
-  <Style Selector="Expander">
-    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
-  </Style>
-
-  <!-- Range controls: Slider is a Fluent control theme (fluent.rs). -->
-  <Style Selector="ProgressBar">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}"/>
-    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundBaseLowBrush}"/>
-    <Setter Property="MinHeight" Value="4"/>
-  </Style>
-
-  <!-- Menus and popups -->
-  <Style Selector="Menu">
-    <Setter Property="Background" Value="{DynamicResource MenuBarBackground}"/>
-  </Style>
-  <Style Selector="NativeMenuBar">
-    <Setter Property="Background" Value="{DynamicResource MenuBarBackground}"/>
-  </Style>
-  <Style Selector="MenuItem">
-    <Setter Property="Padding" Value="11,6,11,7"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="CornerRadius" Value="4"/>
-  </Style>
-  <Style Selector="MenuItem:pointerover">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="MenuItem:submenuopen">
-    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
-  </Style>
-  <Style Selector="MenuItem:disabled">
-    <Setter Property="Foreground" Value="{DynamicResource SystemControlDisabledBaseMediumLowBrush}"/>
-  </Style>
-  <Style Selector="Border.popup">
-    <Setter Property="Background" Value="{DynamicResource PopupBackground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="8"/>
-    <Setter Property="Padding" Value="4"/>
-  </Style>
-  <Style Selector="Border.popup.menu">
-    <Setter Property="MinWidth" Value="140"/>
-  </Style>
-  <Style Selector="Border.popup.dropdown">
-    <Setter Property="Padding" Value="0,3"/>
-  </Style>
-  <Style Selector="Border.popup.tooltip">
-    <Setter Property="Padding" Value="8,5,8,7"/>
-    <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="MaxWidth" Value="320"/>
-  </Style>
-  <Style Selector="Border.popup.flyout">
-    <Setter Property="Padding" Value="12"/>
-  </Style>
-  <Style Selector="Border.popup.bare">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Padding" Value="0"/>
-  </Style>
-
-  <Style Selector="GridSplitter">
-    <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseLowBrush}"/>
-    <Setter Property="MinWidth" Value="1"/>
-    <Setter Property="MinHeight" Value="1"/>
-  </Style>
 </Styles>
 "##;
+
+fn code_defaults(ui: &mut Ui) -> Styles {
+    let ctx = crate::xaml::XamlContext::new(std::rc::Rc::new(crate::xaml::NoHooks));
+    match crate::xaml::load_styles(ui, &ctx, CODE_DEFAULTS) {
+        Ok((styles, _)) => styles,
+        Err(e) => {
+            crate::xaml::log_warn(&format!("control defaults failed to load: {e}"));
+            Styles::default()
+        }
+    }
+}
+
+/// The theme resources the core reads when it draws a control natively,
+/// without a template (window backgrounds, focus visuals, scroll bars and
+/// the controls a theme leaves untemplated), with the value used when the
+/// current theme does not define one.
+///
+/// The keys are Avalonia's resource names. A theme that templates every
+/// control needs none of them; a theme that leaves controls to the core's
+/// drawing should define these to color them.
+pub mod native {
+    use crate::value::Color;
+
+    /// A color the core draws with: a `Color` or brush resource.
+    #[derive(Clone, Copy, Debug)]
+    pub struct NativeColor {
+        pub key: &'static str,
+        pub fallback: Color,
+    }
+
+    /// A length the core draws with: a `Double` resource.
+    #[derive(Clone, Copy, Debug)]
+    pub struct NativeLength {
+        pub key: &'static str,
+        pub fallback: f64,
+    }
+
+    const fn color(key: &'static str, fallback: Color) -> NativeColor {
+        NativeColor { key, fallback }
+    }
+
+    /// The platform's default accent color.
+    pub const ACCENT: NativeColor = color("SystemAccentColor", Color::rgb(0, 0x78, 0xD4));
+    /// A window without a `Background`.
+    pub const WINDOW_BACKGROUND: NativeColor =
+        color("SystemControlBackgroundAltHighBrush", Color::WHITE);
+    /// Text and glyphs of a control without a `Foreground`.
+    pub const FOREGROUND: NativeColor = color("SystemControlForegroundBaseHighBrush", Color::BLACK);
+    /// The keyboard focus rectangle.
+    pub const FOCUS_VISUAL: NativeColor = color(
+        "SystemControlFocusVisualPrimaryBrush",
+        Color::rgba(0, 0, 0, 0xCC),
+    );
+    /// A `Separator` without a `Background`.
+    pub const SEPARATOR: NativeColor = color(
+        "SystemControlForegroundBaseLowBrush",
+        Color::rgba(0, 0, 0, 0x33),
+    );
+    /// The overlay a light-dismiss `SplitView` pane casts on its content.
+    pub const LIGHT_DISMISS_OVERLAY: NativeColor = color(
+        "SplitViewLightDismissOverlayBackground",
+        Color::argb(0x99, 0xFF, 0xFF, 0xFF),
+    );
+    /// The drop-down chevron of a `ComboBox` (else its foreground).
+    pub const COMBO_BOX_GLYPH: NativeColor = color("ComboBoxDropDownGlyphForeground", Color::BLACK);
+    /// The chevron of a disabled `ComboBox` (else its foreground).
+    pub const COMBO_BOX_GLYPH_DISABLED: NativeColor =
+        color("ComboBoxDropDownGlyphForegroundDisabled", Color::BLACK);
+    /// Placeholder text of a text box without `PlaceholderForeground`.
+    pub const PLACEHOLDER: NativeColor = color(
+        "SystemControlPageTextBaseMediumBrush",
+        Color::rgba(0, 0, 0, 0x99),
+    );
+    /// The track of a `ProgressBar` without a `Background`.
+    pub const PROGRESS_TRACK: NativeColor = color(
+        "SystemControlBackgroundBaseLowBrush",
+        Color::rgba(0, 0, 0, 0x33),
+    );
+    /// Slider ticks, and the track and thumb of a disabled slider.
+    pub const SLIDER_TICK: NativeColor = color(
+        "SystemControlForegroundBaseMediumLowBrush",
+        Color::rgba(0, 0, 0, 0x66),
+    );
+    /// The filled part of a slider's track without a `Foreground`.
+    pub const SLIDER_VALUE_FILL: NativeColor = color("SliderTrackValueFill", Color::BLACK);
+    /// The rest of a slider's track without a `Background`.
+    pub const SLIDER_TRACK_FILL: NativeColor = color("SliderTrackFill", Color::BLACK);
+    /// A slider's thumb (else the accent color).
+    pub const SLIDER_THUMB: NativeColor = color("SliderThumbBackground", ACCENT.fallback);
+    /// A disabled slider's thumb (else the accent color).
+    pub const SLIDER_THUMB_DISABLED: NativeColor =
+        color("SliderThumbBackgroundDisabled", ACCENT.fallback);
+    /// Scroll bar thumbs.
+    pub const SCROLL_BAR_THUMB: NativeColor = color(
+        "SystemControlForegroundBaseMediumBrush",
+        Color::rgba(0, 0, 0, 0x99),
+    );
+    /// The thickness of a slider's track.
+    pub const SLIDER_TRACK_HEIGHT: NativeLength = NativeLength {
+        key: "SliderTrackThemeHeight",
+        fallback: 2.0,
+    };
+
+    /// Every color above.
+    pub const COLORS: &[NativeColor] = &[
+        ACCENT,
+        WINDOW_BACKGROUND,
+        FOREGROUND,
+        FOCUS_VISUAL,
+        SEPARATOR,
+        LIGHT_DISMISS_OVERLAY,
+        COMBO_BOX_GLYPH,
+        COMBO_BOX_GLYPH_DISABLED,
+        PLACEHOLDER,
+        PROGRESS_TRACK,
+        SLIDER_TICK,
+        SLIDER_VALUE_FILL,
+        SLIDER_TRACK_FILL,
+        SLIDER_THUMB,
+        SLIDER_THUMB_DISABLED,
+        SCROLL_BAR_THUMB,
+    ];
+
+    /// Every length above.
+    pub const LENGTHS: &[NativeLength] = &[SLIDER_TRACK_HEIGHT];
+}

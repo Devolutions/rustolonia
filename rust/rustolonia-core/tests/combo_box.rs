@@ -15,7 +15,7 @@ const NS: &str = r#"xmlns="https://github.com/avaloniaui" xmlns:x="http://schema
 fn load(body: &str) -> NodeId {
     let text = format!("<Window {NS} Width=\"800\" Height=\"600\">{body}</Window>");
     with_ui(|ui| {
-        rustolonia_core::theme::ensure_installed(ui);
+        rustolonia_theme_fluent::install(ui);
         let ctx = XamlContext::new(Rc::new(NoHooks));
         let window = xaml::load(ui, &ctx, &text).unwrap();
         ui.windows.push(window);
@@ -175,4 +175,32 @@ fn the_template_popup_does_not_widen_the_combo_box() {
         ui.render_dirty
     });
     assert!(!redraw, "layout keeps changing");
+}
+
+/// `{TemplateBinding}` without a property binds to the templated parent
+/// itself, as the Simple theme's drop-down `PlacementTarget` does.
+#[test]
+fn a_bare_template_binding_is_the_templated_parent() {
+    let w = load(
+        r#"<ComboBox Name="C" Width="200">
+             <ComboBox.Template>
+               <ControlTemplate>
+                 <Panel>
+                   <Popup Name="PART_Popup" PlacementTarget="{TemplateBinding}"/>
+                 </Panel>
+               </ControlTemplate>
+             </ComboBox.Template>
+           </ComboBox>"#,
+    );
+    settle(w);
+    with_ui(|ui| {
+        let combo = ui.find_name(w, "C").unwrap();
+        let root = ui
+            .node(combo)
+            .state
+            .template_root
+            .expect("the template was not built");
+        let popup = ui.children(root)[0];
+        assert!(matches!(ui.get(popup, p::PLACEMENT_TARGET), Value::Node(n) if n == combo));
+    });
 }

@@ -1089,7 +1089,7 @@ function Get-RustoloniaReleaseVersion {
 
     $release = Get-Content -LiteralPath (Join-Path $RustoloniaRoot 'rust' 'release-manifest.json') -Raw | ConvertFrom-Json
     $version = [string]$release.rustoloniaVersion
-    foreach ($crate in @('rustolonia-sys', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-core', 'rustolonia-host')) {
+    foreach ($crate in @('rustolonia-sys', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host')) {
         $manifest = Join-Path $RustoloniaRoot 'rust' $crate 'Cargo.toml'
         $match = Select-String -LiteralPath $manifest -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
         if (-not $match -or $match.Matches[0].Groups[1].Value -ne $version) {

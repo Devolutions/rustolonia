@@ -118,7 +118,7 @@ jobs:
         working-directory: rust
         # Verify against the matching unpublished sys/macros sources, not a released
         # crate with the same version but an older API.
-        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 
   # The opt-in Rust core (`rustolonia/rust-core`): rustolonia-core and the
   # in-process rustolonia-host. Applications run on it here with only the Rust
@@ -158,10 +158,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo ./rust/use-ubuntu-mirror.sh && sudo apt-get update && sudo apt-get install --yes xvfb libxkbcommon-x11-0
 
-      - name: Test rustolonia-core and rustolonia-host
+      - name: Test rustolonia-core, its themes and rustolonia-host
         if: runner.os == 'Windows'
         working-directory: rust
-        run: cargo test --locked -p rustolonia-core -p rustolonia-host
+        run: cargo test --locked -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host
 
       - name: Test rustolonia on the Rust core alone, without the .NET core
         if: runner.os == 'Windows'
@@ -259,6 +259,13 @@ jobs:
           ./rust/parity-scenes.ps1 -PublishHost -FailOnNew
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Compare the scenes of both hosts with the Simple theme
+        shell: pwsh
+        run: |
+          $hostFile = (Resolve-Path 'rust/target/dotnet-win-x64/publish/Avalonia.Host/release_win-x64/rustolonia_host.dll').Path
+          ./rust/parity-scenes.ps1 -Theme SimpleTheme -DotnetHost $hostFile -OutDir rust/target/parity-scenes-simple -FailOnNew
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Compare both hosts member by member
         shell: pwsh
         run: |
@@ -275,6 +282,8 @@ jobs:
             rust/target/parity/report.*
             rust/target/parity-scenes/report.*
             rust/target/parity-scenes/*.png
+            rust/target/parity-scenes-simple/report.*
+            rust/target/parity-scenes-simple/*.png
           if-no-files-found: ignore
 
   ubuntu-apt-mirror:

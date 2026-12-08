@@ -2617,6 +2617,8 @@ pub fn set_preedit(ui: &mut Ui, text: &str, cursor: Option<(usize, usize)>) {
     }
     ui.node_mut(tb).state.preedit = next;
     ui.invalidate_measure(tb);
+    // Template bindings read the composition (`PreeditText`).
+    ui.bindings_dirty = true;
     ui.render_dirty = true;
 }
 

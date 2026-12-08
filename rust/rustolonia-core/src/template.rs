@@ -89,8 +89,14 @@ impl Template {
                 } else {
                     None
                 };
-                let root =
-                    crate::xaml::instantiate(ui, ctx, content, templated_parent, owner).ok()?;
+                let root = match crate::xaml::instantiate(ui, ctx, content, templated_parent, owner)
+                {
+                    Ok(root) => root,
+                    Err(e) => {
+                        crate::xaml::log_warn(&format!("template not built: {e}"));
+                        return None;
+                    }
+                };
                 if *kind == TemplateKind::Data || *kind == TemplateKind::TreeData {
                     if !matches!(data, Value::Node(_)) {
                         ui.set_layer(

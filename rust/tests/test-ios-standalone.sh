@@ -35,9 +35,9 @@ scratch="$(mktemp -d "${TMPDIR:-/tmp}/rustolonia-ios-consumer.XXXXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 work="$scratch/external consumer"
 mkdir -p "$work/crates" "$work/app/src"
-# rustolonia-core and rustolonia-host back rustolonia's opt-in `rust-core`
+# rustolonia-core, the theme crates and rustolonia-host back rustolonia's opt-in `rust-core`
 # feature: packaging rustolonia needs them, though this app does not build them.
-crates="rustolonia-sys rustolonia-macros rustolonia-bindgen rustolonia-core rustolonia-host rustolonia"
+crates="rustolonia-sys rustolonia-macros rustolonia-bindgen rustolonia-core rustolonia-theme rustolonia-theme-fluent rustolonia-theme-simple rustolonia-host rustolonia"
 package_args=()
 for crate in $crates; do
     package_args+=(-p "$crate")
@@ -85,6 +85,9 @@ rustolonia-macros = { path = "../crates/rustolonia-macros-$version" }
 rustolonia-sys = { path = "../crates/rustolonia-sys-$version" }
 rustolonia-bindgen = { path = "../crates/rustolonia-bindgen-$version" }
 rustolonia-core = { path = "../crates/rustolonia-core-$version" }
+rustolonia-theme = { path = "../crates/rustolonia-theme-$version" }
+rustolonia-theme-fluent = { path = "../crates/rustolonia-theme-fluent-$version" }
+rustolonia-theme-simple = { path = "../crates/rustolonia-theme-simple-$version" }
 rustolonia-host = { path = "../crates/rustolonia-host-$version" }
 
 [workspace]

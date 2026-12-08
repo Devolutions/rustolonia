@@ -5,6 +5,9 @@ members = [
     "rustolonia-macros",
     "rustolonia-sys",
     "rustolonia-core",
+    "rustolonia-theme",
+    "rustolonia-theme-fluent",
+    "rustolonia-theme-simple",
     "rustolonia-host",
     "rustolonia-bindgen",
     "rustolonia-parity",
@@ -14,7 +17,7 @@ members = [
     "tests/axaml-native",
 ]
 # A plain `cargo build` or `cargo test` here covers the .NET core path only.
-# The Rust core (rustolonia-core, rustolonia-host) and the parity tool that
+# The Rust core (rustolonia-core, its themes, rustolonia-host) and the parity tool that
 # drives it are opt-in: name them with `-p`, or enable the rustolonia
 # `rust-core` feature in an application.
 default-members = [

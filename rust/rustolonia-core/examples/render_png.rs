@@ -17,6 +17,7 @@ fn main() {
     let text = std::fs::read_to_string(input).expect("read input");
     let base = std::path::Path::new(input).parent().unwrap().to_path_buf();
     rustolonia_core::resources::add_asset_root(base.clone());
+    rustolonia_theme_fluent::register();
     let root = with_ui(|ui| {
         if let Some(v) = &variant {
             ui.theme.variant = Rc::from(v.as_str());

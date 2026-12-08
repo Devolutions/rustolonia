@@ -265,6 +265,8 @@ pub struct Node {
     // bookkeeping
     pub style_dirty: bool,
     pub style_applied: Vec<Prop>,
+    /// The properties a style setter's `{TemplateBinding}` binds.
+    pub style_template_bound: Vec<Prop>,
     pub external_refs: u32,
     pub window: Option<NodeId>,
     pub is_root: bool,
@@ -298,6 +300,7 @@ impl Node {
             last_final: Rect::new(-1.0, -1.0, -1.0, -1.0),
             style_dirty: true,
             style_applied: Vec::new(),
+            style_template_bound: Vec::new(),
             external_refs: 0,
             window: None,
             is_root: false,
@@ -1179,6 +1182,26 @@ impl Ui {
         }
     }
 
+    /// Removes the template binding of `prop` on `id`.
+    pub fn clear_template_binding(&mut self, id: NodeId, prop: Prop) {
+        let bound = self
+            .try_node(id)
+            .and_then(|n| n.slots.get(&prop))
+            .is_some_and(|s| s.template_binding.is_some());
+        if !bound {
+            return;
+        }
+        let old = self.get(id, prop);
+        if let Some(slot) = self.node_mut(id).slots.get_mut(&prop) {
+            slot.template_binding = None;
+            slot.template_two_way = false;
+        }
+        let new = self.get(id, prop);
+        if !old.same(&new) {
+            self.on_changed(id, prop, old, new);
+        }
+    }
+
     pub fn set_binding(&mut self, id: NodeId, prop: Prop, binding: Rc<Binding>) {
         if !self.exists(id) {
             return;
@@ -1235,12 +1258,18 @@ impl Ui {
                 });
             }
         }
-        // Dependent template bindings of templated children.
+        // Dependent template bindings of templated children: template
+        // bindings are read lazily, and `{Binding RelativeSource=
+        // {RelativeSource TemplatedParent}}` (such as a text box's
+        // placeholder reading its `Text`) is evaluated again.
         if self
             .try_node(id)
             .is_some_and(|n| n.state.template_root.is_some())
         {
             self.invalidate_subtree_measure(id);
+            if !is_render_only(prop) {
+                self.bindings_dirty = true;
+            }
         }
     }
 

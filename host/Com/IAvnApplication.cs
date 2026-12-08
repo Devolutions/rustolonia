@@ -425,6 +425,21 @@ public partial interface IAvnApplication
     [PreserveSig]
     int SetApplicationResource(string? key, AvnVariant value);
 
+    /// <summary>
+    /// Returns the name of the application theme (<c>FluentTheme</c>, <c>SimpleTheme</c>), the
+    /// element name that selects it in XAML. UI thread only.
+    /// </summary>
+    [PreserveSig]
+    int GetTheme(out string? name);
+
+    /// <summary>
+    /// Replaces the application theme with the one named <paramref name="name"/>
+    /// (<c>FluentTheme</c>, <c>SimpleTheme</c>). Returns <c>E_INVALIDARG</c> for a theme the
+    /// host does not have. UI thread only.
+    /// </summary>
+    [PreserveSig]
+    int SetTheme(string? name);
+
     // Diagnostics for comparing the .NET and Rust cores (rust/PARITY.md).
 
     /// <summary>

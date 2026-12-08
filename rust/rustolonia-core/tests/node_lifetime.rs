@@ -7,6 +7,7 @@ use rustolonia_core::Value;
 
 #[test]
 fn destroy_keeps_a_referenced_node_usable() {
+    rustolonia_theme_fluent::register();
     with_ui(|ui| {
         let border = ui.create("Border");
         let button = ui.create("Button");
@@ -31,6 +32,7 @@ fn destroy_keeps_a_referenced_node_usable() {
 
 #[test]
 fn destroy_frees_an_unreferenced_node() {
+    rustolonia_theme_fluent::register();
     with_ui(|ui| {
         let button = ui.create("Button");
         ui.destroy(button);

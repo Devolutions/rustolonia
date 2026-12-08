@@ -42,6 +42,7 @@ fn glyph_visible(ui: &Ui, check: NodeId) -> bool {
 
 #[test]
 fn bound_checkbox_shows_checked_state() {
+    rustolonia_theme_fluent::register();
     let rows: Vec<Rc<MapObject>> = (0..2)
         .map(|i| {
             let row = MapObject::new("Row");

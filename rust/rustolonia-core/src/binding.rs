@@ -49,6 +49,19 @@ pub trait MultiConverter {
 /// A multi-value converter stored as a resource (`Value::Any` holding this).
 pub struct MultiConverterResource(pub Rc<dyn MultiConverter>);
 
+/// Avalonia's `StringFormatConverter`: formats the values after the first
+/// with the first, a .NET format string.
+pub struct StringFormatConverter;
+
+impl MultiConverter for StringFormatConverter {
+    fn convert(&self, values: &[Value], _: &Value) -> Value {
+        match values.split_first() {
+            Some((format, args)) => Value::from(format_string(&format.display_string(), args)),
+            None => Value::Null,
+        }
+    }
+}
+
 /// The multi-value converter a resource value holds, if any.
 pub fn multi_converter_of(value: &Value) -> Option<Rc<dyn MultiConverter>> {
     match value {
@@ -280,6 +293,43 @@ pub fn member(ui: &Ui, target: &Value, name: &str) -> Option<Value> {
                 "ActualWidth" => Some(Value::Double(ui.node(*n).bounds.width)),
                 "ActualHeight" => Some(Value::Double(ui.node(*n).bounds.height)),
                 "ItemCount" => Some(Value::Int(crate::controls::items::item_count(ui, *n) as i64)),
+                // `ProgressBar.Percentage`, which Avalonia computes.
+                "Percentage" if ui.node(*n).kind == crate::types::Kind::ProgressBar => {
+                    let (min, max) = (
+                        ui.get_f64(*n, props::p::MINIMUM),
+                        ui.get_f64(*n, props::p::MAXIMUM),
+                    );
+                    let value = ui.get_f64(*n, props::p::VALUE);
+                    Some(Value::Double(if max == min {
+                        100.0
+                    } else {
+                        (value - min) / (max - min) * 100.0
+                    }))
+                }
+                // The IME composition, which the core keeps on the text box
+                // (null when there is none), as Avalonia's TextPresenter
+                // reports it: templates show their placeholder only without
+                // one.
+                "PreeditText"
+                    if matches!(
+                        ui.node(*n).kind,
+                        crate::types::Kind::TextPresenter | crate::types::Kind::TextBox
+                    ) =>
+                {
+                    let owner = match ui.node(*n).kind {
+                        crate::types::Kind::TextPresenter => {
+                            crate::layout::text_presenter_owner(ui, *n)
+                        }
+                        _ => *n,
+                    };
+                    Some(
+                        ui.node(owner)
+                            .state
+                            .preedit
+                            .as_ref()
+                            .map_or(Value::Null, |(text, _)| Value::from(text.clone())),
+                    )
+                }
                 _ if ui.node(*n).kind == crate::types::Kind::TextBox => {
                     if let Some(can) = crate::input::text_box_can(ui, *n, name) {
                         return Some(Value::Bool(can));

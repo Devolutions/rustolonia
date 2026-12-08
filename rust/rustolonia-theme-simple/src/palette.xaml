@@ -1,0 +1,86 @@
+<!-- The resources rustolonia_theme::fallback and the core's native drawing
+     color with (Fluent names), as aliases of the Simple theme's own.
+     Hand-written for Rustolonia; not part of Avalonia. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Default">
+      <StaticResource x:Key="SystemControlBackgroundAltHighBrush" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseHighBrush" ResourceKey="ThemeForegroundBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseMediumBrush" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseMediumLowBrush" ResourceKey="ThemeBorderMidBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseLowBrush" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="SystemControlBackgroundBaseLowBrush" ResourceKey="ThemeControlMidHighBrush" />
+      <StaticResource x:Key="SystemControlBackgroundChromeMediumLowBrush" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="SystemControlPageBackgroundChromeLowBrush" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="SystemControlDisabledBaseMediumLowBrush" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="SystemControlHighlightListLowBrush" ResourceKey="ThemeControlHighlightMidBrush" />
+      <StaticResource x:Key="SystemControlHighlightListMediumBrush" ResourceKey="ThemeControlHighlightHighBrush" />
+      <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="ThemeBorderHighBrush" />
+      <StaticResource x:Key="SystemControlPageTextBaseMediumBrush" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="ButtonBackground" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="ThemeControlHighlightMidBrush" />
+      <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="ThemeControlHighBrush" />
+      <StaticResource x:Key="ButtonBorderBrush" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="PopupBackground" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="PopupBorderBrush" ResourceKey="ThemeBorderMidBrush" />
+      <StaticResource x:Key="TextControlBackground" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="TextControlBorderBrush" ResourceKey="ThemeBorderMidBrush" />
+      <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="ThemeForegroundBrush" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForegroundDisabled" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="SliderTrackFill" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="SliderThumbBackgroundDisabled" ResourceKey="ThemeControlMidHighBrush" />
+      <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99FFFFFF" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <StaticResource x:Key="SystemControlBackgroundAltHighBrush" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseHighBrush" ResourceKey="ThemeForegroundBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseMediumBrush" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseMediumLowBrush" ResourceKey="ThemeBorderMidBrush" />
+      <StaticResource x:Key="SystemControlForegroundBaseLowBrush" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="SystemControlBackgroundBaseLowBrush" ResourceKey="ThemeControlMidHighBrush" />
+      <StaticResource x:Key="SystemControlBackgroundChromeMediumLowBrush" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="SystemControlPageBackgroundChromeLowBrush" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="SystemControlDisabledBaseMediumLowBrush" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="SystemControlHighlightListLowBrush" ResourceKey="ThemeControlHighlightMidBrush" />
+      <StaticResource x:Key="SystemControlHighlightListMediumBrush" ResourceKey="ThemeControlHighlightHighBrush" />
+      <StaticResource x:Key="SystemControlFocusVisualPrimaryBrush" ResourceKey="ThemeBorderHighBrush" />
+      <StaticResource x:Key="SystemControlPageTextBaseMediumBrush" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="ButtonBackground" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="ButtonBackgroundPointerOver" ResourceKey="ThemeControlHighlightMidBrush" />
+      <StaticResource x:Key="ButtonBackgroundPressed" ResourceKey="ThemeControlHighBrush" />
+      <StaticResource x:Key="ButtonBorderBrush" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="PopupBackground" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="PopupBorderBrush" ResourceKey="ThemeBorderMidBrush" />
+      <StaticResource x:Key="TextControlBackground" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="TextControlBackgroundPointerOver" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="TextControlBackgroundFocused" ResourceKey="ThemeBackgroundBrush" />
+      <StaticResource x:Key="TextControlBackgroundDisabled" ResourceKey="ThemeControlMidBrush" />
+      <StaticResource x:Key="TextControlBorderBrush" ResourceKey="ThemeBorderMidBrush" />
+      <StaticResource x:Key="TextControlBorderBrushDisabled" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="TextControlForegroundDisabled" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="ThemeForegroundBrush" />
+      <StaticResource x:Key="ComboBoxDropDownGlyphForegroundDisabled" ResourceKey="ThemeForegroundLowBrush" />
+      <StaticResource x:Key="SliderTrackFill" ResourceKey="ThemeBorderLowBrush" />
+      <StaticResource x:Key="SliderThumbBackgroundDisabled" ResourceKey="ThemeControlMidHighBrush" />
+      <SolidColorBrush x:Key="SplitViewLightDismissOverlayBackground" Color="#99000000" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <StaticResource x:Key="SystemAccentColor" ResourceKey="ThemeAccentColor" />
+  <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="ThemeAccentColor" />
+  <StaticResource x:Key="SystemControlHighlightAccentBrush" ResourceKey="ThemeAccentBrush" />
+  <StaticResource x:Key="SystemControlHighlightListAccentLowBrush" ResourceKey="ThemeAccentBrush4" />
+  <StaticResource x:Key="AccentButtonForeground" ResourceKey="HighlightForegroundBrush" />
+  <StaticResource x:Key="TextControlSelectionHighlightColor" ResourceKey="HighlightBrush" />
+  <StaticResource x:Key="MenuBarBackground" ResourceKey="ThemeControlTransparentBrush" />
+  <StaticResource x:Key="SliderTrackValueFill" ResourceKey="ThemeAccentBrush" />
+  <StaticResource x:Key="SliderThumbBackground" ResourceKey="ThemeAccentBrush" />
+  <Thickness x:Key="TextControlThemePadding">4</Thickness>
+  <sys:Double x:Key="SliderTrackThemeHeight">4</sys:Double>
+</ResourceDictionary>

@@ -3282,6 +3282,45 @@ pub fn track_lengths(ui: &Ui, id: NodeId, size: Size) -> (f64, f64, f64) {
     (dec, thumb, inc)
 }
 
+/// `ProgressBar.UpdateIndicator`: the template's `PART_Indicator` spans the
+/// value's share of the panel that holds it, less its margin. Avalonia sets
+/// it in code, after arranging. Returns whether the length changed.
+fn update_progress_indicator(ui: &mut Ui, id: NodeId) -> bool {
+    let Some(indicator) = ui.node(id).state.parts.get("PART_Indicator").copied() else {
+        return false;
+    };
+    if !ui.exists(indicator) || ui.get_bool(id, p::IS_INDETERMINATE) {
+        return false;
+    }
+    let bar = ui
+        .parent(indicator)
+        .map(|c| ui.node(c).bounds)
+        .unwrap_or(ui.node(id).bounds);
+    let (min, max) = (ui.get_f64(id, p::MINIMUM), ui.get_f64(id, p::MAXIMUM));
+    let percent = if max == min {
+        1.0
+    } else {
+        ((ui.get_f64(id, p::VALUE) - min) / (max - min)).clamp(0.0, 1.0)
+    };
+    let margin = ui.get_thickness(indicator, p::MARGIN);
+    let (prop, length) = if ui.get_i64(id, p::ORIENTATION) == 0 {
+        (
+            p::WIDTH,
+            (bar.width - margin.left - margin.right).max(0.0) * percent,
+        )
+    } else {
+        (
+            p::HEIGHT,
+            (bar.height - margin.top - margin.bottom).max(0.0) * percent,
+        )
+    };
+    if (ui.get_f64(indicator, prop) - length).abs() <= 1e-6 {
+        return false;
+    }
+    ui.set(indicator, prop, Value::Double(length));
+    true
+}
+
 fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
     let kind = ui.kind(id);
     // Shape.ArrangeOverride: no geometry, no size.
@@ -3291,6 +3330,13 @@ fn arrange_override(ui: &mut Ui, id: NodeId, size: Size) -> Size {
     let has_template = ui.node(id).state.template_root.is_some();
     if has_template && kind != Kind::Window {
         arrange_children_fill(ui, id, Rect::from_size(size));
+        // The indicator's new length lays the template out again.
+        if kind == Kind::ProgressBar && update_progress_indicator(ui, id) {
+            for c in visible_children(ui, id) {
+                measure(ui, c, size);
+            }
+            arrange_children_fill(ui, id, Rect::from_size(size));
+        }
         return size;
     }
     match kind {

@@ -94,7 +94,7 @@ one line that names the classes. Categories, most severe first:
 | `not-implemented` | Rust returns `E_NOTIMPL` where .NET succeeds |
 | `fails` | Rust fails where .NET succeeds |
 | `silent` | Rust accepts the setter, but the core has no such property |
-| `unread` | the core declares the property in `props.rs`, but no core or host code reads it (by constant or by `prop("Name")`): stored, never acted on |
+| `unread` | the core declares the property in `props.rs`, but no core or host code, nor the fallback layer every theme loads (`rustolonia-theme/src`), reads it (by constant, by `prop("Name")` or by `{TemplateBinding Name}`): stored, never acted on |
 | `readback` | after the same set, the value read back differs (often coercion: Avalonia clamps `CaretIndex` to the text, normalises `1*`) |
 | `default` | a fresh object reports a different value |
 | `effects` | the set changes other properties differently (setting `SelectedText` inserts text and moves the caret) |
@@ -163,6 +163,7 @@ pwsh ./rust/parity-scenes.ps1 -Scene Buttons     # one or more scenes
 pwsh ./rust/parity-scenes.ps1 -FailOnNew         # gate: fail on findings not in the baseline
 pwsh ./rust/parity-scenes.ps1 -UpdateBaseline    # accept the current findings
 pwsh ./rust/parity-scenes.ps1 -SkipRun           # re-compare the last dumps
+pwsh ./rust/parity-scenes.ps1 -Theme SimpleTheme  # both cores with Avalonia's Simple theme
 ```
 
 Each scene is an AXAML file in `rust/parity-scenes/scenes/` whose `x:Class` is
@@ -209,8 +210,9 @@ The comparison:
   Rust and the difference vertically when the visual is wider than tall.
 
 Findings have stable ids (`scene|category|path`). `rust/parity-scenes/baseline.json`
-lists the known ones; the report marks new findings and lists those fixed since
-the baseline, and `-FailOnNew` fails on any new one.
+lists the known ones (`baseline-simple.json` with `-Theme SimpleTheme`); the
+report marks new findings and lists those fixed since the baseline, and
+`-FailOnNew` fails on any new one.
 
 Anti-aliased edges can land just over the pixel threshold on one machine and
 under it on another (the CI runners report a few rounded corners that a

@@ -28,6 +28,16 @@ pub mod storage;
 mod stylesheet;
 pub mod vm;
 
+/// Theming for the Rust core: choose, build or extend the theme applications
+/// render with. The host registers the Fluent theme, which is current unless
+/// the application chooses another (as the .NET host starts with
+/// `FluentTheme`), and the Simple theme.
+pub mod theming {
+    pub use rustolonia_theme::*;
+    pub use rustolonia_theme_fluent as fluent;
+    pub use rustolonia_theme_simple as simple;
+}
+
 use com::{alloc_str, host_alloc, host_free, new_obj, out, Target};
 use std::ffi::c_void;
 use std::sync::Mutex;
@@ -55,6 +65,8 @@ unsafe extern "C" fn get_activation_factory(factory: *mut *mut c_void) -> i32 {
     if factory.is_null() {
         return rustolonia_sys::E_POINTER;
     }
+    rustolonia_theme_fluent::register();
+    rustolonia_theme_simple::register();
     *factory = new_obj(
         "IAvnActivationFactory",
         Target::Other(Box::new(app::ActivationFactory)),

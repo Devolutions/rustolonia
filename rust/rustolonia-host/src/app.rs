@@ -878,6 +878,26 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                 rustolonia_core::controls::invalidate_dynamic_resources();
                 S_OK
             }
+            "get_theme" => {
+                let name = rustolonia_core::theme::current()
+                    .map(|t| t.name().to_string())
+                    .unwrap_or_default();
+                out(args[0].ptr() as *mut *mut u16, alloc_str(&name));
+                S_OK
+            }
+            "set_theme" => {
+                let name = read_str(args[0].str_ptr()).unwrap_or_default();
+                if !rustolonia_core::theme::select(&name) {
+                    return E_INVALIDARG;
+                }
+                with_host_ui(|ui| {
+                    rustolonia_core::theme::ensure_installed(ui);
+                    ui.mark_all_style_dirty();
+                    ui.render_dirty = true;
+                });
+                rustolonia_core::controls::invalidate_dynamic_resources();
+                S_OK
+            }
             "describe_visual_tree" => {
                 let Some(w) = window_of(&args[0]) else {
                     return E_INVALIDARG;

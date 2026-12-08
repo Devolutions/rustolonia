@@ -28,7 +28,7 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ),
     (
         "unread",
-        "the core declares the property but no core or host code reads it: stored, never acted on",
+        "the core declares the property but no core, host or fallback theme code reads it: stored, never acted on",
     ),
     ("readback", "after setting the same value, reading it back differs"),
     ("default", "a fresh object reports a different value"),
@@ -98,9 +98,10 @@ fn short(v: &Value) -> String {
 }
 
 /// Core properties (`props.rs` name to constant) that are declared but
-/// that no code in `rustolonia-core/src` or `rustolonia-host/src` names
-/// outside `props.rs`, by constant (`p::X`, `props::X`) or by name
-/// (`prop("Name")`).
+/// that no code in `rustolonia-core/src`, `rustolonia-host/src` or the
+/// fallback layer every theme loads (`rustolonia-theme/src`) names outside
+/// `props.rs`, by constant (`p::X`, `props::X`), by name (`prop("Name")`)
+/// or in a template (`{TemplateBinding Name}`).
 pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
     fn sources(dir: &Path, out: &mut String) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -131,6 +132,7 @@ pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
     let mut text = String::new();
     sources(&rust.join("rustolonia-core").join("src"), &mut text);
     sources(&rust.join("rustolonia-host").join("src"), &mut text);
+    sources(&rust.join("rustolonia-theme").join("src"), &mut text);
     let Ok(props) =
         std::fs::read_to_string(rust.join("rustolonia-core").join("src").join("props.rs"))
     else {
@@ -155,7 +157,7 @@ pub fn unread_properties(rust: &Path) -> BTreeMap<String, String> {
         let read = names_ident(&text, &format!("p::{constant}"))
             || names_ident(&text, &format!("props::{constant}"))
             || text.contains(&format!("prop(\"{name}\")"))
-            // A template in the core's theme binding to it.
+            // A fallback template binding to it.
             || text.contains(&format!("{{TemplateBinding {name}}}"))
             || text.contains(&format!("{{TemplateBinding {name},"));
         if !read {

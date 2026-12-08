@@ -982,6 +982,20 @@ impl AppContext {
         theme_variant(self.application.actual_theme_variant()?)
     }
 
+    /// The name of the application theme: `FluentTheme` (the default) or
+    /// `SimpleTheme`, the XAML element that selects it.
+    pub fn theme(&self) -> Result<String> {
+        Ok(self.application.theme()?)
+    }
+
+    /// Replaces the application theme with the one named `name`, on either
+    /// core: `FluentTheme` or `SimpleTheme`, or on the Rust core any theme
+    /// registered with `rustolonia::theming`. Fails for an unknown name.
+    pub fn set_theme(&self, name: impl AsRef<str>) -> Result<()> {
+        let name: Vec<u16> = name.as_ref().encode_utf16().collect();
+        Ok(self.application.set_theme(&name)?)
+    }
+
     pub fn find_resource(
         &self,
         key: impl AsRef<str>,
@@ -1279,7 +1293,8 @@ impl App {
     /// (`wasm32-unknown-emscripten`) and with the `static-host` feature it is
     /// statically linked into the app, so no discovery takes place.
     ///
-    /// The Rust core is the in-process Rust host ([`App::load_rust_host`]).
+    /// The Rust core is the in-process Rust host (`App::load_rust_host`,
+    /// with the `rust-core` feature).
     pub fn load_core(core: Core) -> Result<Self> {
         if !core.is_available() {
             return Err(Error::Load(format!(

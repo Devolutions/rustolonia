@@ -82,13 +82,16 @@ function Set-Content-Replace([string]$Path, [string]$Pattern, [string]$Replaceme
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'Version') {
-    foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-apk', 'rustolonia-core', 'rustolonia-host', 'rustolonia-parity')) {
+    foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-apk', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host', 'rustolonia-parity')) {
         Set-Content-Replace (Join-Path $root 'rust' $crate 'Cargo.toml') '^version\s*=\s*"[^"]+"' "version = `"$Version`""
     }
     # The exact pins between the crates, which are released together.
     $pins = [ordered]@{
         'rustolonia'        = @('rustolonia-macros', 'rustolonia-sys', 'rustolonia-host')
-        'rustolonia-host'   = @('rustolonia-core', 'rustolonia-sys')
+        'rustolonia-theme'        = @('rustolonia-core')
+        'rustolonia-theme-fluent' = @('rustolonia-core', 'rustolonia-theme')
+        'rustolonia-theme-simple' = @('rustolonia-core', 'rustolonia-theme')
+        'rustolonia-host'   = @('rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-sys')
         'rustolonia-parity' = @('rustolonia-host', 'rustolonia-sys')
     }
     foreach ($crate in $pins.Keys) {
@@ -110,9 +113,9 @@ if ($PSCmdlet.ParameterSetName -eq 'Version') {
             $manifest = Join-Path $root (Split-Path -Parent $lock) 'Cargo.toml'
             $usesRustolonia = Select-String -LiteralPath (Join-Path $root $lock) -Pattern '^name = "rustolonia"$' -Quiet
             if ($usesRustolonia -and (Test-Path -LiteralPath $manifest)) {
-                # rustolonia-core and rustolonia-host are present when the app has
+                # rustolonia-core, the theme crates and rustolonia-host are present when the app has
                 # an opt-in `rust-core` feature.
-                $packages = @('rustolonia', 'rustolonia-sys', 'rustolonia-macros', 'rustolonia-core', 'rustolonia-host') |
+                $packages = @('rustolonia', 'rustolonia-sys', 'rustolonia-macros', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host') |
                     Where-Object { Select-String -LiteralPath (Join-Path $root $lock) -Pattern "^name = `"$_`"$" -Quiet }
                 & cargo update @($packages | ForEach-Object { '-p'; $_ }) --manifest-path $manifest
             }

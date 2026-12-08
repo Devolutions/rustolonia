@@ -13,7 +13,7 @@ namespace Avalonia.Host;
 internal unsafe struct HostInfoNative
 {
     public uint StructSize;
-    /// <summary>Capability flags; bit 0 = macOS background launch, bit 1 = i18n/culture/resource + pixel-surface physical key slots.</summary>
+    /// <summary>Capability flags; bit 0 = macOS background launch, bit 1 = i18n/culture/resource + pixel-surface physical key slots, bit 2 = application theme slots.</summary>
     public uint Reserved;
     public byte* Version;
     public byte* AbiFingerprint;
@@ -25,6 +25,7 @@ internal static unsafe class HostInfo
     // which are not included in the generated header fingerprint.
     internal const uint MacOSBackgroundLaunch = 1;
     internal const uint I18nAndInput = 1 << 1;
+    internal const uint Themes = 1 << 2;
     private static readonly byte* VersionUtf8 = (byte*)Marshal.StringToCoTaskMemUTF8(HostBuildInfo.Version);
     private static readonly byte* AbiFingerprintUtf8 = (byte*)Marshal.StringToCoTaskMemUTF8(HostBuildInfo.AbiFingerprint);
 
@@ -36,7 +37,7 @@ internal static unsafe class HostInfo
             return HResults.E_INVALIDARG;
 
         info->StructSize = (uint)sizeof(HostInfoNative);
-        info->Reserved = MacOSBackgroundLaunch | I18nAndInput;
+        info->Reserved = MacOSBackgroundLaunch | I18nAndInput | Themes;
         info->Version = VersionUtf8;
         info->AbiFingerprint = AbiFingerprintUtf8;
         return HResults.S_OK;

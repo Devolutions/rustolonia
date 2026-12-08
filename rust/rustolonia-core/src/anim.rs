@@ -969,6 +969,11 @@ fn resolve(ui: &mut Ui, node: NodeId, prop: Prop, sv: &SetterValue) -> Value {
         SetterValue::Binding(b) => {
             crate::binding::evaluate_detached(ui, node, prop, b).unwrap_or_default()
         }
+        SetterValue::TemplateBinding { source, .. } => ui
+            .node(node)
+            .templated_parent
+            .map(|tp| ui.get(tp, *source))
+            .unwrap_or_default(),
     }
 }
 

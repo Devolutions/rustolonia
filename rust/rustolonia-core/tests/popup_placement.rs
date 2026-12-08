@@ -17,6 +17,7 @@ fn target() -> Rect {
 
 #[test]
 fn bottom_centres_below_the_target() {
+    rustolonia_theme_fluent::register();
     let r = position_popup(
         target(),
         Size::new(30.0, 10.0),
@@ -31,6 +32,7 @@ fn bottom_centres_below_the_target() {
 
 #[test]
 fn edge_aligned_placement_and_offsets() {
+    rustolonia_theme_fluent::register();
     // BottomEdgeAlignedLeft: below, left edges aligned.
     let r = position_popup(
         target(),
@@ -46,6 +48,7 @@ fn edge_aligned_placement_and_offsets() {
 
 #[test]
 fn flips_above_when_there_is_no_room_below() {
+    rustolonia_theme_fluent::register();
     let t = Rect::new(100.0, 280.0, 50.0, 10.0);
     let r = position_popup(
         t,
@@ -61,6 +64,7 @@ fn flips_above_when_there_is_no_room_below() {
 
 #[test]
 fn slides_and_resizes_into_the_area() {
+    rustolonia_theme_fluent::register();
     let t = Rect::new(380.0, 10.0, 10.0, 10.0);
     let r = position_popup(
         t,

@@ -61,6 +61,7 @@
     <ProjectReference Include="$(AvaloniaProducerRoot)\src\Skia\Avalonia.Skia\Avalonia.Skia.csproj" />
     <ProjectReference Include="$(AvaloniaProducerRoot)\src\HarfBuzz\Avalonia.HarfBuzz\Avalonia.HarfBuzz.csproj" />
     <ProjectReference Include="$(AvaloniaProducerRoot)\src\Avalonia.Themes.Fluent\Avalonia.Themes.Fluent.csproj" />
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Avalonia.Themes.Simple\Avalonia.Themes.Simple.csproj" />
     <ProjectReference Include="$(_RustoloniaHostRoot)\..\interop\Avalonia.Rust\Avalonia.Rust.csproj" />
     <ProjectReference Include="$(_RustoloniaHostRoot)\..\interop\Avalonia.Rust.Interop\Avalonia.Rust.Interop.csproj" />
   </ItemGroup>

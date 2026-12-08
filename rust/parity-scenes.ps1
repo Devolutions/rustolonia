@@ -21,8 +21,12 @@ Publish the .NET host first even when one is found (Windows).
 .PARAMETER Scene
 Only these scenes (file names under rust/parity-scenes/scenes, without .axaml).
 
+.PARAMETER Theme
+The application theme on both cores: FluentTheme (the default) or SimpleTheme.
+
 .PARAMETER Baseline
-The known-differences file. Default: rust/parity-scenes/baseline.json.
+The known-differences file. Default: rust/parity-scenes/baseline.json, or
+baseline-<theme>.json (baseline-simple.json) for a theme other than Fluent.
 
 .PARAMETER UpdateBaseline
 Record the current findings as the baseline.
@@ -37,12 +41,15 @@ Compare the dumps already in -OutDir without building or running the scenes.
 pwsh ./rust/parity-scenes.ps1
 pwsh ./rust/parity-scenes.ps1 -Scene Buttons,Toggles
 pwsh ./rust/parity-scenes.ps1 -FailOnNew
+pwsh ./rust/parity-scenes.ps1 -Theme SimpleTheme
 #>
 param(
     [string]$DotnetHost,
     [switch]$PublishHost,
     [string[]]$Scene = @(),
-    [string]$Baseline = (Join-Path $PSScriptRoot 'parity-scenes' 'baseline.json'),
+    [ValidateSet('FluentTheme', 'SimpleTheme')]
+    [string]$Theme = 'FluentTheme',
+    [string]$Baseline,
     [switch]$UpdateBaseline,
     [switch]$FailOnNew,
     [switch]$SkipRun,
@@ -54,6 +61,10 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
+if (-not $Baseline) {
+    $baselineName = if ($Theme -eq 'FluentTheme') { 'baseline.json' } else { "baseline-$($Theme -replace 'Theme$', '' | ForEach-Object ToLowerInvariant).json" }
+    $Baseline = Join-Path $PSScriptRoot 'parity-scenes' $baselineName
+}
 $onWindows = $IsWindows -or $env:OS -eq 'Windows_NT'
 $hostFileName = if ($onWindows) { 'rustolonia_host.dll' } elseif ($IsMacOS) { 'librustolonia_host.dylib' } else { 'librustolonia_host.so' }
 
@@ -98,6 +109,7 @@ function Invoke-Scenes([string]$Core, [string]$Dir) {
     if (Test-Path -LiteralPath $Dir) { Remove-Item -LiteralPath $Dir -Recurse -Force }
     $runArgs = @('--out', $Dir, '--settle-ms', $SettleMs)
     if ($Scene.Count -gt 0) { $runArgs += @('--scene', ($Scene -join ',')) }
+    if ($Theme -ne 'FluentTheme') { $runArgs += @('--theme', $Theme) }
     $previous = $env:RUSTOLONIA_CORE
     try {
         $env:RUSTOLONIA_CORE = $Core
