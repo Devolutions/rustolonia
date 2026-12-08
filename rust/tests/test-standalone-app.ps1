@@ -104,13 +104,13 @@ $patchSection = ''
 if (-not $GitRepository) {
     $packageTarget = Join-Path $WorkDirectory 'package-target'
     cargo package --locked --allow-dirty --no-verify --manifest-path (Join-Path $rustDir 'Cargo.toml') `
-        -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-host -p rustolonia --target-dir $packageTarget
+        -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --target-dir $packageTarget
 
     $cratesDir = Join-Path $WorkDirectory 'crates'
     New-Item -ItemType Directory -Force -Path $cratesDir | Out-Null
-    # rustolonia-core and rustolonia-host back the opt-in `rust-core` feature;
+    # rustolonia-core, the theme crates and rustolonia-host back the opt-in `rust-core` feature;
     # the default (.NET core) app below does not build them.
-    $patches = foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia-bindgen', 'rustolonia-core', 'rustolonia-host', 'rustolonia')) {
+    $patches = foreach ($crate in @('rustolonia-sys', 'rustolonia-macros', 'rustolonia-bindgen', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host', 'rustolonia')) {
         $crateFile = Join-Path $packageTarget 'package' "$crate-$version.crate"
         if (-not (Test-Path -LiteralPath $crateFile -PathType Leaf)) { throw "Packaged crate not found: $crateFile" }
         tar -xzf $crateFile -C $cratesDir
