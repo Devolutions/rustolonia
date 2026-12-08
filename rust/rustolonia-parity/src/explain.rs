@@ -160,8 +160,15 @@ pub fn explain(query: &str, results: &Path, ir_path: &Path) -> Result<(), String
                     &[
                         rust.join("rustolonia-core").join("src"),
                         rust.join("rustolonia-host").join("src"),
+                        // The fallback layer every theme loads.
+                        rust.join("rustolonia-theme").join("src"),
                     ],
-                    &[format!("p::{constant}"), format!("props::{constant}")],
+                    &[
+                        format!("p::{constant}"),
+                        format!("props::{constant}"),
+                        format!("{{TemplateBinding {name}}}"),
+                        format!("{{TemplateBinding {name},"),
+                    ],
                     |p| !p.ends_with("props.rs"),
                 );
                 print_hits(

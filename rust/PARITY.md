@@ -94,7 +94,7 @@ one line that names the classes. Categories, most severe first:
 | `not-implemented` | Rust returns `E_NOTIMPL` where .NET succeeds |
 | `fails` | Rust fails where .NET succeeds |
 | `silent` | Rust accepts the setter, but the core has no such property |
-| `unread` | the core declares the property in `props.rs`, but no core or host code reads it (by constant or by `prop("Name")`): stored, never acted on |
+| `unread` | the core declares the property in `props.rs`, but no core or host code, nor the fallback layer every theme loads (`rustolonia-theme/src`), reads it (by constant, by `prop("Name")` or by `{TemplateBinding Name}`): stored, never acted on |
 | `readback` | after the same set, the value read back differs (often coercion: Avalonia clamps `CaretIndex` to the text, normalises `1*`) |
 | `default` | a fresh object reports a different value |
 | `effects` | the set changes other properties differently (setting `SelectedText` inserts text and moves the caret) |
