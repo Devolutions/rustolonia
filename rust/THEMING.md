@@ -1,11 +1,15 @@
 # Theming the Rust core
 
 Applications render with Avalonia's Fluent theme unless they choose another.
-On either core, `App::set_theme` switches between `FluentTheme` and
-`SimpleTheme` (`App::theme` reports the current one):
+On either core, `AppContext::set_theme`, which the `AppScope` passed to
+`App::run` derefs to, switches between `FluentTheme` and `SimpleTheme`
+(`AppContext::theme` reports the current one):
 
 ```rust
-app.set_theme("SimpleTheme")?;
+App::load_from_env()?.run(|scope| {
+    scope.set_theme("SimpleTheme")?;
+    // ...
+})
 ```
 
 The .NET core replaces the theme in `Application.Styles`. The Rust core
@@ -32,7 +36,7 @@ then the Simple theme. Applications get the API as `rustolonia::theming` (the
    `<Application.Styles><SimpleTheme/></Application.Styles>`. The element name
    is the theme's `name()`. Names that are not registered are ignored.
 3. A theme chosen in code with `theming::set_theme`, `theming::select` or
-   `App::set_theme`. After that, XAML theme elements no longer change the
+   `AppContext::set_theme`. After that, XAML theme elements no longer change the
    current theme.
 
 When the current theme changes, the core installs it the next time the UI
