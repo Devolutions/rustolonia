@@ -77,8 +77,9 @@ pub enum ShutdownMode {
     OnLastWindowClose,
     /// When the first window mounted closes.
     OnMainWindowClose,
-    /// Only through [`AppScope::shutdown`]: a tray application keeps running
-    /// with every window closed or hidden.
+    /// Only through [`AppContext::shutdown`](crate::AppContext::shutdown)
+    /// (also on the `AppScope`): a tray application keeps running with every
+    /// window closed or hidden.
     OnExplicitShutdown,
 }
 

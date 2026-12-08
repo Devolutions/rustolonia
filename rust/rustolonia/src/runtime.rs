@@ -1293,7 +1293,8 @@ impl App {
     /// (`wasm32-unknown-emscripten`) and with the `static-host` feature it is
     /// statically linked into the app, so no discovery takes place.
     ///
-    /// The Rust core is the in-process Rust host ([`App::load_rust_host`]).
+    /// The Rust core is the in-process Rust host (`App::load_rust_host`,
+    /// with the `rust-core` feature).
     pub fn load_core(core: Core) -> Result<Self> {
         if !core.is_available() {
             return Err(Error::Load(format!(

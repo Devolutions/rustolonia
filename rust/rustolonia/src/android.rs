@@ -2,7 +2,7 @@
 //!
 //! On Android the process belongs to the Android runtime, so a Rust
 //! application cannot own `main`. Instead the application crate builds a
-//! `cdylib` and declares its entry point with [`android_main!`]:
+//! `cdylib` and declares its entry point with [`android_main!`](crate::android_main):
 //!
 //! ```ignore
 //! // src/lib.rs
