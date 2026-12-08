@@ -30,8 +30,11 @@ pub struct Simple {
 }
 
 impl Simple {
+    /// Whether matching can change while the control lives: style classes
+    /// and pseudo-classes, as Avalonia's class activators, and the rest.
     fn has_activator(&self) -> bool {
-        !self.pseudo.is_empty()
+        !self.classes.is_empty()
+            || !self.pseudo.is_empty()
             || !self.not.is_empty()
             || !self.property.is_empty()
             || self.nth.is_some()
