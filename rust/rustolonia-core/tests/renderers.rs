@@ -240,8 +240,11 @@ fn both_draw_fonts_at_the_same_weight() {
             save(&format!("weight-{name}-{weight}-skia.png"), &skia);
             let (t, s) = (ink(&tiny), ink(&skia));
             assert!(t > 0.0, "{family} {weight}: no text drawn");
+            // Skia rasterizes glyphs with CoreText on macOS, darker than
+            // cosmic-text's (128% for Helvetica Neue Light).
+            let darkest = if cfg!(target_os = "macos") { 1.4 } else { 1.1 };
             assert!(
-                (0.75..1.1).contains(&(s / t)),
+                (0.75..darkest).contains(&(s / t)),
                 "{family} {weight}: Skia's ink is {:.0}% of tiny-skia's",
                 s / t * 100.0
             );

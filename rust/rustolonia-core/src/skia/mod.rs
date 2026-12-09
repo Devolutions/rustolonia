@@ -1175,9 +1175,10 @@ mod tests {
                 unsafe { sk::nskia_SkTypeface_fontStyle(base.as_ptr(), &mut style) };
                 // SAFETY: reads a live style.
                 let made = unsafe { sk::nskia_SkFontStyle_weight(&style) };
-                // CoreText reports weights it maps from its own scale.
+                // CoreText reports weights it maps from its own scale, up to
+                // a step away (Helvetica Neue Light, 300, reads as 200).
                 let expected = i32::from(face.weight.0);
-                assert!((made - expected).abs() < 100, "{name:?}: weight {made}");
+                assert!((made - expected).abs() <= 100, "{name:?}: weight {made}");
                 let mgr = FONT_MGR.with(|m| m.clone()).unwrap();
                 assert!(system_typeface(&mgr, &face).is_some(), "{name:?} by family");
             }
