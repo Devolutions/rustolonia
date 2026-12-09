@@ -956,6 +956,70 @@ and `IAvnOffscreenView`; mobile and browser .NET hosts return `E_NOTIMPL`.
 `cargo run -p rustolonia --example offscreen` (the .NET core) and the same
 with `--no-default-features --features rust-core` draw the same tree.
 
+## Rust core renderers: tiny-skia and Skia
+
+The Rust core draws with [tiny-skia](https://github.com/linebender/tiny-skia)
+on the CPU. With the `nskia` feature it can also draw with Skia, through the C
+ABI of NSkia's `libnskia` (Avalonia.NSkia),
+which Avalonia's own Skia renderer is built on. Both renderers implement
+`canvas::Canvas`; `render` describes each frame to whichever is selected.
+
+| Feature | Renderer | Windows | Offscreen views and pixmaps |
+| --- | --- | --- | --- |
+| none | tiny-skia | CPU, presented with softbuffer (or wgpu with `gpu`) | CPU |
+| `nskia` | Skia when `libnskia` loads, else tiny-skia | Skia on the CPU, presented as above | Skia on the CPU |
+| `nskia-gpu` | as `nskia` | Skia on the GPU through OpenGL (WGL, CGL, EGL) | Skia on the CPU |
+
+The `rustolonia` and `rustolonia-host` crates forward both features; like
+`gpu`, they select the Rust core.
+
+`libnskia` is loaded when the core first picks a renderer, never linked, so an
+application built with `nskia` starts without it. It is looked up as
+`NSKIA_LIBRARY` names it, else beside the executable (or in its parent
+directory), else on the system search path, and must come from the NSkia
+revision the bindings were made from: a library built from other bindings
+is refused. Ship `libnskia.dll`, `libnskia.so` or `libnskia.dylib` beside the
+executable.
+
+| Variable | Effect |
+| --- | --- |
+| `RUSTOLONIA_RENDERER` | `skia` (also `nskia`, `gpu`) or `software` (also `cpu`, `tiny-skia`). Without it, Skia is used whenever it loads. |
+| `RUSTOLONIA_SKIA_GPU` | `0` keeps Skia on the CPU in windows. |
+| `NSKIA_LIBRARY` | The path of `libnskia`. |
+
+`canvas::backend`, `canvas::set_backend` and `canvas::skia_available` select
+and report the renderer from code; `set_backend(Backend::Skia)` fails when
+Skia is unavailable and keeps the current renderer.
+
+Every failure falls back without ending the application. If `libnskia` is
+missing or from other bindings, the core uses tiny-skia. If a window has no
+OpenGL context, or loses it, that window uses Skia on the CPU from then on,
+and the core prints why. Transparent windows and popup windows are always
+drawn on the CPU, because they are presented as layered windows.
+
+The renderers draw the same shapes, colours and clips; anti-aliasing, blur
+and glyph rasterization differ slightly. Skia draws rotated and skewed text
+under its transform, where tiny-skia draws it upright at the transformed
+origin. Both set a variable font's weight axis to the weight the text layout
+chose. A GPU window keeps the textures of the images it draws, uploading
+each image once rather than every frame, and drops a texture once its image
+is no longer used.
+
+`tests/renderers.rs` renders the same view with both and compares them; set
+`RUSTOLONIA_REQUIRE_SKIA=1` to fail, rather than skip, when `libnskia` does not
+load. The `skia_window` example opens a window on the GPU and reads a frame
+back:
+
+```powershell
+$env:NSKIA_LIBRARY = "<NSkia checkout>\native\out\win-x64\libnskia.dll"
+cargo test -p rustolonia-core --features nskia --test renderers
+cargo run -p rustolonia-core --features nskia-gpu --example skia_window -- 3
+```
+
+`rust/rustolonia-nskia-sys` holds NSkia's raw Rust bindings, vendored with
+only the `core` and `ganesh` modules and published with the other crates. To update them, generate the bindings in an NSkia
+checkout, then run `pwsh ./rust/sync-nskia.ps1 -NSkia <checkout>`.
+
 ## Browser (WebAssembly)
 
 Avalonia runs in the browser on the .NET WebAssembly runtime (Mono), and so

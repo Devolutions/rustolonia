@@ -5,6 +5,7 @@ members = [
     "rustolonia-macros",
     "rustolonia-sys",
     "rustolonia-core",
+    "rustolonia-nskia-sys",
     "rustolonia-theme",
     "rustolonia-theme-fluent",
     "rustolonia-theme-simple",

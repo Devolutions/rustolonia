@@ -31,6 +31,7 @@
 pub mod a11y;
 pub mod anim;
 pub mod binding;
+pub mod canvas;
 pub mod controls;
 pub mod data;
 pub mod date;
@@ -58,6 +59,8 @@ pub mod props;
 pub mod render;
 pub mod resources;
 pub mod shadow;
+#[cfg(feature = "nskia")]
+pub mod skia;
 pub mod style;
 pub mod template;
 pub mod text;

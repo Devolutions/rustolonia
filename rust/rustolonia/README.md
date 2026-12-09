@@ -123,7 +123,10 @@ With neither feature enabled, the .NET core remains the fallback.
 switch cores at runtime. Likewise, `App::load_core` rejects an unavailable core,
 and `Core::available()` lists only the compiled core.
 `static-host` and `linux-drm` apply to the .NET core and enable `dotnet-core`;
-`gpu` applies to the Rust core and enables `rust-core`.
+`gpu`, `nskia` and `nskia-gpu` apply to the Rust core and enable `rust-core`:
+`nskia` renders with Skia when NSkia's `libnskia` is found at run time, and
+`nskia-gpu` also draws windows on the GPU through OpenGL (see
+[PLATFORMS.md](../PLATFORMS.md#rust-core-renderers-tiny-skia-and-skia)).
 
 ## The .NET core host
 

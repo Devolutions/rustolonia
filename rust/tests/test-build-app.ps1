@@ -1078,7 +1078,7 @@ version = "0.1.0"
     finally { $gzipStream.Dispose() }
 
     $releaseRoot = Join-Path $scratch 'release-root'
-    foreach ($relative in @('rust/rustolonia/Cargo.toml', 'rust/rustolonia-macros/Cargo.toml', 'rust/rustolonia-sys/Cargo.toml', 'rust/rustolonia-bindgen/Cargo.toml', 'rust/rustolonia-apk/Cargo.toml', 'rust/rustolonia-core/Cargo.toml', 'rust/rustolonia-theme/Cargo.toml', 'rust/rustolonia-theme-fluent/Cargo.toml', 'rust/rustolonia-theme-simple/Cargo.toml', 'rust/rustolonia-host/Cargo.toml', 'rust/rustolonia-parity/Cargo.toml', 'rust/release-manifest.json', 'build/SharedVersion.props', 'rust/rustolonia-sys/host-checksums.txt')) {
+    foreach ($relative in @('rust/rustolonia/Cargo.toml', 'rust/rustolonia-macros/Cargo.toml', 'rust/rustolonia-sys/Cargo.toml', 'rust/rustolonia-bindgen/Cargo.toml', 'rust/rustolonia-apk/Cargo.toml', 'rust/rustolonia-nskia-sys/Cargo.toml', 'rust/rustolonia-core/Cargo.toml', 'rust/rustolonia-theme/Cargo.toml', 'rust/rustolonia-theme-fluent/Cargo.toml', 'rust/rustolonia-theme-simple/Cargo.toml', 'rust/rustolonia-host/Cargo.toml', 'rust/rustolonia-parity/Cargo.toml', 'rust/release-manifest.json', 'build/SharedVersion.props', 'rust/rustolonia-sys/host-checksums.txt')) {
         $destination = Join-Path $releaseRoot $relative
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
         Copy-Item -LiteralPath (Join-Path $root $relative) -Destination $destination
@@ -1090,6 +1090,7 @@ version = "0.1.0"
     Assert-True ((Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia/Cargo.toml') -Raw) -match 'rustolonia-host = \{ version = "=9\.8\.7-rc\.1"') 'prepare-release must bump the exact rustolonia-host pin.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-host/Cargo.toml') -Raw) -match 'rustolonia-core = \{ version = "=9\.8\.7-rc\.1"') 'prepare-release must bump the exact rustolonia-core pin.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-theme-simple/Cargo.toml') -Raw) -match 'rustolonia-theme = \{ version = "=9\.8\.7-rc\.1"') 'prepare-release must bump the exact rustolonia-theme pin of the theme crates.'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-core/Cargo.toml') -Raw) -match 'rustolonia-nskia-sys = \{ version = "=9\.8\.7-rc\.1"') 'prepare-release must bump the exact rustolonia-nskia-sys pin of rustolonia-core.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $releaseRoot 'build/SharedVersion.props') -Raw) -match '<Version>9\.8\.7-rc\.1</Version>') 'prepare-release must bump SharedVersion.props.'
     Assert-True ((Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-apk/Cargo.toml') -Raw) -match '(?m)^version = "9\.8\.7-rc\.1"') 'prepare-release must bump rustolonia-apk.'
     $sumsLines = foreach ($rid in @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')) {

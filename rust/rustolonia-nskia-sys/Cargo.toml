@@ -1,0 +1,23 @@
+# Vendored from NSkia 1b7ddf9 by rust/sync-nskia.ps1. Do not edit.
+[package]
+name = "rustolonia-nskia-sys"
+version = "12.2.3"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Devolutions/rustolonia"
+description = "NSkia's raw Rust bindings of Skia (libnskia, linked or loaded at run time), vendored for the Rustolonia core's Skia renderer"
+rust-version = "1.80"
+links = "nskia"
+build = "build.rs"
+
+[dependencies]
+libloading = { version = "0.8", optional = true }
+
+[features]
+default = ["core", "ganesh"]
+# Resolve every thunk from libnskia at run time instead of linking it: an
+# application can start without the library and use another renderer.
+dynamic = ["dep:libloading"]
+# One feature per generator module (bindings/modules.jsonc).
+core = []
+ganesh = ["core"]
