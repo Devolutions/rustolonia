@@ -155,6 +155,14 @@ pub fn reset_caret_blink() {
     schedule_caret();
 }
 
+/// Stops the caret blink, with the caret shown for the next text box that takes focus.
+pub fn stop_caret_blink() {
+    CARET_ON.with(|c| c.set(true));
+    if let Some(t) = with_platform(|p| p.caret_timer.take()) {
+        cancel_timer(t);
+    }
+}
+
 fn schedule_caret() {
     let interval = CARET_INTERVAL.with(|c| c.get());
     if interval.is_zero() {
