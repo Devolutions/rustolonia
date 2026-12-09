@@ -494,6 +494,79 @@ impl<M: Send + 'static> UiSender<M> {
     }
 }
 
+/// Offscreen rendering: the host set up on this thread without a window
+/// system or a message loop (see [`crate::offscreen`]).
+///
+/// Build controls with [`Self::scope`] and draw them with
+/// [`Self::create_view`]. Keep the session alive while views are in use;
+/// A host can be set up only once per process, so a dropped session cannot be
+/// started again.
+pub struct OffscreenSession {
+    _app: App,
+    scope: AppScope,
+    application: sys::ComPtr<sys::IAvnApplication>,
+    active: bool,
+    _thread_affinity: PhantomData<Rc<()>>,
+}
+
+impl OffscreenSession {
+    /// The scope that owns callbacks and subscriptions for the views' controls.
+    pub fn scope(&self) -> &AppScope {
+        &self.scope
+    }
+
+    /// Draws `content`, taken from its parent, in memory at `width` by
+    /// `height` device pixels and `scale`.
+    pub fn create_view(
+        &self,
+        content: &impl AsControl,
+        width: u32,
+        height: u32,
+        scale: f64,
+    ) -> Result<crate::offscreen::OffscreenView> {
+        crate::offscreen::OffscreenView::create(&self.application, content, width, height, scale)
+            .map_err(|error| with_host_message(&self._app._host, error))
+    }
+
+    /// The message of the host's last failed call on this thread, if it left one.
+    pub fn last_error(&self) -> Option<String> {
+        self._app._host.last_error()
+    }
+
+    /// Releases the Rust application scope.
+    pub fn close(mut self) -> Result<()> {
+        self.cleanup();
+        Ok(())
+    }
+
+    fn cleanup(&mut self) {
+        if !self.active {
+            return;
+        }
+        self.scope.clear();
+        FACTORY.with(|current| {
+            current.replace(None);
+        });
+        self.active = false;
+    }
+}
+
+impl Drop for OffscreenSession {
+    fn drop(&mut self) {
+        self.cleanup();
+    }
+}
+
+/// `error`, with the message the host left for the failed call, if any.
+fn with_host_message(host: &sys::Host, error: Error) -> Error {
+    match (&error, host.last_error()) {
+        (Error::Abi(hr), Some(message)) if !message.is_empty() => {
+            Error::Load(format!("{hr}: {message}"))
+        }
+        _ => error,
+    }
+}
+
 /// A running single-view application owned by the platform's UI thread.
 ///
 /// Keep this value alive until the platform is finished with the view. Dropping
@@ -1389,6 +1462,42 @@ impl App {
     ) -> Self {
         self.error_handler = Some(Arc::new(handler));
         self
+    }
+
+    /// Sets the host up on the calling thread for offscreen views only, and
+    /// returns at once: no window system, lifetime or message loop. The
+    /// calling thread becomes the UI thread; use the session and its views
+    /// there. Both cores serve it; mobile and browser .NET hosts return
+    /// `E_NOTIMPL`.
+    pub fn start_offscreen(self) -> Result<OffscreenSession> {
+        let application = self.application.clone();
+        application
+            .start_offscreen(&sys::app_handler(|| Ok(())))
+            .map_err(|error| with_host_message(&self._host, error.into()))?;
+        let context = AppContext {
+            application: self.application.clone(),
+            dispatcher: self.dispatcher.clone(),
+        };
+        let scope = AppScope::new(context);
+        let installed = FACTORY.with(|current| {
+            let mut current = current.borrow_mut();
+            if current.is_some() {
+                false
+            } else {
+                *current = Some(self.controls.clone());
+                true
+            }
+        });
+        if !installed {
+            return Err(Error::UiContextAlreadyActive);
+        }
+        Ok(OffscreenSession {
+            _app: self,
+            scope,
+            application,
+            active: true,
+            _thread_affinity: PhantomData,
+        })
     }
 
     /// Creates the root control for an already-initialized single-view

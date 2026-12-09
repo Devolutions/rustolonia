@@ -7,6 +7,7 @@ use crate::generated::{AvnVariant, IAvnCommand, IAvnControl, IAvnWindow};
 use crate::guid::Guid;
 use crate::hresult::{self, Result};
 use crate::native_menu::{IAvnNativeMenu, IAvnNativeMenuHandler};
+use crate::offscreen::IAvnOffscreenView;
 use crate::pixel_surface::{
     IAvnPixelSurface, IAvnPixelSurfaceHandler, IAvnShellTray, IAvnShellTrayHandler,
 };
@@ -137,7 +138,7 @@ impl ComPtr<IAvnResourceValue> {
 ///
 /// A cross-language tripwire: the managed `IAvnApplication` and
 /// [`IAvnApplicationVtbl`] must list the same methods in the same order.
-pub const IAVN_APPLICATION_METHOD_COUNT: usize = 75;
+pub const IAVN_APPLICATION_METHOD_COUNT: usize = 77;
 
 type App = IAvnApplication;
 
@@ -355,6 +356,15 @@ pub(crate) struct IAvnApplicationVtbl {
         unsafe extern "system" fn(*mut App, *mut IAvnWindow, *mut *mut u16) -> i32,
     pub(crate) capture_window:
         unsafe extern "system" fn(*mut App, *mut IAvnWindow, *const u16) -> i32,
+    pub(crate) start_offscreen: unsafe extern "system" fn(*mut App, *mut IAvnAppHandler) -> i32,
+    pub(crate) create_offscreen_view: unsafe extern "system" fn(
+        *mut App,
+        *mut IAvnControl,
+        i32,
+        i32,
+        f64,
+        *mut *mut IAvnOffscreenView,
+    ) -> i32,
 }
 
 pub(crate) type StartPicker = unsafe extern "system" fn(

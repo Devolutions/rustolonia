@@ -16,6 +16,7 @@ pub mod data_shapes;
 pub mod ios;
 pub mod menu;
 pub mod native_menu;
+pub mod offscreen;
 pub mod pixel_surface;
 pub mod reactive;
 mod resource_scope;
@@ -64,8 +65,8 @@ pub use resource_scope::ResourceScope;
 pub use runtime::{
     discover_host_path, with_ui_error_handler, App, AppContext, AppScope, AsControl, Core,
     Downcast, EventSubscription, IntoEventResult, LocalizationResources, NonOwningRef,
-    ResourceValue, SingleViewSession, ThemeVariant, UiSender, Upcast, CORE_ENV_VAR,
-    HOST_NATIVE_LIB_ENV_VAR,
+    OffscreenSession, ResourceValue, SingleViewSession, ThemeVariant, UiSender, Upcast,
+    CORE_ENV_VAR, HOST_NATIVE_LIB_ENV_VAR,
 };
 pub use rustolonia_macros::{color, component, fmt, lens, rsx, tracks, Lens};
 pub use shell::{

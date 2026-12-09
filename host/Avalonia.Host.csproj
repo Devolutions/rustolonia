@@ -275,6 +275,10 @@
   <ItemGroup Condition="'$(AvaloniaRustHostPlatform)' == 'Win32'">
     <ProjectReference Include="$(AvaloniaProducerRoot)\src\Windows\Avalonia.Win32\Avalonia.Win32.csproj" />
   </ItemGroup>
+  <!-- Offscreen views (IAvnApplication.StartOffscreen) run on Avalonia's headless platform. -->
+  <ItemGroup Condition="'$(AvaloniaRustHostPlatform)' == 'Win32' or '$(AvaloniaRustHostPlatform)' == 'X11' or '$(AvaloniaRustHostPlatform)' == 'OSX'">
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Headless\Avalonia.Headless\Avalonia.Headless.csproj" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AvaloniaRustHostPlatform)' == 'X11'">
     <ProjectReference Include="$(AvaloniaProducerRoot)\src\Avalonia.X11\Avalonia.X11.csproj" />
     <LinkerArg Include="-Wl,-rpath,'$ORIGIN'" />

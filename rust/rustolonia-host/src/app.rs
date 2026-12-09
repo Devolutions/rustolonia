@@ -86,6 +86,7 @@ pub(crate) fn dispatch_hand(
             clipboard_data(data.downcast_ref::<ClipboardData>().unwrap(), member, args)
         }
         "IAvnPixelSurface" => crate::pixel::dispatch(data, member, args),
+        "IAvnOffscreenView" => crate::offscreen::dispatch(data, member, args),
         "IAvnTextFilter" => crate::composite::text_filter(data, member, args),
         "IAvnShellTray" => crate::composite::shell_tray(data, member, args),
         "IAvnNativeMenu" => {
@@ -923,6 +924,8 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
                     }
                 }
             }
+            "start_offscreen" => crate::offscreen::start(args[0].ptr()),
+            "create_offscreen_view" => crate::offscreen::create(args),
             "create_pixel_surface" => {
                 crate::pixel::create(args[0].ptr(), args[1].ptr() as *mut *mut c_void)
             }

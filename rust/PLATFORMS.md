@@ -844,7 +844,7 @@ platform drag loop is not safe. File type associations are packaging metadata
 (template snippets), not application code; MSIX and platform installers remain
 out of scope.
 
-## In memory (Rust core, no window)
+## In memory (no window)
 
 The Rust core can draw a small UI tree into memory for an embedder that has
 no window of its own to give it: a remote desktop server drawing its own
@@ -926,6 +926,35 @@ loads fonts, takes about 35 ms. `cargo run --release -p rustolonia-core
   `Window`s other than views are never shown; and links are not opened.
 - With `windowing`, views work beside native windows on the event loop's
   thread.
+
+### Either core, through the host ABI
+
+An application written against `rustolonia` draws in memory the same way on
+both cores. `App::start_offscreen` sets the host up on the calling thread,
+which becomes the UI thread, and returns at once: no window, lifetime or
+message loop. `OffscreenSession::create_view` then draws a control built
+with the usual code-first API into the caller's BGRA buffers
+(`rustolonia::offscreen::OffscreenView`: `render`, `snapshot`, `invalidate`,
+`resize`, `pointer_move`, `pointer_button`, `pointer_leave`, `hit_test`,
+`find`, `focus`, `update`).
+
+```rust
+let session = rustolonia::App::load_from_env()?.start_offscreen()?;
+let view = session.create_view(&root, 1920, 72, 1.5)?;
+let damage = view.render(&mut frame, stride)?; // only what changed
+```
+
+| | Rust core (`rust-core`) | .NET core (desktop host) |
+| --- | --- | --- |
+| Drawn by | `rustolonia_core::offscreen` in process | Avalonia's headless platform and compositor (Skia) |
+| Damage | the pixels that changed | 16-pixel tiles that changed |
+| Text | grayscale antialiasing | subpixel (ClearType-style) antialiasing |
+| Idle | renders report nothing | renders report nothing |
+
+Both cores serve `IAvnApplication::StartOffscreen`, `CreateOffscreenView`
+and `IAvnOffscreenView`; mobile and browser .NET hosts return `E_NOTIMPL`.
+`cargo run -p rustolonia --example offscreen` (the .NET core) and the same
+with `--no-default-features --features rust-core` draw the same tree.
 
 ## Browser (WebAssembly)
 

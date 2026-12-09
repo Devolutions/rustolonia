@@ -86,12 +86,14 @@ public class ApplicationInterfaceTests
         nameof(IAvnApplication.SetTheme),
         nameof(IAvnApplication.DescribeVisualTree),
         nameof(IAvnApplication.CaptureWindow),
+        nameof(IAvnApplication.StartOffscreen),
+        nameof(IAvnApplication.CreateOffscreenView),
     ];
 
     [Fact]
     public void Application_is_one_interface_in_rust_vtable_order()
     {
         Assert.Equal(s_slots, typeof(IAvnApplication).GetMethods().Select(m => m.Name));
-        Assert.Equal(75, s_slots.Length);
+        Assert.Equal(77, s_slots.Length);
     }
 }

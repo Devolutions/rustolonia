@@ -457,4 +457,21 @@ public partial interface IAvnApplication
     /// </summary>
     [PreserveSig]
     int CaptureWindow(IAvnWindow? window, string? pngPath);
+
+    /// <summary>
+    /// Sets Avalonia up on the calling thread, which becomes the UI thread, for
+    /// offscreen views only: no window system, lifetime or message loop. Calls
+    /// <paramref name="handler"/> and returns. Instead of Run, once per process;
+    /// desktop hosts only (E_NOTIMPL elsewhere).
+    /// </summary>
+    [PreserveSig]
+    int StartOffscreen(IAvnAppHandler? handler);
+
+    /// <summary>
+    /// Draws <paramref name="content"/>, taken from its parent, in memory at
+    /// <paramref name="width"/> by <paramref name="height"/> device pixels and
+    /// <paramref name="scale"/>. Requires <see cref="StartOffscreen"/>.
+    /// </summary>
+    [PreserveSig]
+    int CreateOffscreenView(IAvnControl? content, int width, int height, double scale, out IAvnOffscreenView? view);
 }

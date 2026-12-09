@@ -96,6 +96,8 @@ struct IAvnApplicationVtbl {
     AvnHResult (AVN_CALL *set_theme)(IAvnApplication* self, const uint16_t* p0); /* slot 75 */
     AvnHResult (AVN_CALL *describe_visual_tree)(IAvnApplication* self, IAvnWindow* p0, uint16_t** p1); /* slot 76 */
     AvnHResult (AVN_CALL *capture_window)(IAvnApplication* self, IAvnWindow* p0, const uint16_t* p1); /* slot 77 */
+    AvnHResult (AVN_CALL *start_offscreen)(IAvnApplication* self, IAvnAppHandler* p0); /* slot 78 */
+    AvnHResult (AVN_CALL *create_offscreen_view)(IAvnApplication* self, IAvnControl* p0, int32_t p1, int32_t p2, double p3, IAvnOffscreenView** p4); /* slot 79 */
 };
 struct IAvnAsyncCompletionVtbl {
     AvnHResult (AVN_CALL *query_interface)(IAvnAsyncCompletion* self); /* slot 0 */
@@ -196,6 +198,24 @@ struct IAvnShellTrayHandlerVtbl {
     AvnHResult (AVN_CALL *release)(IAvnShellTrayHandler* self); /* slot 2 */
     AvnHResult (AVN_CALL *on_activate)(IAvnShellTrayHandler* self); /* slot 3 */
     AvnHResult (AVN_CALL *on_menu_item)(IAvnShellTrayHandler* self, int32_t p0); /* slot 4 */
+};
+struct IAvnOffscreenViewVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnOffscreenView* self); /* slot 0 */
+    AvnHResult (AVN_CALL *add_ref)(IAvnOffscreenView* self); /* slot 1 */
+    AvnHResult (AVN_CALL *release)(IAvnOffscreenView* self); /* slot 2 */
+    AvnHResult (AVN_CALL *resize)(IAvnOffscreenView* self, int32_t p0, int32_t p1, double p2); /* slot 3 */
+    AvnHResult (AVN_CALL *get_pixel_size)(IAvnOffscreenView* self, int32_t* p0, int32_t* p1); /* slot 4 */
+    AvnHResult (AVN_CALL *render)(IAvnOffscreenView* self, u8* p0, int32_t p1, int32_t p2, int32_t* p3, int32_t p4, int32_t* p5); /* slot 5 */
+    AvnHResult (AVN_CALL *snapshot)(IAvnOffscreenView* self, u8* p0, int32_t p1, int32_t p2); /* slot 6 */
+    AvnHResult (AVN_CALL *invalidate)(IAvnOffscreenView* self); /* slot 7 */
+    AvnHResult (AVN_CALL *pointer_move)(IAvnOffscreenView* self, double p0, double p1); /* slot 8 */
+    AvnHResult (AVN_CALL *pointer_button)(IAvnOffscreenView* self, double p0, double p1, int32_t p2, int32_t p3); /* slot 9 */
+    AvnHResult (AVN_CALL *pointer_leave)(IAvnOffscreenView* self); /* slot 10 */
+    AvnHResult (AVN_CALL *hit_test)(IAvnOffscreenView* self, double p0, double p1, uint16_t** p2); /* slot 11 */
+    AvnHResult (AVN_CALL *find_control)(IAvnOffscreenView* self, const uint16_t* p0, IAvnControl** p1); /* slot 12 */
+    AvnHResult (AVN_CALL *focus)(IAvnOffscreenView* self, IAvnControl* p0); /* slot 13 */
+    AvnHResult (AVN_CALL *update)(IAvnOffscreenView* self); /* slot 14 */
+    AvnHResult (AVN_CALL *close)(IAvnOffscreenView* self); /* slot 15 */
 };
 struct IAvnRustVmSinkVtbl {
     AvnHResult (AVN_CALL *query_interface)(IAvnRustVmSink* self); /* slot 0 */
