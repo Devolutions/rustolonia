@@ -67,7 +67,7 @@
       },
       {
         "path": "nskia-patches/nskia-static-library.patch",
-        "sha256": "bcf79061078558632422d88e69667d2f26b92e51beaeb695f29387a80c3166d5"
+        "sha256": "b8fe9f69c471f2ee3f67c403876a4c863f704c0d4f33eabd6aa83bd2ad4e6ddc"
       }
     ]
   },

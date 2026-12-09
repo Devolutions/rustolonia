@@ -63,10 +63,10 @@ index 68bb152ec18b6cdca145cbeb882af6e23828c360..8e436a8276a2c5d89bd9e5389288ed73
              "-S", RootDirectory / "native", "-B", obj, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
 diff --git a/build/Build.Static.cs b/build/Build.Static.cs
 new file mode 100644
-index 0000000000000000000000000000000000000000..ba810a0e26fe5967704f2ddeea296468a1a99fcd
+index 0000000000000000000000000000000000000000..13de6f8e70b18d2bd0a771985384e24615d37dc4
 --- /dev/null
 +++ b/build/Build.Static.cs
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,96 @@
 +using System;
 +using System.Collections.Generic;
 +using System.IO;
@@ -150,12 +150,13 @@ index 0000000000000000000000000000000000000000..ba810a0e26fe5967704f2ddeea296468
 +            throw new Exception($"{lib} does not define nskia_binding_hash");
 +        if (target.StartsWith("linux-"))
 +        {
-+            // Like libnskia.so, the library must not need libGL (merge-static.cmake drops Skia's GLX members).
-+            var glx = Capture("nm", "--undefined-only", lib)
++            // Like libnskia.so, the library must not need libGL or libEGL (merge-static.cmake drops Skia's GLX
++            // and EGL members).
++            var gl = Capture("nm", "--undefined-only", lib)
 +                .Select(l => l.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).LastOrDefault())
-+                .Where(n => n != null && n.StartsWith("glX", StringComparison.Ordinal))
++                .Where(n => n != null && (n.StartsWith("glX", StringComparison.Ordinal) || n.StartsWith("egl", StringComparison.Ordinal)))
 +                .Distinct().ToList();
-+            if (glx.Count > 0) throw new Exception($"{lib} needs GLX: {string.Join(", ", glx)}");
++            if (gl.Count > 0) throw new Exception($"{lib} needs GLX or EGL: {string.Join(", ", gl)}");
 +        }
 +        Log.Information("NativeChecks {Target} (static): {Size:N0} bytes, {Thunks} thunks, links [{Link}]",
 +            target, new FileInfo(lib).Length, defined.Count(n => n.StartsWith("nskia_", StringComparison.Ordinal)),
@@ -277,10 +278,10 @@ index dd1c71f5eace8b389f180f9449dbca65601415a0..5026057c09fc3ef568180bc474c6eac0
  #define NSKIA_API __attribute__((visibility("default")))
 diff --git a/native/merge-static.cmake b/native/merge-static.cmake
 new file mode 100644
-index 0000000000000000000000000000000000000000..f1337598916ba9b6cd82c8bd532b63282df25e8c
+index 0000000000000000000000000000000000000000..cd79aa33c16886f9714d77d1e6d619759538384b
 --- /dev/null
 +++ b/native/merge-static.cmake
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,38 @@
 +# Merges the thunk library and the Skia libraries into one static library (NSKIA_STATIC builds).
 +# cmake -DPLATFORM=linux|windows|apple -DARCHIVER=<ar|lld-link|libtool> -DTHUNKS=<library> -DLIBS=<file of paths>
 +#       -DOUTPUT=<library> -P merge-static.cmake
@@ -296,12 +297,21 @@ index 0000000000000000000000000000000000000000..f1337598916ba9b6cd82c8bd532b6328
 +else()
 +  # An MRI script keeps every member of every archive, including members with the same name.
 +  set(_script "CREATE ${OUTPUT}\nADDLIB ${THUNKS}\n")
++  set(_drop "")
 +  foreach(_lib ${_libs})
 +    string(APPEND _script "ADDLIB ${_lib}\n")
++    # Skia's GLX (x64) or EGL (arm64) GrGLMakeNativeInterface() would come before nskia_gl_stubs.cpp's and
++    # need libGL or libEGL: drop it, as linking libnskia.so does (the interface comes from the caller's GetProc).
++    execute_process(COMMAND "${ARCHIVER}" t "${_lib}" OUTPUT_VARIABLE _members RESULT_VARIABLE _listed)
++    if(NOT _listed EQUAL 0)
++      message(FATAL_ERROR "Listing ${_lib} failed: ${_listed}")
++    endif()
++    string(REGEX MATCHALL "gpu\\.GrGLMake(NativeInterface_glx|NativeInterface_egl|GLXInterface|EGLInterface)\\.o" _found "${_members}")
++    list(APPEND _drop ${_found})
 +  endforeach()
-+  # Skia's GLX GrGLMakeNativeInterface() would come before nskia_gl_stubs.cpp's and need libGL: drop it, as
-+  # linking libnskia.so does (the interface comes from the caller's GetProc).
-+  string(APPEND _script "DELETE gpu.GrGLMakeNativeInterface_glx.o\nDELETE gpu.GrGLMakeGLXInterface.o\n")
++  foreach(_member ${_drop})
++    string(APPEND _script "DELETE ${_member}\n")
++  endforeach()
 +  string(APPEND _script "SAVE\nEND\n")
 +  file(WRITE "${OUTPUT}.mri" "${_script}")
 +  execute_process(COMMAND "${ARCHIVER}" -M INPUT_FILE "${OUTPUT}.mri" RESULT_VARIABLE _result)
