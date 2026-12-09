@@ -478,12 +478,13 @@ fn base_typeface(
     }
     let made = (|| {
         let mgr = FONT_MGR.with(|m| m.clone())?;
-        let index = fs.db().face(id).map_or(0, |f| f.index);
+        let face = fs.db().face(id).cloned();
+        let index = face.as_ref().map_or(0, |f| f.index);
         let font = fs.get_font(id, weight)?;
         let bytes = font.data();
         // SAFETY: MakeWithCopy copies the bytes; makeFromData refs the data
         // and returns an owned typeface.
-        unsafe {
+        let from_data = unsafe {
             let data = Data(NonNull::new(sk::nskia_SkData_MakeWithCopy(
                 bytes.as_ptr().cast(),
                 bytes.len(),
@@ -493,11 +494,47 @@ fn base_typeface(
                 data.0.as_ptr(),
                 index as i32,
             ))
-        }
+        };
+        // CoreText makes no typeface from a face of a collection (.ttc)
+        // other than the first, as many macOS system fonts are: ask the
+        // platform for the same face by family and style instead.
+        from_data.or_else(|| face.as_ref().and_then(|f| system_typeface(&mgr, f)))
     })()
     .map(Rc::new);
     TYPEFACES.with(|c| c.borrow_mut().insert(key, made.clone()));
     made
+}
+
+/// The platform's typeface of an installed face, matched by its family and
+/// style.
+fn system_typeface(
+    mgr: &Ref<sk::SkFontMgr>,
+    face: &cosmic_text::fontdb::FaceInfo,
+) -> Option<Ref<sk::SkTypeface>> {
+    use cosmic_text::fontdb::Style;
+    let (family, _) = face.families.first()?;
+    let family = std::ffi::CString::new(family.as_str()).ok()?;
+    let slant = match face.style {
+        Style::Normal => 0,
+        Style::Italic => 1,
+        Style::Oblique => 2,
+    };
+    let mut style = sk::SkFontStyle { fValue: 0 };
+    // SAFETY: the constructor writes the style to a live value; the match
+    // reads the family and the style and returns an owned typeface.
+    unsafe {
+        sk::nskia_SkFontStyle_new_c45c926b(
+            i32::from(face.weight.0),
+            i32::from(face.stretch.to_number()),
+            slant,
+            &mut style,
+        );
+        Ref::from_raw(sk::nskia_SkFontMgr_matchFamilyStyle(
+            mgr.as_ptr(),
+            family.as_ptr(),
+            &style,
+        ))
+    }
 }
 
 struct Font(NonNull<sk::SkFont>);
@@ -1069,5 +1106,38 @@ impl Canvas for SkiaCanvas<'_> {
             sk::nskia_SkCanvas_drawPath(c, source.ptr(), paint.ptr());
             sk::nskia_SkCanvas_restore(c);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cosmic_text::fontdb::{Family, Query, Weight};
+
+    /// The default sans-serif face at each weight, as text layout picks it,
+    /// becomes a Skia typeface, from its data or (a later face of a
+    /// collection on macOS) by family and style.
+    #[test]
+    fn the_faces_text_layout_picks_become_typefaces() {
+        if !available() {
+            return;
+        }
+        crate::text::with_fonts(|fs| {
+            for weight in [Weight::LIGHT, Weight::NORMAL, Weight::BOLD] {
+                let query = Query {
+                    families: &[Family::SansSerif],
+                    weight,
+                    ..Query::default()
+                };
+                let Some(id) = fs.db().query(&query) else {
+                    continue;
+                };
+                let face = fs.db().face(id).cloned().unwrap();
+                let name = (&face.families[0].0, face.index, face.weight.0);
+                assert!(base_typeface(fs, id, weight).is_some(), "{name:?}");
+                let mgr = FONT_MGR.with(|m| m.clone()).unwrap();
+                assert!(system_typeface(&mgr, &face).is_some(), "{name:?} by family");
+            }
+        });
     }
 }

@@ -226,6 +226,7 @@ jobs:
           }
           $runs = @(
             @('test', '--locked', '-p', 'rustolonia-nskia-sys'),
+            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'nskia-gpu', '--lib', 'skia::'),
             @('test', '--locked', '-p', 'rustolonia-core', '--features', 'nskia-gpu', '--test', 'renderers', '--test', 'offscreen'),
             @('build', '--locked', '-p', 'rustolonia-core', '--features', 'nskia-gpu', '--example', 'skia_window')
           )
