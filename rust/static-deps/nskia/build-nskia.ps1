@@ -54,7 +54,19 @@ try {
     }
     else {
         & chmod +x ./build.sh ./native/build-native.sh
-        & ./build.sh @nukeArgs
+        # The Linux build first makes NSkia's Docker image, whose apt and
+        # key-server downloads fail now and then: retry, reusing its layers.
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                & ./build.sh @nukeArgs
+                break
+            }
+            catch {
+                if ($attempt -ge 3) { throw }
+                Write-Warning "NSkia's native build failed (attempt $attempt of 3), retrying: $_"
+                Start-Sleep -Seconds (30 * $attempt)
+            }
+        }
     }
 }
 finally {

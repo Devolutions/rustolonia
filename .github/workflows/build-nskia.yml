@@ -147,8 +147,9 @@ jobs:
           rustup target add ${{ matrix.target }}
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($IsWindows) { $env:RUSTFLAGS = '-C target-feature=+crt-static' }
-          $run = if ('${{ matrix.run }}' -eq 'true') { @() } else { @('--no-run') }
-          cargo test --locked -p rustolonia-nskia-sys --target ${{ matrix.target }} @run
+          $cargoArgs = @('test', '--locked', '-p', 'rustolonia-nskia-sys', '--target', '${{ matrix.target }}')
+          if ('${{ matrix.run }}' -ne 'true') { $cargoArgs += '--no-run' }
+          cargo @cargoArgs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
