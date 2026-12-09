@@ -135,6 +135,84 @@ fn a_changed_property_damages_only_where_it_shows() {
 }
 
 #[test]
+fn a_change_that_shows_nothing_reports_no_damage() {
+    let mut v = view(300, 100, 1.0);
+    let mut t = Target::new(&v, 0);
+    t.render(&mut v);
+    let r = v.find("R").unwrap();
+    let brush = |color| Value::Brush(rustolonia_core::value::Brush::parse(color).unwrap());
+    // Changed and changed back before the next render: the view draws again and finds no pixel changed.
+    with_ui(|ui| {
+        ui.set(r, p::BACKGROUND, brush("#FFFF0000"));
+        ui.set(r, p::BACKGROUND, brush("#FF00FF00"));
+    });
+    v.update();
+    t.pixels.fill(0);
+    assert!(t.render(&mut v).is_empty());
+    assert_eq!(t.at(295, 95), [0, 0, 0, 0], "nothing written");
+    // A layout pass that moves nothing.
+    with_ui(|ui| ui.set(r, p::WIDTH, Value::Double(20.0)));
+    v.update();
+    assert!(t.render(&mut v).is_empty());
+}
+
+#[test]
+fn a_settled_view_stays_quiet_over_time() {
+    let mut v = view(300, 100, 1.0);
+    let mut t = Target::new(&v, 0);
+    let tb = v.find("T").unwrap();
+    // A focused text box whose caret does not blink, and the pointer resting on the button.
+    with_ui(|ui| ui.set(tb, p::CARET_BLINK_INTERVAL, Value::Int(0)));
+    v.focus(Some(tb), false);
+    v.pointer_move(40.0, 25.0);
+    t.render(&mut v);
+    v.update();
+    t.render(&mut v);
+    assert_eq!(
+        rustolonia_core::offscreen::next_wakeup(),
+        None,
+        "nothing scheduled"
+    );
+    for _ in 0..6 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!v.update(), "nothing to draw");
+        assert!(t.render(&mut v).is_empty());
+    }
+}
+
+#[test]
+fn a_blinking_caret_damages_only_the_caret() {
+    let mut v = view(300, 100, 1.0);
+    let mut t = Target::new(&v, 0);
+    let tb = v.find("T").unwrap();
+    // 200 ms, in 100 ns ticks.
+    with_ui(|ui| ui.set(tb, p::CARET_BLINK_INTERVAL, Value::Int(2_000_000)));
+    v.focus(Some(tb), false);
+    t.render(&mut v);
+    let area = device_bounds(tb, 1.0);
+    let mut blinks = 0;
+    for _ in 0..6 {
+        std::thread::sleep(rustolonia_core::offscreen::next_wakeup().expect("the caret blinks"));
+        v.update();
+        let damage = t.render(&mut v);
+        assert!(
+            damage.iter().all(|r| inside(r, &area) && r.width <= 4),
+            "{damage:?}"
+        );
+        blinks += usize::from(!damage.is_empty());
+    }
+    assert!(blinks >= 3, "the caret blinked {blinks} times");
+    // Once the box loses focus the caret stops.
+    v.focus(None, false);
+    v.update();
+    t.render(&mut v);
+    assert_eq!(rustolonia_core::offscreen::next_wakeup(), None);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!v.update());
+    assert!(t.render(&mut v).is_empty());
+}
+
+#[test]
 fn bound_text_updates_inside_the_text_block() {
     let mut v = view(300, 100, 1.0);
     let mut t = Target::new(&v, 0);
