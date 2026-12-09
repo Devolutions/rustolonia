@@ -3,7 +3,7 @@ name: Release
 # Release procedure (see rust/PRODUCTIZATION.md#releasing):
 #   Prepare and merge the version, then dispatch phase=all from master:
 #     build -> stage tarballs and SHA256SUMS as Actions artifacts.
-#     pin-release -> commit host checksums on master, tag vX.Y.Z on it.
+#     pin-release -> commit host and libnskia checksums on master, tag vX.Y.Z on it.
 #     publish -> verify a standalone git consumer, create release vX.Y.Z.
 #                Non-draft by default; draft=true stages a draft instead.
 #                Optionally publish crates after approval in `crates-io`.
@@ -103,6 +103,55 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/build-skiasharp.yml
+
+  build-nskia:
+    name: static NSkia
+    needs: version
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-nskia.yml
+
+  # The static libnskia of the Rust core's Skia renderer, one archive per RID,
+  # which rustolonia-nskia-sys downloads (nskia-checksums.txt).
+  package-nskia:
+    name: libnskia release assets
+    needs: [version, build-nskia]
+    runs-on: ubuntu-22.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        if: needs.build-nskia.outputs.exists != 'true' && github.ref != 'refs/heads/master'
+        with:
+          name: nskia-native
+          path: ${{ runner.temp }}/rustolonia-nskia-artifact
+
+      - name: Fetch the static libnskia component
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NSKIA_TAG: ${{ needs.build-nskia.outputs.component_tag }}
+          NSKIA_FROM_RELEASE: ${{ needs.build-nskia.outputs.exists == 'true' || github.ref == 'refs/heads/master' }}
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'rustolonia-nskia'
+          if ($env:NSKIA_FROM_RELEASE -eq 'true') {
+            ./rust/static-deps/artifacts.ps1 fetch-component -Component nskia -Tag $env:NSKIA_TAG -Output $dest
+          } else {
+            $src = Join-Path $env:RUNNER_TEMP 'rustolonia-nskia-artifact'
+            ./rust/static-deps/artifacts.ps1 extract-local -InputPath $src -Output $dest
+          }
+
+      - name: Package the libnskia archives
+        shell: pwsh
+        run: ./rust/package-nskia.ps1 -ComponentDir (Join-Path $env:RUNNER_TEMP 'rustolonia-nskia') -Version $env:VERSION -OutputDir rust/artifacts/nskia
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustolonia-nskia
+          path: rust/artifacts/nskia/*.tar.gz
+          if-no-files-found: error
 
   build:
     name: host (${{ matrix.rid }}${{ matrix.backend == 'Drm' && ', DRM' || '' }})
@@ -636,7 +685,7 @@ jobs:
 
   stage-release:
     name: stage release artifacts
-    needs: [version, build, build-musl, build-ios, build-android, build-browser, build-netwasm]
+    needs: [version, build, build-musl, build-ios, build-android, build-browser, build-netwasm, package-nskia]
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -652,6 +701,11 @@ jobs:
           pattern: rustolonia-host-*
           path: dist
           merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: rustolonia-nskia
+          path: dist
 
       - name: Write SHA256SUMS
         working-directory: dist
@@ -714,7 +768,7 @@ jobs:
           if ($tags -contains "refs/tags/v$env:VERSION") { throw "Tag v$env:VERSION already exists; use the publish phase." }
 
       - id: pin
-        name: Commit host checksums and tag
+        name: Commit host and libnskia checksums and tag
         shell: pwsh
         run: |
           git config user.name 'github-actions[bot]'
@@ -798,7 +852,7 @@ jobs:
           git merge-base --is-ancestor $sourceSha HEAD
           if ($LASTEXITCODE -ne 0) { throw 'The consumer tag must descend from the build source.' }
           $changed = @(git diff --name-only $sourceSha HEAD |
-            Where-Object { $_ -ne 'rust/rustolonia-sys/host-checksums.txt' })
+            Where-Object { $_ -notin @('rust/rustolonia-sys/host-checksums.txt', 'rust/rustolonia-nskia-sys/nskia-checksums.txt') })
           if ($LASTEXITCODE -ne 0) { throw 'Could not compare the build source and consumer tag.' }
           if ($changed.Count -gt 0) { throw "Sources changed since the build: $($changed -join ', ')" }
 
@@ -819,15 +873,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
 
-      - name: Verify the version and committed host checksums
+      - name: Verify the version and committed host and libnskia checksums
         shell: pwsh
         run: |
           . ./rust/package-shared.ps1
           $version = Get-RustoloniaReleaseVersion -RustoloniaRoot $PWD
           if ($version -ne $env:VERSION) { throw "The checkout is at version $version, not $env:VERSION." }
           ./rust/prepare-release.ps1 -Checksums -SumsFile (Join-Path $env:RUNNER_TEMP 'release' "v$env:VERSION" 'SHA256SUMS')
-          git diff --exit-code -- rust/rustolonia-sys/host-checksums.txt
-          if ($LASTEXITCODE -ne 0) { throw 'host-checksums.txt does not match the build; run rust/prepare-release.ps1 -Checksums -SumsFile <SHA256SUMS> and commit before tagging.' }
+          git diff --exit-code -- rust/rustolonia-sys/host-checksums.txt rust/rustolonia-nskia-sys/nskia-checksums.txt
+          if ($LASTEXITCODE -ne 0) { throw 'host-checksums.txt or nskia-checksums.txt does not match the build; run rust/prepare-release.ps1 -Checksums -SumsFile <SHA256SUMS> and commit before tagging.' }
 
       - name: Build and launch a fresh app against the final git tag
         shell: pwsh
@@ -856,7 +910,7 @@ jobs:
             echo "Release v$VERSION already exists; do not overwrite its assets." >&2
             exit 1
           fi
-          flags=(--verify-tag --title "rustolonia $VERSION" --notes "Prebuilt rustolonia hosts for rustolonia-sys $VERSION.")
+          flags=(--verify-tag --title "rustolonia $VERSION" --notes "Prebuilt rustolonia hosts for rustolonia-sys $VERSION, and the static libnskia of rustolonia-nskia-sys $VERSION.")
           if [ "$DRAFT" = 'true' ]; then flags+=(--draft); fi
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "v$VERSION" "${flags[@]}" ./*.tar.gz ./*.apk SHA256SUMS

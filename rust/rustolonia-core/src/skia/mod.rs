@@ -1,8 +1,9 @@
 //! The Skia renderer (feature `nskia`): a [`Canvas`] that draws with Skia
 //! through NSkia's C thunks.
 //!
-//! libnskia is loaded at run time ([`available`]): an application built with
-//! the feature still starts without it and renders with tiny-skia. A
+//! libnskia is linked statically on Windows, Linux (glibc) and macOS; on
+//! other targets the module is left out and the core renders with tiny-skia.
+//! [`available`] checks that the linked library matches the bindings. A
 //! [`SkiaCanvas`] draws on any `SkSurface`: [`SkiaCanvas::raster`] wraps a
 //! tiny-skia [`Pixmap`], so offscreen rendering and every presentation path
 //! keep working unchanged, and windows with an OpenGL context draw on the GPU
@@ -28,7 +29,7 @@ use std::rc::{Rc, Weak};
 use std::sync::OnceLock;
 use tiny_skia::{FillRule, Path, PathSegment, Pixmap, PixmapPaint, Transform};
 
-#[cfg(all(feature = "nskia-gpu", not(target_os = "emscripten")))]
+#[cfg(rustolonia_nskia_gpu)]
 pub mod gl;
 
 static LOADED: OnceLock<Result<(), String>> = OnceLock::new();
@@ -37,14 +38,12 @@ fn load() -> &'static Result<(), String> {
     LOADED.get_or_init(|| sk::load().map_err(|e| e.to_string()))
 }
 
-/// Whether libnskia loaded and matches these bindings. The first call loads
-/// it (from `NSKIA_LIBRARY`, else next to the executable, else the system
-/// search path).
+/// Whether the linked libnskia matches these bindings (checked once).
 pub fn available() -> bool {
     load().is_ok()
 }
 
-/// Why libnskia did not load; `None` when it did.
+/// Why libnskia cannot be used; `None` when it can.
 pub fn load_error() -> Option<String> {
     load().as_ref().err().cloned()
 }

@@ -1,14 +1,15 @@
-# Vendored from NSkia 1b7ddf9 by rust/sync-nskia.ps1. Do not edit.
+# Vendored from AvaloniaUI/Avalonia.NSkia ddfdb54442 with nskia-patches by rust/sync-nskia.ps1. Do not edit; build.rs, build_support/ and tests/ are Rustolonia's.
 [package]
 name = "rustolonia-nskia-sys"
 version = "12.2.3"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/Devolutions/rustolonia"
-description = "NSkia's raw Rust bindings of Skia (libnskia, linked or loaded at run time), vendored for the Rustolonia core's Skia renderer"
+description = "NSkia's raw Rust bindings of Skia, with the static libnskia of the Rustolonia release, vendored for the Rustolonia core's Skia renderer"
 rust-version = "1.80"
 links = "nskia"
 build = "build.rs"
+include = ["/build.rs", "/build_support/**", "/nskia-checksums.txt", "/src/**", "/LICENSE"]
 
 [dependencies]
 libloading = { version = "0.8", optional = true }
@@ -21,3 +22,19 @@ dynamic = ["dep:libloading"]
 # One feature per generator module (bindings/modules.jsonc).
 core = []
 ganesh = ["core"]
+
+# Rustolonia's build script (build.rs, build_support/native.rs) downloads
+# the static libnskia of the release, verified against nskia-checksums.txt.
+[build-dependencies]
+dirs = "6"
+flate2 = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+
+# tests/build_support.rs compiles build_support/native.rs.
+[dev-dependencies]
+flate2 = "1"
+sha2 = "0.10"
+tar = { version = "0.4", default-features = false }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }

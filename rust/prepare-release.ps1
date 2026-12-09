@@ -11,7 +11,8 @@ Two steps, each followed by a commit:
      Sets the version of the Rustolonia crates (including the opt-in Rust core
      crates), the exact pins between them, `rustoloniaVersion` in
      rust/release-manifest.json and <Version> in build/SharedVersion.props,
-     clears rust/rustolonia-sys/host-checksums.txt and refreshes Cargo.lock
+     clears rust/rustolonia-sys/host-checksums.txt and
+     rust/rustolonia-nskia-sys/nskia-checksums.txt and refreshes Cargo.lock
      (and the crates' entries in the parity scenes, apps and samples lock files).
      Commit to master, then dispatch .github/workflows/release.yml. With
      phase=all (the default) that one run does everything below; with
@@ -19,7 +20,9 @@ Two steps, each followed by a commit:
 
   2. -Checksums (-SumsFile <SHA256SUMS> | -FromRelease)
      Writes host-checksums.txt from SHA256SUMS (symbol tarballs are left out):
-     the desktop, DRM, iOS and browser host tarballs and the Android host APK.
+     the desktop, DRM, iOS and browser host tarballs and the Android host APK;
+     and nskia-checksums.txt: the static libnskia of each RID of the Rust
+     core's Skia renderer (rustolonia-nskia-<x.y.z>-<rid>.tar.gz).
      For initial publication use -SumsFile from the staged build artifact.
      -FromRelease reads an existing v<x.y.z> release and accepts legacy
      releases without any iOS hosts, browser host or Android host, with a
@@ -28,7 +31,7 @@ Two steps, each followed by a commit:
      with build_run_id to create the GitHub release (non-draft by default).
      crates.io publishing and draft releases are opt-in.
 
-     -CommitAndTag also makes that commit (only host-checksums.txt) and the
+     -CommitAndTag also makes that commit (only the checksum files) and the
      annotated tag v<x.y.z>, without pushing. It refuses a dirty tree, an
      existing tag, or a HEAD other than -SourceRevision (the build source).
      phase=all runs it, then pushes master and the tag atomically.
@@ -69,6 +72,16 @@ $checksumHeader = @'
 # listed here. rust/prepare-release.ps1 fills this in from the release build
 # before the consumer tag or crates are published.
 '@ -replace "`r`n", "`n"
+$nskiaChecksumFile = Join-Path $root 'rust' 'rustolonia-nskia-sys' 'nskia-checksums.txt'
+$nskiaChecksumHeader = @'
+# SHA-256 of the static libnskia archives of this version's GitHub release
+# (rustolonia-nskia-<version>-<rid>.tar.gz), written by
+# `prepare-release.ps1 -Checksums` when the release is pinned. build.rs
+# downloads and verifies the archive of the target from this list.
+
+'@ -replace "`r`n", "`n"
+# The RIDs with a static libnskia (the nskia static-deps component).
+$nskiaRids = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')
 
 function Write-Utf8Lf([string]$Path, [string]$Text) {
     [IO.File]::WriteAllText($Path, ($Text -replace "`r`n", "`n"), [Text.UTF8Encoding]::new($false))
@@ -103,6 +116,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Version') {
     Set-Content-Replace (Join-Path $root 'rust' 'release-manifest.json') '("rustoloniaVersion"\s*:\s*)"[^"]+"' "`${1}`"$Version`""
     Set-Content-Replace (Join-Path $root 'build' 'SharedVersion.props') '<Version>[^<]+</Version>' "<Version>$Version</Version>"
     Write-Utf8Lf $checksumFile "$checksumHeader`n"
+    Write-Utf8Lf $nskiaChecksumFile $nskiaChecksumHeader
 
     if (-not $SkipCargoUpdate) {
         & cargo update --workspace --manifest-path (Join-Path $root 'rust' 'Cargo.toml')
@@ -129,6 +143,8 @@ if ($PSCmdlet.ParameterSetName -eq 'Version') {
 
 $version = Get-RustoloniaReleaseVersion -RustoloniaRoot $root
 $checksumPath = 'rust/rustolonia-sys/host-checksums.txt'
+$nskiaChecksumPath = 'rust/rustolonia-nskia-sys/nskia-checksums.txt'
+$checksumPaths = @($checksumPath, $nskiaChecksumPath)
 if ($SourceRevision -and -not $CommitAndTag) { throw '-SourceRevision is only used with -CommitAndTag.' }
 if ($CommitAndTag) {
     $head = (& git -C $root rev-parse HEAD).Trim()
@@ -136,7 +152,7 @@ if ($CommitAndTag) {
         $source = (& git -C $root rev-parse --verify "$SourceRevision^{commit}").Trim()
         if ($head -ne $source) { throw "HEAD $head is not the build source revision $source; rebuild from the current master." }
     }
-    if (@(& git -C $root status --porcelain --untracked-files=no).Count -gt 0) { throw 'The working tree has changes; -CommitAndTag commits only host-checksums.txt.' }
+    if (@(& git -C $root status --porcelain --untracked-files=no).Count -gt 0) { throw 'The working tree has changes; -CommitAndTag commits only the checksum files.' }
     if (@(& git -C $root tag --list "v$version").Count -gt 0) { throw "Tag v$version already exists." }
 }
 if ($FromRelease) {
@@ -158,10 +174,15 @@ else {
 
 $androidAsset = Get-AndroidHostAssetName -Version $version
 $entries = [ordered]@{}
+$nskiaEntries = [ordered]@{}
 foreach ($line in $sumsLines) {
     if ([string]::IsNullOrWhiteSpace($line)) { continue }
     $hash, $name = $line.Trim() -split '\s+\*?', 2
     if ($hash -notmatch '^[0-9a-f]{64}$') { throw "Invalid SHA256SUMS line: $line" }
+    if ($name -like "rustolonia-nskia-$version-*.tar.gz") {
+        $nskiaEntries[$name] = $hash
+        continue
+    }
     $isTarball = $name -like "rustolonia-host-$version-*.tar.gz" -and $name -notlike '*-symbols.tar.gz'
     if (-not $isTarball -and $name -cne $androidAsset) { continue }
     $entries[$name] = $hash
@@ -229,18 +250,31 @@ else {
 foreach ($asset in $requiredAssets) {
     if (-not $entries.Contains($asset)) { throw "SHA256SUMS has no entry for $asset." }
 }
+$nskiaAssets = @($nskiaRids | ForEach-Object { "rustolonia-nskia-$version-$_.tar.gz" })
+if ($FromRelease -and $nskiaEntries.Count -eq 0) {
+    Write-Warning "Release v$version has no static libnskia checksums; treating it as a release without the Skia renderer's library."
+}
+else {
+    foreach ($asset in $nskiaAssets) {
+        if (-not $nskiaEntries.Contains($asset)) { throw "SHA256SUMS has no entry for $asset." }
+    }
+}
 $lines = @($entries.Keys | Sort-Object -CaseSensitive | ForEach-Object { "$($entries[$_])  $_" })
 Write-Utf8Lf $checksumFile ("$checksumHeader`n" + ($lines -join "`n") + "`n")
 Write-Host "Wrote $($lines.Count) checksums for v$version to $checksumFile."
+$nskiaLines = @($nskiaEntries.Keys | Sort-Object -CaseSensitive | ForEach-Object { "$($nskiaEntries[$_])  $_`n" })
+Write-Utf8Lf $nskiaChecksumFile ($nskiaChecksumHeader + ($nskiaLines -join ''))
+Write-Host "Wrote $($nskiaLines.Count) libnskia checksums for v$version to $nskiaChecksumFile."
 if (-not $CommitAndTag) { return }
 
 $changed = @(& git -C $root status --porcelain --untracked-files=no | ForEach-Object { $_.Substring(3) })
-if ($changed.Count -eq 0) { throw "host-checksums.txt already lists these hashes; the build source must not carry v$version checksums." }
-if ($changed.Count -ne 1 -or $changed[0] -ne $checksumPath) { throw "Unexpected changes: $($changed -join ', ')" }
-& git -C $root add -- $checksumPath
+if ($changed.Count -eq 0) { throw "The checksum files already list these hashes; the build source must not carry v$version checksums." }
+$unexpected = @($changed | Where-Object { $_ -notin $checksumPaths })
+if ($unexpected.Count -gt 0) { throw "Unexpected changes: $($unexpected -join ', ')" }
+& git -C $root add -- @changed
 & git -C $root commit --quiet -m "Pin rustolonia $version release host checksums"
 & git -C $root tag -a "v$version" -m "rustolonia $version"
 $parent = (& git -C $root rev-parse 'HEAD^').Trim()
 $committed = @(& git -C $root diff --name-only $head HEAD)
-if ($parent -ne $head -or $committed.Count -ne 1 -or $committed[0] -ne $checksumPath) { throw 'The checksum commit must change only host-checksums.txt on top of the build source.' }
+if ($parent -ne $head -or $committed.Count -eq 0 -or @($committed | Where-Object { $_ -notin $checksumPaths }).Count -gt 0) { throw 'The checksum commit must change only the checksum files on top of the build source.' }
 Write-Host "Committed $((& git -C $root rev-parse HEAD).Trim()) and tagged v$version. Push with: git push --atomic origin HEAD:refs/heads/master v$version"

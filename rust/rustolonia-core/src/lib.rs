@@ -59,7 +59,7 @@ pub mod props;
 pub mod render;
 pub mod resources;
 pub mod shadow;
-#[cfg(feature = "nskia")]
+#[cfg(rustolonia_nskia)]
 pub mod skia;
 pub mod style;
 pub mod template;

@@ -967,34 +967,63 @@ which Avalonia's own Skia renderer is built on. Both renderers implement
 | Feature | Renderer | Windows | Offscreen views and pixmaps |
 | --- | --- | --- | --- |
 | none | tiny-skia | CPU, presented with softbuffer (or wgpu with `gpu`) | CPU |
-| `nskia` | Skia when `libnskia` loads, else tiny-skia | Skia on the CPU, presented as above | Skia on the CPU |
+| `nskia` | Skia where a static `libnskia` is linked, else tiny-skia | Skia on the CPU, presented as above | Skia on the CPU |
 | `nskia-gpu` | as `nskia` | Skia on the GPU through OpenGL (WGL, CGL, EGL) | Skia on the CPU |
 
 The `rustolonia` and `rustolonia-host` crates forward both features; like
 `gpu`, they select the Rust core.
 
-`libnskia` is loaded when the core first picks a renderer, never linked, so an
-application built with `nskia` starts without it. It is looked up as
-`NSKIA_LIBRARY` names it, else beside the executable (or in its parent
-directory), else on the system search path, and must come from the NSkia
-revision the bindings were made from: a library built from other bindings
-is refused. Ship `libnskia.dll`, `libnskia.so` or `libnskia.dylib` beside the
-executable.
+### Linking libnskia
+
+`libnskia` is linked statically into the application, with the Skia libraries
+merged into it, so nothing ships beside the executable. Rustolonia builds it
+for these targets; on every other target (Linux musl, iOS, Android, browser)
+the `nskia` features compile to tiny-skia alone:
+
+| RID | Target | Links besides libnskia |
+| --- | --- | --- |
+| `win-x64`, `win-arm64` | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | system DLLs (Direct3D 12, DirectWrite, OpenGL) |
+| `linux-x64`, `linux-arm64` | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | `libfontconfig.so.1`, libstdc++; glibc 2.31 or later |
+| `osx-x64`, `osx-arm64` | `x86_64-apple-darwin`, `aarch64-apple-darwin` | libc++ and system frameworks; macOS 11 or later |
+
+On Windows the library is built with the static C runtime (`/MT`), like the
+static host, so the application must be too:
+
+```toml
+# .cargo/config.toml
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
+```
+
+`rustolonia-nskia-sys`'s build script finds the library of the target in this
+order, and checks that it matches the vendored bindings when the core first
+picks a renderer:
+
+1. `NSKIA_NATIVE_DIR`: a directory with the library and its `nskia-link.txt`,
+   as `rust/static-deps/nskia/build-nskia.ps1` writes it.
+2. The cache (`RUSTOLONIA_CACHE_DIR/nskia`, else the user cache directory).
+3. A download of `rustolonia-nskia-<version>-<rid>.tar.gz` from the
+   Rustolonia release of the crate's version, verified against the crate's
+   `nskia-checksums.txt`. `RUSTOLONIA_NO_DOWNLOAD=1` and offline Cargo refuse to
+   download; `RUSTOLONIA_NSKIA_BASE_URL` and `RUSTOLONIA_NSKIA_CHECKSUMS` point
+   at another server and its checksums.
+
+A version whose release ships no libnskia (a version in development) builds
+with a warning and renders with tiny-skia.
 
 | Variable | Effect |
 | --- | --- |
-| `RUSTOLONIA_RENDERER` | `skia` (also `nskia`, `gpu`) or `software` (also `cpu`, `tiny-skia`). Without it, Skia is used whenever it loads. |
+| `RUSTOLONIA_RENDERER` | `skia` (also `nskia`, `gpu`) or `software` (also `cpu`, `tiny-skia`). Without it, Skia is used whenever it is available. |
 | `RUSTOLONIA_SKIA_GPU` | `0` keeps Skia on the CPU in windows. |
-| `NSKIA_LIBRARY` | The path of `libnskia`. |
 
 `canvas::backend`, `canvas::set_backend` and `canvas::skia_available` select
 and report the renderer from code; `set_backend(Backend::Skia)` fails when
 Skia is unavailable and keeps the current renderer.
 
-Every failure falls back without ending the application. If `libnskia` is
-missing or from other bindings, the core uses tiny-skia. If a window has no
-OpenGL context, or loses it, that window uses Skia on the CPU from then on,
-and the core prints why. Transparent windows and popup windows are always
+Every failure falls back without ending the application. If the linked
+`libnskia` does not match the bindings, the core uses tiny-skia. If a window
+has no OpenGL context, or loses it, that window uses Skia on the CPU from then
+on, and the core prints why. Transparent windows and popup windows are always
 drawn on the CPU, because they are presented as layered windows.
 
 The renderers draw the same shapes, colours and clips; anti-aliasing, blur
@@ -1006,19 +1035,42 @@ each image once rather than every frame, and drops a texture once its image
 is no longer used.
 
 `tests/renderers.rs` renders the same view with both and compares them; set
-`RUSTOLONIA_REQUIRE_SKIA=1` to fail, rather than skip, when `libnskia` does not
-load. The `skia_window` example opens a window on the GPU and reads a frame
-back:
+`RUSTOLONIA_REQUIRE_SKIA=1` to fail, rather than skip, when Skia is not
+available. The `skia_window` example opens a window on the GPU and reads a
+frame back:
 
 ```powershell
-$env:NSKIA_LIBRARY = "<NSkia checkout>\native\out\win-x64\libnskia.dll"
+pwsh ./rust/static-deps/nskia/build-nskia.ps1 -Rid win-x64 -Generate
+$env:NSKIA_NATIVE_DIR = "$PWD\rust\target\nskia\win-x64"
+$env:RUSTFLAGS = '-C target-feature=+crt-static'
 cargo test -p rustolonia-core --features nskia --test renderers
 cargo run -p rustolonia-core --features nskia-gpu --example skia_window -- 3
 ```
 
+`-Generate` runs NSkia's binding generator, which needs Linux (on Windows, use
+WSL with Docker, or a `native/generated` directory from CI's `nskia-generated`
+artifact).
+
+### Where NSkia comes from
+
+The `avalonia-nskia` submodule pins
+[Avalonia.NSkia](https://github.com/AvaloniaUI/Avalonia.NSkia), as
+`avalonia-src` pins Avalonia; `nskia-patches/` adds the Rust bindings
+generator and the static library build, and `rust/release-manifest.json`
+(`nskia`) records the pin and the patch hashes. CI's `build-nskia.yml` builds
+the six libraries as the `nskia` static-deps component (an immutable
+`native-nskia-<hash>` release reused until the pin, a patch or the recipe
+changes), and each Rustolonia release ships them as
+`rustolonia-nskia-<version>-<rid>.tar.gz`. See
+[nskia-patches/README.md](../nskia-patches/README.md).
+
 `rust/rustolonia-nskia-sys` holds NSkia's raw Rust bindings, vendored with
-only the `core` and `ganesh` modules and published with the other crates. To update them, generate the bindings in an NSkia
-checkout, then run `pwsh ./rust/sync-nskia.ps1 -NSkia <checkout>`.
+only the `core` and `ganesh` modules and published with the other crates; its
+`build.rs`, `build_support/` and `nskia-checksums.txt` are Rustolonia's. To
+update the bindings, generate them in the patched submodule
+(`./build.sh GenerateBindings`, on Linux), then run
+`pwsh ./rust/sync-nskia.ps1`; CI checks the vendored crate with
+`pwsh ./rust/sync-nskia.ps1 -Check`.
 
 ## Browser (WebAssembly)
 

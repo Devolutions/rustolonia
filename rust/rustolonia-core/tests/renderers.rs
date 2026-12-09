@@ -1,8 +1,10 @@
-//! The renderers: tiny-skia always, Skia with the `nskia` feature when
-//! libnskia loads. Both draw the same view to nearly the same pixels.
+//! The renderers: tiny-skia always, Skia with the `nskia` feature where a
+//! static libnskia is linked. Both draw the same view to nearly the same
+//! pixels.
 //!
 //! Set `RUSTOLONIA_REQUIRE_SKIA=1` to fail, rather than skip, the Skia
-//! comparisons when libnskia does not load (`NSKIA_LIBRARY` names it).
+//! comparisons when Skia is not available (`NSKIA_NATIVE_DIR` names a local
+//! static libnskia).
 
 use rustolonia_core::canvas::{self, Backend};
 use rustolonia_core::geom::Size;

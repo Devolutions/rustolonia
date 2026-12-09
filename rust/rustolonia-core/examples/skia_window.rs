@@ -1,4 +1,4 @@
-//! Opens a window drawn with Skia on the GPU, when libnskia and OpenGL are
+//! Opens a window drawn with Skia on the GPU, where libnskia is linked and OpenGL is
 //! available (with the CPU renderers otherwise):
 //! `cargo run -p rustolonia-core --features nskia-gpu --example skia_window [seconds [window.axaml]]`.
 //!
@@ -73,7 +73,7 @@ fn main() {
             return;
         };
         // Read back a frame shown through the GPU, then report and close.
-        #[cfg(feature = "nskia-gpu")]
+        #[cfg(rustolonia_nskia_gpu)]
         platform::set_timer(
             Duration::from_secs_f64(s / 2.0),
             Box::new(|| {
@@ -85,7 +85,7 @@ fn main() {
         platform::set_timer(
             Duration::from_secs_f64(s),
             Box::new(|| {
-                #[cfg(feature = "nskia-gpu")]
+                #[cfg(rustolonia_nskia_gpu)]
                 {
                     use rustolonia_core::skia::gl;
                     let renderer = gl::renderer().unwrap_or_else(|| "none".into());

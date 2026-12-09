@@ -74,8 +74,8 @@ $scratch = Join-Path $root 'rust' 'target' ("test-static-deps-" + [guid]::NewGui
 New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 
 try {
-    # 1. Deterministic content-addressed identity for angle and skiasharp.
-    foreach ($component in @('angle', 'skiasharp')) {
+    # 1. Deterministic content-addressed identity for every component.
+    foreach ($component in @('angle', 'skiasharp', 'nskia')) {
         $first = Get-StaticDepsIdentity -Component $component -RepoRoot $root
         $second = Get-StaticDepsIdentity -Component $component -RepoRoot $root
         Assert-True ($first['tag'] -eq $second['tag']) "Identity tag for $component must be deterministic."
@@ -160,6 +160,50 @@ try {
     $osxProv = Read-StaticDepsJson -Path (Join-Path $skiaExtracted 'osx-arm64' 'STATIC-SKIASHARP-PROVENANCE.json')
     Assert-True ($osxProv['tag'] -eq $skiaBundled['tag']) 'macOS provenance must record component tag.'
 
+    # 3b. NSkia: pinned by rust/release-manifest.json (the avalonia-nskia
+    #     gitlink), with a static library and its link file per RID.
+    $nskiaManifest = Get-StaticDepsIdentity -Component 'nskia' -RepoRoot $root
+    $releaseManifest = Read-StaticDepsJson -Path (Join-Path $root 'rust' 'release-manifest.json')
+    Assert-True ($nskiaManifest['commit'] -eq [string]$releaseManifest['nskia']['pin']) 'The nskia commit must be the release manifest pin.'
+    Assert-True ($nskiaManifest['recipe'].Contains('nskia-patches/nskia-static-library.patch')) 'The nskia recipe must hash the patches.'
+    $nskiaIncoming = Join-Path $scratch 'nskia-incoming'
+    foreach ($rid in @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')) {
+        $dir = Join-Path $nskiaIncoming "native-nskia-$rid"
+        New-Item -ItemType Directory -Force -Path (Join-Path $dir 'licenses' 'skia') | Out-Null
+        $lib = if ($rid.StartsWith('win-')) { 'nskia.lib' } else { 'libnskia.a' }
+        [System.IO.File]::WriteAllText((Join-Path $dir $lib), "fake $lib")
+        [System.IO.File]::WriteAllText((Join-Path $dir 'nskia-link.txt'), "static $lib`n")
+        [System.IO.File]::WriteAllText((Join-Path $dir 'licenses' 'NSkia-LICENSE.txt'), "MIT`n")
+        [System.IO.File]::WriteAllText((Join-Path $dir 'licenses' 'skia' 'LICENSE'), "BSD`n")
+    }
+    $nskiaBundledDir = Join-Path $scratch 'nskia-bundled'
+    $nskiaBundled = New-StaticDepsBundle -Manifest $nskiaManifest -IncomingDir $nskiaIncoming -OutputDir $nskiaBundledDir
+    Assert-True ($nskiaBundled['archive'] -eq 'nskia-native.zip') 'NSkia bundle must emit nskia-native.zip.'
+    $nskiaExtracted = Join-Path $scratch 'nskia-extracted'
+    $null = Expand-StaticDepsBundle -Manifest $nskiaBundled -ArchivePath (Join-Path $nskiaBundledDir 'nskia-native.zip') -DestinationDir $nskiaExtracted
+    Assert-True (Test-Path -LiteralPath (Join-Path $nskiaExtracted 'win-arm64' 'nskia.lib') -PathType Leaf) 'Extracted win-arm64 must contain nskia.lib.'
+    $nskiaProv = Read-StaticDepsJson -Path (Join-Path $nskiaExtracted 'osx-x64' 'STATIC-NSKIA-PROVENANCE.json')
+    Assert-True ($nskiaProv['tag'] -eq $nskiaBundled['tag']) 'NSkia provenance must record the component tag.'
+    # The release assets rustolonia-nskia-sys downloads: one deterministic archive per RID.
+    $nskiaAssets = Join-Path $scratch 'nskia-assets'
+    $null = & (Join-Path $root 'rust' 'package-nskia.ps1') -ComponentDir $nskiaExtracted -Version 1.2.3 -OutputDir $nskiaAssets
+    $assetNames = @(Get-ChildItem -LiteralPath $nskiaAssets -File | ForEach-Object Name | Sort-Object)
+    Assert-True ($assetNames.Count -eq 6 -and $assetNames -contains 'rustolonia-nskia-1.2.3-osx-arm64.tar.gz') 'package-nskia.ps1 must write one archive per RID.'
+    $firstHash = Get-FileSha256Hex -Path (Join-Path $nskiaAssets 'rustolonia-nskia-1.2.3-win-x64.tar.gz')
+    $null = & (Join-Path $root 'rust' 'package-nskia.ps1') -ComponentDir $nskiaExtracted -Version 1.2.3 -OutputDir $nskiaAssets
+    Assert-True ((Get-FileSha256Hex -Path (Join-Path $nskiaAssets 'rustolonia-nskia-1.2.3-win-x64.tar.gz')) -eq $firstHash) 'libnskia archives must be deterministic.'
+    $gzip = [IO.Compression.GZipStream]::new([IO.File]::OpenRead((Join-Path $nskiaAssets 'rustolonia-nskia-1.2.3-linux-x64.tar.gz')), [IO.Compression.CompressionMode]::Decompress)
+    try {
+        $reader = [Formats.Tar.TarReader]::new($gzip)
+        $entries = @(while ($entry = $reader.GetNextEntry()) { $entry.Name })
+    }
+    finally { $gzip.Dispose() }
+    Assert-True (($entries -contains 'libnskia.a') -and ($entries -contains 'nskia-link.txt') -and ($entries -contains 'licenses/skia/LICENSE')) 'A libnskia archive must hold the RID directory at its root.'
+    Remove-Item -LiteralPath (Join-Path $nskiaIncoming 'native-nskia-linux-arm64' 'nskia-link.txt')
+    Assert-Throws {
+        New-StaticDepsBundle -Manifest $nskiaManifest -IncomingDir $nskiaIncoming -OutputDir (Join-Path $scratch 'nskia-incomplete')
+    } 'linux-arm64/nskia-link.txt'
+
     # 4. COFF and Mach-O architecture checks.
     $archDir = Join-Path $scratch 'arch'
     New-Item -ItemType Directory -Force -Path $archDir | Out-Null
@@ -222,7 +266,7 @@ try {
 
     # 6. Workflow YAML must not use unallowed third-party actions or invalid needs.*.result expressions,
     #    and must use VsDevShell directly for Windows MSVC setup.
-    foreach ($wf in @('build-angle.yml', 'build-skiasharp.yml', 'release.yml', 'avalonia-rust.yml')) {
+    foreach ($wf in @('build-angle.yml', 'build-skiasharp.yml', 'build-nskia.yml', 'release.yml', 'avalonia-rust.yml')) {
         $wfPath = Join-Path $root '.github' 'workflows' $wf
         $wfText = Get-Content -LiteralPath $wfPath -Raw
         Assert-True ($wfText -notmatch 'setup-msvc-dev') "$wf must not use unallowed third-party action 'setup-msvc-dev'."

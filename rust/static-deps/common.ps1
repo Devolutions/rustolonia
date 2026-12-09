@@ -7,11 +7,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $script:StaticDepsDir = $PSScriptRoot
 $script:StaticDepsRepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $script:DefaultStaticDepsRepository = 'Devolutions/rustolonia'
-$script:StaticDepsComponents = @('angle', 'skiasharp')
+$script:StaticDepsComponents = @('angle', 'skiasharp', 'nskia')
 
 $script:StaticDepsRids = @{
     angle     = @('win-x64', 'win-arm64')
     skiasharp = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')
+    # The Rust core's Skia renderer: static libnskia, linked into Rust apps.
+    nskia     = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')
 }
 
 $script:StaticDepsRecipePaths = @{
@@ -30,11 +32,21 @@ $script:StaticDepsRecipePaths = @{
         'rust/collect-linux-graphics-notices.sh',
         '.github/workflows/build-skiasharp.yml'
     )
+    # The NSkia commit comes from rust/release-manifest.json (the avalonia-nskia
+    # gitlink); the patches applied to it are recipe inputs.
+    nskia     = @(
+        'rust/static-deps/common.ps1',
+        'rust/static-deps/artifacts.ps1',
+        'rust/static-deps/nskia',
+        'nskia-patches',
+        '.github/workflows/build-nskia.yml'
+    )
 }
 
 $script:StaticDepsProvenanceFile = @{
     angle     = 'STATIC-ANGLE-PROVENANCE.json'
     skiasharp = 'STATIC-SKIASHARP-PROVENANCE.json'
+    nskia     = 'STATIC-NSKIA-PROVENANCE.json'
 }
 
 function Get-BytesSha256 {
@@ -173,16 +185,28 @@ function Read-StaticDepsJson {
 
 function Get-StaticDepsSourceConfig {
     param(
-        [Parameter(Mandatory)][ValidateSet('angle', 'skiasharp')][string]$Component,
+        [Parameter(Mandatory)][ValidateSet('angle', 'skiasharp', 'nskia')][string]$Component,
         [string]$RepoRoot = $script:StaticDepsRepoRoot
     )
+    if ($Component -eq 'nskia') {
+        # Pinned like the Avalonia producer: the avalonia-nskia submodule, whose
+        # commit rust/release-manifest.json records (ReleaseManifestTests).
+        $release = Read-StaticDepsJson -Path (Join-Path $RepoRoot 'rust' 'release-manifest.json')
+        $pin = [string]$release['nskia']['pin']
+        return @{
+            repository = 'AvaloniaUI/Avalonia.NSkia'
+            ref        = 'main'
+            commit     = $pin
+            version    = "nskia-$($pin.Substring(0, [Math]::Min(12, $pin.Length)))"
+        }
+    }
     $path = Join-Path $RepoRoot 'rust' 'static-deps' $Component 'source.json'
     return Read-StaticDepsJson -Path $path
 }
 
 function Get-StaticDepsRecipeHashes {
     param(
-        [Parameter(Mandatory)][ValidateSet('angle', 'skiasharp')][string]$Component,
+        [Parameter(Mandatory)][ValidateSet('angle', 'skiasharp', 'nskia')][string]$Component,
         [string]$RepoRoot = $script:StaticDepsRepoRoot
     )
 
@@ -219,7 +243,7 @@ function Get-StaticDepsRecipeHashes {
 
 function Get-StaticDepsIdentity {
     param(
-        [Parameter(Mandatory)][ValidateSet('angle', 'skiasharp')][string]$Component,
+        [Parameter(Mandatory)][ValidateSet('angle', 'skiasharp', 'nskia')][string]$Component,
         [string]$Commit,
         [string]$Version,
         [string]$RepoRoot = $script:StaticDepsRepoRoot
@@ -252,12 +276,15 @@ function Get-StaticDepsIdentity {
 }
 
 function Get-StaticDepsRequiredFiles {
-    param([Parameter(Mandatory)][ValidateSet('angle', 'skiasharp')][string]$Component)
+    param([Parameter(Mandatory)][ValidateSet('angle', 'skiasharp', 'nskia')][string]$Component)
 
     $required = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     foreach ($rid in $script:StaticDepsRids[$Component]) {
         $names = if ($Component -eq 'angle') {
             @('libANGLE_static.lib', 'libGLESv2_static.lib', 'STATIC-ANGLE-NOTICES.txt')
+        }
+        elseif ($Component -eq 'nskia') {
+            @($(if ($rid.StartsWith('win-')) { 'nskia.lib' } else { 'libnskia.a' }), 'nskia-link.txt', 'licenses/NSkia-LICENSE.txt', 'licenses/skia/LICENSE')
         }
         elseif ($rid.StartsWith('win-')) {
             @('skia.lib', 'SkiaSharp.lib', 'libHarfBuzzSharp.lib')

@@ -20,9 +20,9 @@ web-time = "1"
 accesskit = "0.21"
 wgpu = { version = "26", optional = true }
 pollster = { version = "0.4", optional = true }
-# Skia through NSkia, loaded at run time: without libnskia the core falls back
-# to the tiny-skia renderer.
-rustolonia-nskia-sys = { version = "=12.2.3", path = "../rustolonia-nskia-sys", default-features = false, features = ["dynamic", "core", "ganesh"], optional = true }
+# Skia through NSkia, with the static libnskia of the release linked in
+# (Windows, Linux glibc and macOS; other targets render with tiny-skia).
+rustolonia-nskia-sys = { version = "=12.2.3", path = "../rustolonia-nskia-sys", default-features = false, features = ["core", "ganesh"], optional = true }
 
 # Windowing through winit everywhere but the browser (Emscripten), which
 # has its own platform module.
@@ -40,7 +40,9 @@ default = ["windowing"]
 windowing = ["dep:winit", "dep:softbuffer", "dep:accesskit_winit", "dep:arboard", "dep:tray-icon", "dep:windows-sys"]
 # Present frames through a wgpu swapchain instead of a CPU blit.
 gpu = ["windowing", "dep:wgpu", "dep:pollster"]
-# Render with Skia (NSkia) when libnskia loads, tiny-skia otherwise. The
+# Render with Skia (NSkia), linked statically. On Windows this needs Rust's
+# static C runtime (`-C target-feature=+crt-static`). Targets without a static
+# libnskia (Linux musl, iOS, Android, the browser) render with tiny-skia. The
 # RUSTOLONIA_RENDERER environment variable picks one (`skia` or `software`).
 nskia = ["dep:rustolonia-nskia-sys"]
 # With `nskia`, windows draw with Skia on the GPU through OpenGL (WGL, EGL or

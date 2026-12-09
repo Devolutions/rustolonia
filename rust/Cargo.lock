@@ -3378,7 +3378,12 @@ version = "12.2.3"
 name = "rustolonia-nskia-sys"
 version = "12.2.3"
 dependencies = [
+ "dirs",
+ "flate2",
  "libloading 0.8.9",
+ "sha2",
+ "tar",
+ "ureq",
 ]
 
 [[package]]

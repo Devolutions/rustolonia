@@ -1,0 +1,4 @@
+# SHA-256 of the static libnskia archives of this version's GitHub release
+# (rustolonia-nskia-<version>-<rid>.tar.gz), written by
+# `prepare-release.ps1 -Checksums` when the release is pinned. build.rs
+# downloads and verifies the archive of the target from this list.

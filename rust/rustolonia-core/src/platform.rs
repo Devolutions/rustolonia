@@ -62,7 +62,7 @@ struct NativeWindow {
     #[cfg(feature = "gpu")]
     gpu: Option<crate::gpu::GpuSurface>,
     /// Skia drawing on the GPU, when available.
-    #[cfg(feature = "nskia-gpu")]
+    #[cfg(rustolonia_nskia_gpu)]
     skia_gl: Option<crate::skia::gl::GlSurface>,
 }
 
@@ -1768,7 +1768,7 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
                 gpu: crate::gpu::enabled()
                     .then(|| crate::gpu::GpuSurface::new(window.clone()))
                     .flatten(),
-                #[cfg(feature = "nskia-gpu")]
+                #[cfg(rustolonia_nskia_gpu)]
                 skia_gl: skia_gl_surface(&window),
             },
         );
@@ -2378,7 +2378,7 @@ fn create_popup_window(
                 a11y: None,
                 #[cfg(feature = "gpu")]
                 gpu: None,
-                #[cfg(feature = "nskia-gpu")]
+                #[cfg(rustolonia_nskia_gpu)]
                 skia_gl: None,
             },
         );
@@ -2528,7 +2528,7 @@ fn render(id: WindowId) {
     let popup = with_platform(|p| p.windows.get(&id).is_some_and(|w| w.popup_owner.is_some()));
     let (pw, ph) = (size.width.max(1), size.height.max(1));
     let caret = caret_visible();
-    #[cfg(feature = "nskia-gpu")]
+    #[cfg(rustolonia_nskia_gpu)]
     if render_skia_gl(id, node, (pw, ph), scale as f32, caret) {
         rendered(id, node, popup);
         return;
@@ -2609,7 +2609,7 @@ fn rendered(id: WindowId, node: NodeId, popup: bool) {
 }
 
 /// The GPU surface of a new window, when windows draw with Skia on the GPU.
-#[cfg(feature = "nskia-gpu")]
+#[cfg(rustolonia_nskia_gpu)]
 fn skia_gl_surface(window: &Window) -> Option<crate::skia::gl::GlSurface> {
     if !crate::skia::gl::enabled() {
         return None;
@@ -2626,7 +2626,7 @@ fn skia_gl_surface(window: &Window) -> Option<crate::skia::gl::GlSurface> {
 /// Draws a window's frame with Skia on the GPU. False when the window has
 /// no GPU surface or it failed (it is then dropped, and frames are drawn on
 /// the CPU from now on); transparent windows are presented from a pixmap.
-#[cfg(feature = "nskia-gpu")]
+#[cfg(rustolonia_nskia_gpu)]
 fn render_skia_gl(id: WindowId, node: NodeId, size: (u32, u32), scale: f32, caret: bool) -> bool {
     if crate::window_style::is_transparent(node) {
         return false;

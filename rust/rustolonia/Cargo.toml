@@ -54,8 +54,8 @@ linux-drm = ["dotnet-core", "rustolonia-sys/linux-drm"]
 static-host = ["dotnet-core", "rustolonia-sys/static-host"]
 # With `rust-core`: present frames through the GPU (wgpu) instead of a CPU blit.
 gpu = ["rust-core", "rustolonia-host/gpu"]
-# With `rust-core`: render with Skia (NSkia's libnskia, loaded at run time)
-# instead of tiny-skia whenever the library is found.
+# With `rust-core`: render with Skia (NSkia's libnskia, linked statically;
+# Windows needs `+crt-static`) instead of tiny-skia, on the targets it is built for.
 nskia = ["rust-core", "rustolonia-host/nskia"]
 # As `nskia`, drawing windows on the GPU through OpenGL.
 nskia-gpu = ["rust-core", "rustolonia-host/nskia-gpu"]

@@ -28,6 +28,12 @@ revision recorded by the Git index, so a fresh or reused checkout cannot build
 against a different `avalonia-src` revision. When updating the producer, stage
 the new submodule gitlink with `git add avalonia-src` before regeneration.
 
+The `avalonia-nskia` submodule pins Avalonia.NSkia, the Skia wrapper of the
+Rust core's optional Skia renderer, with its own patches in `nskia-patches/`
+(applied by `rust/static-deps/nskia/build-nskia.ps1`). It is needed only to
+build that renderer's static library or to update its vendored Rust bindings;
+see [nskia-patches/README.md](nskia-patches/README.md).
+
 Open `Rustolonia.slnx` to navigate the eleven Rustolonia-owned managed projects.
 Producer projects remain transitive project references, with their own build
 configuration. When adding a project to the solution, pass

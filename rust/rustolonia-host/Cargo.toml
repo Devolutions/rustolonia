@@ -28,7 +28,7 @@ rfd = "0.15"
 [features]
 # Present frames through a wgpu swapchain (see rustolonia-core).
 gpu = ["rustolonia-core/gpu"]
-# Render with Skia when libnskia loads (see rustolonia-core).
+# Render with Skia, linking the static libnskia where there is one (see rustolonia-core).
 nskia = ["rustolonia-core/nskia"]
 # As `nskia`, drawing windows on the GPU through OpenGL.
 nskia-gpu = ["rustolonia-core/nskia-gpu"]

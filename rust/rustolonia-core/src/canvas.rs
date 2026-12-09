@@ -342,14 +342,14 @@ thread_local! {
     static BACKEND: std::cell::Cell<Option<Backend>> = const { std::cell::Cell::new(None) };
 }
 
-/// Whether the Skia backend can be used: built with the `nskia` feature
-/// and libnskia loads.
+/// Whether the Skia backend can be used: built with the `nskia` feature for
+/// a target with a static libnskia, which matches these bindings.
 pub fn skia_available() -> bool {
-    #[cfg(feature = "nskia")]
+    #[cfg(rustolonia_nskia)]
     {
         crate::skia::available()
     }
-    #[cfg(not(feature = "nskia"))]
+    #[cfg(not(rustolonia_nskia))]
     {
         false
     }
@@ -389,20 +389,24 @@ pub fn set_backend(backend: Backend) -> Result<(), String> {
 
 /// Why [`skia_available`] is false.
 pub fn skia_unavailable_reason() -> String {
-    #[cfg(feature = "nskia")]
+    #[cfg(rustolonia_nskia)]
     {
         crate::skia::load_error().unwrap_or_default()
     }
-    #[cfg(not(feature = "nskia"))]
+    #[cfg(not(rustolonia_nskia))]
     {
-        "built without the nskia feature".into()
+        if cfg!(feature = "nskia") {
+            "this target has no static libnskia".into()
+        } else {
+            "built without the nskia feature".into()
+        }
     }
 }
 
 /// Runs `f` with a canvas of the current [`backend`] that draws into
 /// `pixmap`.
 pub fn with_pixmap_canvas<R>(pixmap: &mut Pixmap, f: impl FnOnce(&mut dyn Canvas) -> R) -> R {
-    #[cfg(feature = "nskia")]
+    #[cfg(rustolonia_nskia)]
     let pixmap = if backend() == Backend::Skia {
         match crate::skia::SkiaCanvas::raster(pixmap) {
             Ok(mut c) => return f(&mut c),

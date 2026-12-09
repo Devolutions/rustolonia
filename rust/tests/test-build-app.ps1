@@ -149,7 +149,8 @@ function Test-NativeConsumer {
 $scratch = Join-Path $root 'rust' 'target' ('test-build-app-' + [guid]::NewGuid().ToString('N'))
 try {
     New-Item -ItemType Directory -Path $scratch | Out-Null
-    $productionScripts = Get-ChildItem -LiteralPath (Join-Path $root 'rust'), (Join-Path $root 'avalonia-patches') -Filter '*.ps1' -File
+    $productionScripts = @(Get-ChildItem -LiteralPath (Join-Path $root 'rust'), (Join-Path $root 'avalonia-patches'), (Join-Path $root 'nskia-patches') -Filter '*.ps1' -File) +
+        @(Get-ChildItem -LiteralPath (Join-Path $root 'rust' 'static-deps' 'nskia') -Filter '*.ps1' -File)
     foreach ($scriptFile in $productionScripts) {
         $tokens = $null
         $parseErrors = $null
@@ -197,6 +198,31 @@ try {
 
         $state.IndexRevision = ''
         Assert-Throws { Initialize-LocalProducerSubmodule -RustoloniaRoot $projectRoot -ProducerRoot $producerRoot } 'Cannot determine the pinned avalonia-src revision'
+    }
+
+    & {
+        # The NSkia checkout is initialized from its own gitlink, and only there.
+        $projectRoot = Join-Path $scratch 'nskia-pinning'
+        $nskiaRoot = Join-Path $projectRoot 'avalonia-nskia'
+        New-Item -ItemType Directory -Path $nskiaRoot -Force | Out-Null
+        $state = @{ ActualRevision = 'old-revision'; Updated = @() }
+        function git {
+            $global:LASTEXITCODE = 0
+            if ($args -contains 'rev-parse' -and $args -contains ':avalonia-nskia') { return 'nskia-revision' }
+            if ($args -contains 'rev-parse' -and $args -contains ':avalonia-src') { throw 'The NSkia pin must come from the avalonia-nskia gitlink.' }
+            if ($args -contains 'rev-parse' -and $args -contains 'HEAD') { return $state.ActualRevision }
+            if ($args -contains 'submodule') {
+                $state.Updated += $args[-1]
+                $state.ActualRevision = 'nskia-revision'
+                return
+            }
+            throw "Unexpected git invocation: $args"
+        }
+        Initialize-LocalProducerSubmodule -RustoloniaRoot $projectRoot -ProducerRoot $nskiaRoot -Submodule avalonia-nskia
+        Assert-True (($state.Updated -join ',') -eq 'avalonia-nskia') 'A stale avalonia-nskia must be initialized at its own gitlink.'
+        $state.ActualRevision = 'old-revision'
+        Initialize-LocalProducerSubmodule -RustoloniaRoot $projectRoot -ProducerRoot (Join-Path $scratch 'elsewhere') -Submodule avalonia-nskia
+        Assert-True ($state.Updated.Count -eq 1) 'An NSkia checkout outside the submodule must be left alone.'
     }
 
     if ($IsLinux) {
@@ -651,6 +677,23 @@ Add-Content -LiteralPath (Join-Path $PSScriptRoot 'signatures.log') -Value $Arti
         Set-Content (Join-Path $badReleaseRoot 'tampered.patch') 'tampered'
         $release | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $badReleaseRoot 'rust' 'release-manifest.json')
         Assert-Throws { Assert-ConsumerSource -ProducerRoot $fakeProducer -RustoloniaRoot $badReleaseRoot } 'patch hash mismatch'
+
+        # -Source nskia checks the NSkia pin and nskia-patches instead.
+        $nskiaRelease = Get-Content (Join-Path $root 'rust' 'release-manifest.json') -Raw | ConvertFrom-Json
+        $nskiaPin = $nskiaRelease.nskia.pin
+        function git {
+            $global:LASTEXITCODE = 0
+            if ($args -contains 'rev-parse') { return $(if ($sourceCase -eq 'revision') { $nskiaRelease.producerPin } else { $nskiaPin }) }
+            if ($args -contains 'write-tree') { return 'expected-tree' }
+        }
+        $sourceCase = 'valid'
+        Assert-ConsumerSource -ProducerRoot $fakeProducer -RustoloniaRoot $root -Source nskia
+        $sourceCase = 'revision'
+        Assert-Throws { Assert-ConsumerSource -ProducerRoot $fakeProducer -RustoloniaRoot $root -Source nskia } "must be $nskiaPin"
+        $sourceCase = 'valid'
+        $nskiaRelease.nskia.patches[0].path = 'tampered.patch'
+        $nskiaRelease | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $badReleaseRoot 'rust' 'release-manifest.json')
+        Assert-Throws { Assert-ConsumerSource -ProducerRoot $fakeProducer -RustoloniaRoot $badReleaseRoot -Source nskia } 'patch hash mismatch'
         function dotnet { $global:LASTEXITCODE = 0; '9.0.100' }
         Assert-Throws { Assert-ConsumerTools -Rid (Get-DefaultConsumerRid) -RustoloniaRoot $root -ConsumerRoot $consumer } 'Unsupported .NET SDK'
     }
@@ -1078,7 +1121,7 @@ version = "0.1.0"
     finally { $gzipStream.Dispose() }
 
     $releaseRoot = Join-Path $scratch 'release-root'
-    foreach ($relative in @('rust/rustolonia/Cargo.toml', 'rust/rustolonia-macros/Cargo.toml', 'rust/rustolonia-sys/Cargo.toml', 'rust/rustolonia-bindgen/Cargo.toml', 'rust/rustolonia-apk/Cargo.toml', 'rust/rustolonia-nskia-sys/Cargo.toml', 'rust/rustolonia-core/Cargo.toml', 'rust/rustolonia-theme/Cargo.toml', 'rust/rustolonia-theme-fluent/Cargo.toml', 'rust/rustolonia-theme-simple/Cargo.toml', 'rust/rustolonia-host/Cargo.toml', 'rust/rustolonia-parity/Cargo.toml', 'rust/release-manifest.json', 'build/SharedVersion.props', 'rust/rustolonia-sys/host-checksums.txt')) {
+    foreach ($relative in @('rust/rustolonia/Cargo.toml', 'rust/rustolonia-macros/Cargo.toml', 'rust/rustolonia-sys/Cargo.toml', 'rust/rustolonia-bindgen/Cargo.toml', 'rust/rustolonia-apk/Cargo.toml', 'rust/rustolonia-nskia-sys/Cargo.toml', 'rust/rustolonia-core/Cargo.toml', 'rust/rustolonia-theme/Cargo.toml', 'rust/rustolonia-theme-fluent/Cargo.toml', 'rust/rustolonia-theme-simple/Cargo.toml', 'rust/rustolonia-host/Cargo.toml', 'rust/rustolonia-parity/Cargo.toml', 'rust/release-manifest.json', 'build/SharedVersion.props', 'rust/rustolonia-sys/host-checksums.txt', 'rust/rustolonia-nskia-sys/nskia-checksums.txt')) {
         $destination = Join-Path $releaseRoot $relative
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
         Copy-Item -LiteralPath (Join-Path $root $relative) -Destination $destination
@@ -1115,13 +1158,20 @@ version = "0.1.0"
     $sumsLines += "$('d' * 64)  $(Get-HostAssetName -Version '9.8.7-rc.1' -Rid $script:BrowserHostRid)"
     $sumsLines += "$('c' * 64)  $(Get-HostAssetName -Version '9.8.7-rc.1' -Rid $script:NetWasmHostRid)"
     $sumsLines += "$('e' * 64)  $(Get-AndroidHostAssetName -Version '9.8.7-rc.1')"
+    $sumsLines += foreach ($rid in @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')) {
+        "$('6' * 64)  rustolonia-nskia-9.8.7-rc.1-$rid.tar.gz"
+    }
     $sumsLines += "$('f' * 64)  unrelated.apk"
     $sumsFile = Join-Path $scratch 'SHA256SUMS'
     [IO.File]::WriteAllLines($sumsFile, [string[]]$sumsLines)
     & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot | Out-Null
     $checksumLines = @(Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-sys/host-checksums.txt') | Where-Object { $_ -and -not $_.StartsWith('#') })
     Assert-True ($checksumLines.Count -eq 24) 'host-checksums.txt must list every desktop, DRM, static, musl, iOS, browser and NetWasm host tarball and the Android host APK.'
-    Assert-True (@($checksumLines | Where-Object { $_ -like '*symbols*' -or $_ -like '*unrelated*' }).Count -eq 0) 'host-checksums.txt must not list symbol tarballs or other files.'
+    Assert-True (@($checksumLines | Where-Object { $_ -like '*symbols*' -or $_ -like '*unrelated*' -or $_ -like '*nskia*' }).Count -eq 0) 'host-checksums.txt must not list symbol tarballs, libnskia or other files.'
+    $nskiaChecksumLines = @(Get-Content -LiteralPath (Join-Path $releaseRoot 'rust/rustolonia-nskia-sys/nskia-checksums.txt') | Where-Object { $_ -and -not $_.StartsWith('#') })
+    Assert-True ($nskiaChecksumLines.Count -eq 6 -and @($nskiaChecksumLines | Where-Object { $_ -notlike "$('6' * 64)  rustolonia-nskia-9.8.7-rc.1-*.tar.gz" }).Count -eq 0) 'nskia-checksums.txt must list the static libnskia of every RID.'
+    [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*nskia-9.8.7-rc.1-linux-arm64.tar.gz' }))
+    Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-nskia-9\.8\.7-rc\.1-linux-arm64'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Select-Object -Skip 2))
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -RustoloniaRoot $releaseRoot } 'no entry for rustolonia-host-9\.8\.7-rc\.1-win-x64'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*iossimulator-arm64.tar.gz' }))
@@ -1171,6 +1221,11 @@ version = "0.1.0"
     Assert-Throws { Invoke-ChecksumsFromTestRelease $sumsFile } 'no entry for rustolonia-host-9\.8\.7-rc\.1-iossimulator-arm64'
     [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*linux-arm64-drm.tar.gz' }))
     Assert-Throws { Invoke-ChecksumsFromTestRelease $sumsFile } 'no entry for rustolonia-host-9\.8\.7-rc\.1-linux-arm64-drm'
+    [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*rustolonia-nskia-*' }))
+    $releaseWarnings = @(Invoke-ChecksumsFromTestRelease $sumsFile 3>&1 | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+    Assert-True ($releaseWarnings.Count -eq 1 -and $releaseWarnings[0].Message -match 'no static libnskia') 'Recovering a release without libnskia must warn, not fail.'
+    [IO.File]::WriteAllLines($sumsFile, [string[]]($sumsLines | Where-Object { $_ -notlike '*nskia-9.8.7-rc.1-osx-x64.tar.gz' }))
+    Assert-Throws { Invoke-ChecksumsFromTestRelease $sumsFile } 'no entry for rustolonia-nskia-9\.8\.7-rc\.1-osx-x64'
 
     # phase=all commits the checksums on the build source and tags it.
     [IO.File]::WriteAllLines($sumsFile, [string[]]$sumsLines)
@@ -1193,13 +1248,13 @@ version = "0.1.0"
     Assert-True ((& git -C $releaseRoot rev-parse 'HEAD^').Trim() -eq $releaseSource) 'The checksum commit must sit directly on the build source.'
     Assert-True ((& git -C $releaseRoot rev-parse 'v9.8.7-rc.1^{commit}').Trim() -eq (& git -C $releaseRoot rev-parse HEAD).Trim()) 'The release tag must point at the checksum commit.'
     Assert-True ((& git -C $releaseRoot cat-file -t 'v9.8.7-rc.1').Trim() -eq 'tag') 'The release tag must be annotated.'
-    Assert-True (((& git -C $releaseRoot diff --name-only $releaseSource HEAD) -join ',') -eq 'rust/rustolonia-sys/host-checksums.txt') 'The checksum commit must change only host-checksums.txt.'
+    Assert-True (((& git -C $releaseRoot diff --name-only $releaseSource HEAD) -join ',') -eq 'rust/rustolonia-nskia-sys/nskia-checksums.txt,rust/rustolonia-sys/host-checksums.txt') 'The checksum commit must change only the host and libnskia checksums.'
     Assert-True ((& git -C $releaseRoot log -1 --format=%s).Trim() -eq 'Pin rustolonia 9.8.7-rc.1 release host checksums') 'Unexpected checksum commit message.'
     Assert-True (@(& git -C $releaseRoot status --porcelain).Count -eq 0) 'The checksum commit must leave a clean tree.'
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -CommitAndTag -SourceRevision $releaseSource -RustoloniaRoot $releaseRoot } 'is not the build source revision'
     Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -CommitAndTag -RustoloniaRoot $releaseRoot } 'Tag v9\.8\.7-rc\.1 already exists'
     & git -C $releaseRoot tag -d v9.8.7-rc.1 | Out-Null
-    Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -CommitAndTag -RustoloniaRoot $releaseRoot } 'already lists these hashes'
+    Assert-Throws { & $prepareRelease -Checksums -SumsFile $sumsFile -CommitAndTag -RustoloniaRoot $releaseRoot } 'already list these hashes'
 
     if ($RunNativeSmoke -or $RunStaticNativeSmoke) {
         $nativeTempRoot = [IO.Path]::GetTempPath()
