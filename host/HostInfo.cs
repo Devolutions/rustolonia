@@ -26,6 +26,8 @@ internal static unsafe class HostInfo
     internal const uint MacOSBackgroundLaunch = 1;
     internal const uint I18nAndInput = 1 << 1;
     internal const uint Themes = 1 << 2;
+    /// <summary>IAvnApplication.StartOffscreen and CreateOffscreenView (E_NOTIMPL on non-desktop hosts).</summary>
+    internal const uint Offscreen = 1 << 3;
     private static readonly byte* VersionUtf8 = (byte*)Marshal.StringToCoTaskMemUTF8(HostBuildInfo.Version);
     private static readonly byte* AbiFingerprintUtf8 = (byte*)Marshal.StringToCoTaskMemUTF8(HostBuildInfo.AbiFingerprint);
 
@@ -37,7 +39,7 @@ internal static unsafe class HostInfo
             return HResults.E_INVALIDARG;
 
         info->StructSize = (uint)sizeof(HostInfoNative);
-        info->Reserved = MacOSBackgroundLaunch | I18nAndInput | Themes;
+        info->Reserved = MacOSBackgroundLaunch | I18nAndInput | Themes | Offscreen;
         info->Version = VersionUtf8;
         info->AbiFingerprint = AbiFingerprintUtf8;
         return HResults.S_OK;

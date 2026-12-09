@@ -30,6 +30,7 @@ mod factory;
 mod filters;
 mod native_menu;
 mod notification;
+mod offscreen;
 mod pixel_surface;
 mod popup_placement;
 mod selectors;
@@ -68,6 +69,7 @@ pub use native_menu::{
     NATIVE_MENU_KIND_SEPARATOR, NATIVE_MENU_KIND_SUBMENU,
 };
 pub use notification::{notification, Notification, NotificationSpec};
+pub use offscreen::{IAvnOffscreenView, OffscreenRect, IAVN_OFFSCREEN_VIEW_METHOD_COUNT};
 pub use pixel_surface::{
     pixel_surface_handler, tray_handler, IAvnPixelSurface, IAvnPixelSurfaceHandler, IAvnShellTray,
     IAvnShellTrayHandler, PixelSurfaceInput, TrayInput, IAVN_PIXEL_SURFACE_HANDLER_METHOD_COUNT,
@@ -140,9 +142,13 @@ pub const HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH: u32 = 1;
 pub const HOST_CAPABILITY_I18N_AND_INPUT: u32 = 1 << 1;
 /// `IAvnApplication::GetTheme` and `SetTheme`.
 pub const HOST_CAPABILITY_THEMES: u32 = 1 << 2;
+/// `IAvnApplication::StartOffscreen` and `CreateOffscreenView`, which return
+/// `E_NOTIMPL` where offscreen views are not served.
+pub const HOST_CAPABILITY_OFFSCREEN: u32 = 1 << 3;
 pub const HOST_REQUIRED_CAPABILITIES: u32 = HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH
     | HOST_CAPABILITY_I18N_AND_INPUT
-    | HOST_CAPABILITY_THEMES;
+    | HOST_CAPABILITY_THEMES
+    | HOST_CAPABILITY_OFFSCREEN;
 
 /// Directory where `build.rs` staged the host, when the `dev-host-path`
 /// feature is enabled and a host was staged. Only meaningful on the build

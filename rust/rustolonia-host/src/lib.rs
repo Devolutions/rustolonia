@@ -21,6 +21,7 @@ pub mod convert;
 pub mod coverage;
 mod diagnostics;
 pub mod dispatch;
+mod offscreen;
 mod pixel;
 pub mod presentation;
 mod range;

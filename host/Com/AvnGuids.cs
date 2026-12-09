@@ -25,6 +25,7 @@ internal static class AvnGuids
 
     // Rust-drawn surfaces and code-first tray icons.
     public const string IAvnPixelSurface = "6B2E8F10-4C91-4E3A-9A77-1F0C2B3A4D91";
+    public const string IAvnOffscreenView = "6B2E8F10-4C91-4E3A-9A77-1F0C2B3A4D95";
     public const string IAvnPixelSurfaceHandler = "6B2E8F10-4C91-4E3A-9A77-1F0C2B3A4D92";
     public const string IAvnShellTray = "6B2E8F10-4C91-4E3A-9A77-1F0C2B3A4D93";
     public const string IAvnShellTrayHandler = "6B2E8F10-4C91-4E3A-9A77-1F0C2B3A4D94";

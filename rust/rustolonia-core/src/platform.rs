@@ -193,6 +193,15 @@ pub fn reset_caret_blink() {
     schedule_caret();
 }
 
+/// Stops the caret blink, with the caret shown for the next text box that takes focus.
+pub fn stop_caret_blink() {
+    CARET_ON.with(|c| c.set(true));
+    let old = with_platform(|p| p.caret_timer.take());
+    if let Some(t) = old {
+        cancel_timer(t);
+    }
+}
+
 fn schedule_caret() {
     let interval = CARET_INTERVAL.with(|c| c.get());
     if interval.is_zero() {
@@ -345,6 +354,7 @@ static WAKE_PENDING: AtomicBool = AtomicBool::new(false);
 /// posted window messages such as `WM_CLOSE`. From elsewhere one wake-up
 /// event at a time is queued.
 fn wake() {
+    crate::offscreen::wake_embedder();
     if check_access() && ACTIVE_LOOP.with(|a| !a.get().is_null()) {
         return;
     }
@@ -522,7 +532,7 @@ pub fn is_window_shown(window: NodeId) -> bool {
 /// Whether `window` has raised `Loaded` (the turn after it opened) and
 /// not closed since.
 pub fn is_window_loaded(window: NodeId) -> bool {
-    with_platform(|p| p.loaded.contains(&window))
+    with_platform(|p| p.loaded.contains(&window)) || crate::offscreen::is_loaded(window)
 }
 
 /// Where Windows puts a new top-level window that asks for the default
@@ -695,10 +705,13 @@ pub fn window_frame_size(window: NodeId) -> Option<Size> {
         let outer: LogicalSize<f64> = w.window.outer_size().to_logical(w.window.scale_factor());
         Size::new(outer.width, outer.height)
     })
+    .or_else(|| crate::offscreen::view_size(window))
 }
 
 pub fn window_scale(window: NodeId) -> f64 {
-    with_native(window, |w| w.window.scale_factor()).unwrap_or(1.0)
+    with_native(window, |w| w.window.scale_factor())
+        .or_else(|| crate::offscreen::view_scale(window))
+        .unwrap_or(1.0)
 }
 
 /// The scale `window` renders at: its own once shown, else the primary
@@ -710,7 +723,8 @@ pub fn scale_or_primary(window: NodeId) -> f64 {
         let id = p.by_node.get(&window)?;
         p.windows.get(id).map(|w| w.window.scale_factor())
     });
-    own.unwrap_or_else(primary_scale)
+    own.or_else(|| crate::offscreen::view_scale(window))
+        .unwrap_or_else(primary_scale)
 }
 
 /// The primary screen's scale factor.
@@ -738,15 +752,16 @@ pub fn primary_scale() -> f64 {
 /// [`window_scale`] that is safe to call while the platform is busy
 /// (1 then, or when the window has no native window yet).
 pub fn window_scale_or_one(window: NodeId) -> f64 {
-    PLATFORM.with(|p| {
-        let Ok(p) = p.try_borrow() else {
-            return 1.0;
-        };
-        p.by_node
-            .get(&window)
-            .and_then(|id| p.windows.get(id))
-            .map_or(1.0, |w| w.window.scale_factor())
-    })
+    PLATFORM
+        .with(|p| {
+            let p = p.try_borrow().ok()?;
+            p.by_node
+                .get(&window)
+                .and_then(|id| p.windows.get(id))
+                .map(|w| w.window.scale_factor())
+        })
+        .or_else(|| crate::offscreen::view_scale(window))
+        .unwrap_or(1.0)
 }
 
 /// Avalonia's `Window.BeginMoveDrag`: the window follows the pointer
@@ -1194,7 +1209,8 @@ fn set_system_theme(theme: winit::window::Theme) {
     }
 }
 
-fn run_posted() {
+/// Runs the work posted from other threads.
+pub fn run_posted() {
     loop {
         let tasks: Vec<SendTask> =
             std::mem::take(&mut *POSTED.lock().unwrap_or_else(|e| e.into_inner()));
@@ -1208,7 +1224,8 @@ fn run_posted() {
     }
 }
 
-fn run_due_timers() {
+/// Runs the timers that are due.
+pub fn run_due_timers() {
     let now = Instant::now();
     loop {
         let task = with_platform(|p| {
@@ -1231,6 +1248,50 @@ fn run_due_timers() {
 
 fn current_modifiers() -> u32 {
     with_platform(|p| p.modifiers)
+}
+
+/// Records the modifiers held (`tree::modifiers` bits), for input that does
+/// not come through winit (offscreen views).
+pub fn set_modifiers(modifiers: u32) {
+    with_platform(|p| p.modifiers = modifiers);
+}
+
+/// Whether work was posted and has not run yet.
+pub fn has_posted() -> bool {
+    !POSTED.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+}
+
+/// When the next timer is due.
+pub fn next_timer_due() -> Option<Instant> {
+    with_platform(|p| p.timers.keys().next().map(|(t, _)| *t))
+}
+
+/// Takes the pending update and animation-frame requests. Offscreen views
+/// call this when they settle the UI themselves; the next frame pump of
+/// the event loop then finds nothing requested.
+pub fn take_requests() -> (bool, bool) {
+    with_platform(|p| {
+        (
+            std::mem::take(&mut p.update_requested),
+            std::mem::take(&mut p.animation_requested),
+        )
+    })
+}
+
+/// Whether an update or animation frame was requested since
+/// [`take_requests`].
+pub fn has_requests() -> bool {
+    with_platform(|p| p.update_requested || p.animation_requested)
+}
+
+/// Asks every native window to redraw.
+pub fn request_redraw_windows() {
+    request_redraw_all();
+}
+
+/// Records the calling thread as the UI thread.
+pub(crate) fn claim_ui_thread() {
+    let _ = UI_THREAD.set(std::thread::current().id());
 }
 
 /// The keyboard modifiers held now.
@@ -1367,6 +1428,9 @@ fn pump(el: &ActiveEventLoop) {
     let redraw = tree::with_ui(|ui| {
         let r = ui.render_dirty;
         ui.render_dirty = false;
+        if r {
+            crate::offscreen::invalidate_views();
+        }
         if ui.created_since_gc > 4000 {
             ui.collect_garbage();
         }
@@ -2741,7 +2805,9 @@ fn map_key_code(c: KeyCode) -> i32 {
 
 /// The pointer position in `window`, if the pointer is inside it.
 pub fn pointer_position(window: NodeId) -> Option<Point> {
-    with_native(window, |w| w.pointer_inside.then_some(w.pointer)).flatten()
+    with_native(window, |w| w.pointer_inside.then_some(w.pointer))
+        .flatten()
+        .or_else(|| crate::offscreen::view_pointer(window))
 }
 
 /// Size of the primary screen in logical pixels (0x0 before the loop runs).

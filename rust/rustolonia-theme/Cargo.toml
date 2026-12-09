@@ -10,7 +10,8 @@ keywords = ["avalonia", "gui", "ui", "xaml", "theme"]
 categories = ["gui"]
 
 [dependencies]
-rustolonia-core = { version = "=12.2.3", path = "../rustolonia-core" }
+# The application chooses the core's features (`windowing` or offscreen only).
+rustolonia-core = { version = "=12.2.3", path = "../rustolonia-core", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_Registry"] }

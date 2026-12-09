@@ -489,8 +489,14 @@ pub fn set_focus_ex(ui: &mut Ui, target: Option<NodeId>, keyboard: bool) {
                 layout::bring_into_view(ui, t);
             }
         }
-        apply_caret_blink_interval(ui, t);
-        crate::platform::reset_caret_blink();
+    }
+    // Only a focused text box shows a caret: anything else stops its timer, so a blurred box does not keep waking.
+    match target.filter(|t| ui.kind(*t) == Kind::TextBox) {
+        Some(t) => {
+            apply_caret_blink_interval(ui, t);
+            crate::platform::reset_caret_blink();
+        }
+        None => crate::platform::stop_caret_blink(),
     }
     ui.render_dirty = true;
 }

@@ -17,6 +17,7 @@ MAP = [
     ('pixel_surface.rs', 'IAvnPixelSurfaceHandlerVtbl', 'IAvnPixelSurfaceHandler'),
     ('pixel_surface.rs', 'IAvnShellTrayVtbl', 'IAvnShellTray'),
     ('pixel_surface.rs', 'IAvnShellTrayHandlerVtbl', 'IAvnShellTrayHandler'),
+    ('offscreen.rs', 'IAvnOffscreenViewVtbl', 'IAvnOffscreenView'),
     ('rust_vm.rs', 'IAvnRustVmSinkVtbl', 'IAvnRustVmSink'),
     ('rust_vm.rs', 'IAvnRustVmUpdateBatchVtbl', 'IAvnRustVmUpdateBatch'),
     ('rust_vm.rs', 'IAvnRustVmUpdateOperationVtbl', 'IAvnRustVmUpdateOperation'),

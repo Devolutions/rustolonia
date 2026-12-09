@@ -64,6 +64,10 @@ time = { version = "0.3", default-features = false, optional = true }
 rust_decimal = { version = "1", default-features = false, optional = true }
 tokio = { version = "1", default-features = false, features = ["rt"], optional = true }
 
+[[test]]
+name = "offscreen_quiet"
+harness = false
+
 [dev-dependencies]
 avalonia-sample = { path = "../avalonia-sample" }
 
