@@ -482,27 +482,61 @@ fn base_typeface(
         let index = face.as_ref().map_or(0, |f| f.index);
         let font = fs.get_font(id, weight)?;
         let bytes = font.data();
-        // SAFETY: MakeWithCopy copies the bytes; makeFromData refs the data
-        // and returns an owned typeface.
-        let from_data = unsafe {
-            let data = Data(NonNull::new(sk::nskia_SkData_MakeWithCopy(
-                bytes.as_ptr().cast(),
-                bytes.len(),
-            ))?);
-            Ref::from_raw(sk::nskia_SkFontMgr_makeFromData(
-                mgr.as_ptr(),
-                data.0.as_ptr(),
-                index as i32,
-            ))
+        let from_data = |bytes: &[u8], index: u32| {
+            // SAFETY: MakeWithCopy copies the bytes; makeFromData refs the
+            // data and returns an owned typeface.
+            unsafe {
+                let data = Data(NonNull::new(sk::nskia_SkData_MakeWithCopy(
+                    bytes.as_ptr().cast(),
+                    bytes.len(),
+                ))?);
+                Ref::from_raw(sk::nskia_SkFontMgr_makeFromData(
+                    mgr.as_ptr(),
+                    data.0.as_ptr(),
+                    index as i32,
+                ))
+            }
         };
         // CoreText makes no typeface from a face of a collection (.ttc)
-        // other than the first, as many macOS system fonts are: ask the
-        // platform for the same face by family and style instead.
-        from_data.or_else(|| face.as_ref().and_then(|f| system_typeface(&mgr, f)))
+        // other than the first, as many macOS system fonts are: give it the
+        // face alone, else ask the platform for it by family and style.
+        from_data(bytes, index)
+            .or_else(|| {
+                (index > 0)
+                    .then(|| collection_face(bytes, index))
+                    .flatten()
+                    .and_then(|f| from_data(&f, 0))
+            })
+            .or_else(|| face.as_ref().and_then(|f| system_typeface(&mgr, f)))
     })()
     .map(Rc::new);
     TYPEFACES.with(|c| c.borrow_mut().insert(key, made.clone()));
     made
+}
+
+/// Face `index` of a font collection (`ttcf`) as a font of its own: its table
+/// directory, with the offsets of the tables copied after it.
+fn collection_face(bytes: &[u8], index: u32) -> Option<Vec<u8>> {
+    let u16_at = |at: usize| Some(u16::from_be_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    if bytes.get(..4)? != b"ttcf" || index >= u32_at(8)? {
+        return None;
+    }
+    let dir = u32_at(12 + 4 * index as usize)? as usize;
+    let tables = u16_at(dir + 4)? as usize;
+    let header = 12 + 16 * tables;
+    let mut out = bytes.get(dir..dir + header)?.to_vec();
+    for i in 0..tables {
+        let record = 12 + 16 * i;
+        let offset = u32_at(dir + record + 8)? as usize;
+        let length = u32_at(dir + record + 12)? as usize;
+        let table = bytes.get(offset..offset.checked_add(length)?)?;
+        let at = u32::try_from(out.len()).ok()?;
+        out[record + 8..record + 12].copy_from_slice(&at.to_be_bytes());
+        out.extend_from_slice(table);
+        out.resize(out.len().next_multiple_of(4), 0);
+    }
+    Some(out)
 }
 
 /// The platform's typeface of an installed face, matched by its family and
@@ -1134,10 +1168,53 @@ mod tests {
                 };
                 let face = fs.db().face(id).cloned().unwrap();
                 let name = (&face.families[0].0, face.index, face.weight.0);
-                assert!(base_typeface(fs, id, weight).is_some(), "{name:?}");
+                let base = base_typeface(fs, id, weight);
+                let base = base.unwrap_or_else(|| panic!("{name:?}"));
+                let mut style = sk::SkFontStyle { fValue: 0 };
+                // SAFETY: writes the style of a live typeface to a live value.
+                unsafe { sk::nskia_SkTypeface_fontStyle(base.as_ptr(), &mut style) };
+                // SAFETY: reads a live style.
+                let made = unsafe { sk::nskia_SkFontStyle_weight(&style) };
+                // CoreText reports weights it maps from its own scale.
+                let expected = i32::from(face.weight.0);
+                assert!((made - expected).abs() < 100, "{name:?}: weight {made}");
                 let mgr = FONT_MGR.with(|m| m.clone()).unwrap();
                 assert!(system_typeface(&mgr, &face).is_some(), "{name:?} by family");
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod collection_tests {
+    use super::collection_face;
+
+    /// A collection of two one-table faces: the second, alone, is a font
+    /// whose table follows its directory.
+    #[test]
+    fn a_face_of_a_collection_stands_alone() {
+        let face = |tag: &[u8; 4], data_at: u32| {
+            let mut d = 0x0001_0000u32.to_be_bytes().to_vec();
+            d.extend_from_slice(&[0, 1, 0, 16, 0, 0, 0, 0]);
+            d.extend_from_slice(tag);
+            d.extend_from_slice(&[0; 4]);
+            d.extend_from_slice(&data_at.to_be_bytes());
+            d.extend_from_slice(&3u32.to_be_bytes());
+            d
+        };
+        let mut ttc = b"ttcf".to_vec();
+        ttc.extend_from_slice(&0x0001_0000u32.to_be_bytes());
+        ttc.extend_from_slice(&2u32.to_be_bytes());
+        ttc.extend_from_slice(&20u32.to_be_bytes());
+        ttc.extend_from_slice(&48u32.to_be_bytes());
+        ttc.extend(face(b"aaaa", 76));
+        ttc.extend(face(b"bbbb", 80));
+        ttc.extend_from_slice(b"AAA BBB ");
+        let one = collection_face(&ttc, 1).unwrap();
+        assert_eq!(&one[12..16], b"bbbb");
+        assert_eq!(u32::from_be_bytes(one[20..24].try_into().unwrap()), 28);
+        assert_eq!(&one[28..], b"BBB ");
+        assert_eq!(collection_face(&ttc, 2), None);
+        assert_eq!(collection_face(&one, 0), None);
     }
 }
