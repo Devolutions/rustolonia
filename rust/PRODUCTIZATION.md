@@ -337,7 +337,7 @@ not signing inputs. Missing explicitly requested signing inputs fail the build.
 The first release is **12.1.0**, backed by upstream Avalonia **12.1.3**.
 Keep all the crates (`rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
 `rustolonia-bindgen`, and the opt-in Rust core's `rustolonia-core`,
-`rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple` and `rustolonia-host`) and the native host at that version. Major/minor
+`rustolonia-nskia-sys`, `rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple` and `rustolonia-host`) and the native host at that version. Major/minor
 identify the Avalonia line; the patch starts at zero and counts Rustolonia
 releases independently, not upstream patches. The exact upstream revision
 remains recorded in `release-manifest.json` and the producer submodule.
@@ -362,7 +362,7 @@ for code-first apps; compiled AXAML/view-model apps still build their own host.
 Release tags and host assets must remain immutable after publication.
 
 Optionally, `rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
-`rustolonia-bindgen`, `rustolonia-core`, `rustolonia-theme`,
+`rustolonia-bindgen`, `rustolonia-nskia-sys`, `rustolonia-core`, `rustolonia-theme`,
 `rustolonia-theme-fluent`, `rustolonia-theme-simple` and `rustolonia-host` can be published
 to crates.io at the same version as the NativeAOT host tarballs attached to the
 GitHub release `v<version>`. `rustolonia` pins `rustolonia-sys = "=<version>"`,
@@ -381,7 +381,7 @@ host. Packaging is checked in CI with:
 
 ```bash
 cd rust
-cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen   -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia \
+cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia \
   --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' \
   --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 ```
@@ -740,8 +740,9 @@ a `build_run_id` whose run succeeded.
    `publish-crates` job requires approval in the `crates-io` environment and
    crates.io trusted publishing configured for every crate it publishes. It
    packages and publishes, in dependency order, `rustolonia-sys`,
-   `rustolonia-macros`, `rustolonia-bindgen`, `rustolonia-core`,
-   `rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple`,
+   `rustolonia-macros`, `rustolonia-bindgen`, `rustolonia-nskia-sys`,
+   `rustolonia-core`, `rustolonia-theme`, `rustolonia-theme-fluent`,
+   `rustolonia-theme-simple`,
    `rustolonia-host` and `rustolonia`. `rustolonia-apk` (installed from the
    tag) and `rustolonia-parity` are not published. A crate it cannot publish
    stops the job after the crates before it are already published, so
@@ -791,8 +792,9 @@ variable (see [Signing hook](#signing-hook)).
 
 crates.io accepts trusted publishing only for a crate that already exists,
 so the `publish-crates` job cannot publish a crate's first version. Publish
-the first release that contains a new crate (for example the theme crates,
-`rustolonia-theme`, `rustolonia-theme-fluent` and `rustolonia-theme-simple`)
+the first release that contains a new crate (for example `rustolonia-nskia-sys`,
+or the theme crates `rustolonia-theme`, `rustolonia-theme-fluent` and
+`rustolonia-theme-simple`)
 by hand:
 
 1. Dispatch the release with `publish_crates = false`.
@@ -801,7 +803,7 @@ by hand:
 
    ```powershell
    cd rust
-   cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
+   cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
    ```
 
 3. On crates.io, add the other maintainers as owners of each new crate,
