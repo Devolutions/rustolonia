@@ -64,9 +64,16 @@ jobs:
         run: ./nskia-patches/apply-nskia-patches.ps1 -NSkiaRoot avalonia-nskia
       - name: Generate the bindings
         working-directory: avalonia-nskia
+        # The generator runs in NSkia's Docker image, whose Launchpad and apt
+        # downloads fail now and then: retry, reusing the layers already made.
         run: |
           chmod +x ./build.sh
-          ./build.sh GenerateBindings
+          for attempt in 1 2 3; do
+            ./build.sh GenerateBindings && exit 0
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Generating the NSkia bindings failed (attempt $attempt of 3), retrying"
+            sleep $((30 * attempt))
+          done
       - name: Check the vendored Rust bindings
         shell: pwsh
         run: ./rust/sync-nskia.ps1 -Check
