@@ -480,6 +480,41 @@ since bindings are not projected.
 The Rust core reads `TextSearch.Text` the same way: an item's text is its
 `TextSearch.Text` when that is not empty, otherwise the text of its content.
 
+## Access keys
+
+Avalonia's templates show some string content and headers through a
+presenter with `RecognizesAccessKey`: `"_File"` shows `File`, underlines `F`
+while Alt is held, and Alt+F activates the control. Text from Rust crosses
+the ABI as a control, not a string, so for these properties the bindings
+send an `AccessText` (a `TextBlock` that does the same) instead of a plain
+`TextBlock`:
+
+| Property | Controls |
+| -------- | -------- |
+| `Content` | `Button`, `ToggleButton`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `HyperlinkButton`, `SplitButton`, `ToggleSplitButton`, `DropDownButton`, `Label`, `HeaderedContentControl`, `GroupBox` |
+| `Header` | `MenuItem`, `TabItem`, `HeaderedContentControl`, `GroupBox` |
+
+This covers `set_content`/`set_header` with a string, `set_content_text`/
+`set_header_text`, and the `content`/`header` builders with static or
+reactive text (`content("_Save")`, `content(signal)`, `header(move || ..)`).
+A control the application passes itself is sent as it is: pass an
+`AccessText` to get an access key elsewhere, or a `TextBlock` to show an
+underscore literally. Write `__` for a literal underscore in access text.
+Every other text content, item containers included, stays a `TextBlock`.
+
+```rust
+let save = Button::new()?;
+save.set_content("_Save")?; // shows "Save", Alt+S clicks it
+let file = MenuItem::el().header("_File"); // Alt+F opens it
+```
+
+Automation names follow: a menu item or label is named after its text
+without the `_` marker, and a `ComboBox` whose drop-down has not been opened
+reports the selected item's text as its value. On the .NET core this comes
+from `avalonia-patches/avalonia-automation-names.patch`, since Avalonia's
+peers for these controls only read string content. A button's name is its
+presented text as Avalonia reads it, marker included.
+
 ## Tabs and trees
 
 | Projected interface | Base | Members it declares |

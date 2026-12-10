@@ -50,3 +50,21 @@ The upstream width implementation redistributes available space among star
 columns when a limit is reached, instead of independently clamping each share.
 The upstream row peer also excludes hidden and raw content and respects
 explicit accessibility names. The upstream control tests cover both behaviors.
+
+## Automation names from control content
+
+`avalonia-automation-names.patch` names three automation peers after the first
+text their control content shows, as `ContentControlAutomationPeer` already
+does. A control's `ToString` is its type name, and these peers read only a
+string:
+
+- `ComboBoxAutomationPeer`'s unrealized selection, which is the combo box's
+  value until its drop-down has been opened, read `Content.ToString()`;
+- `MenuItemAutomationPeer` named a menu item only after a string header;
+- `LabelAutomationPeer` named a label only after string content.
+
+A control as content or header is how text crosses Rustolonia's ABI (a
+`TextBlock`, or an `AccessText` for access keys), and also what an application
+gets from XAML that wraps the text in a control. A shared internal
+`AutomationContentText` helper finds the text and removes the access key
+marker where the string path already did.

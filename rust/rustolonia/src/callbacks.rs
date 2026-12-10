@@ -5,7 +5,7 @@
 use crate::reactive::UiCallbackHandle;
 use crate::runtime::{report_ui_error, AsControl, IntoEventResult};
 use crate::{
-    Control, Error, NotificationType, PopupAnchor, PopupGravity,
+    AccessText, Control, Error, NotificationType, PopupAnchor, PopupGravity,
     PopupPositionerConstraintAdjustment, Rect, Result, Size, TextBlock, Variant, Vector,
 };
 use rustolonia_sys as sys;
@@ -16,6 +16,17 @@ use std::time::Duration;
 /// (`&icon`), owned `Option<Control>`, or bare `None` to clear content.
 pub trait IntoContent {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>>;
+
+    /// Content of a control whose template recognizes access keys (buttons,
+    /// labels, menu items, tab headers): text becomes an `AccessText`, so
+    /// `"_File"` shows `File` with `F` as its access key, as Avalonia's
+    /// presenters do with string content. Other content is unchanged.
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>>
+    where
+        Self: Sized,
+    {
+        self.into_content_control()
+    }
 }
 
 impl IntoContent for &str {
@@ -24,17 +35,31 @@ impl IntoContent for &str {
         tb.set_text(self)?;
         Ok(Some(tb.as_control()?))
     }
+
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
+        let text = AccessText::new()?;
+        text.set_text(self)?;
+        Ok(Some(text.as_control()?))
+    }
 }
 
 impl IntoContent for String {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
         self.as_str().into_content_control()
     }
+
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
+        self.as_str().into_access_key_content_control()
+    }
 }
 
 impl IntoContent for &String {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
         self.as_str().into_content_control()
+    }
+
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
+        self.as_str().into_access_key_content_control()
     }
 }
 

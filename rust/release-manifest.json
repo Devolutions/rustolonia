@@ -55,6 +55,10 @@
     {
       "path": "avalonia-patches/avalonia-netwasm-layout-loop.patch",
       "sha256": "39e9ccbab9c29552c02b8ade3c8dcb251edf80704abda0ac868bdaa2efb480a8"
+    },
+    {
+      "path": "avalonia-patches/avalonia-automation-names.patch",
+      "sha256": "19f0b74a625f0d1e8a786ff3842e9214f65e907d811ef69a85b9181aaa62d6ad"
     }
   ],
   "nskia": {

@@ -6,9 +6,9 @@ use crate::reactive::{
     ReactiveScope, Resource, ResourceState, Signal, TwoWay, UiCallbackHandle,
 };
 use crate::{
-    AppScope, AsControl, Border, Brush, CivilDate, CivilTime, Color, ContentControl, Control,
-    CornerRadius, DataTemplate, Decimal, Decorator, EventSubscription, GridLength, GridTrack,
-    GridTracks, ItemsControl, LinearGradientBrush, Paint, Panel, PixelPoint, Point,
+    AccessText, AppScope, AsControl, Border, Brush, CivilDate, CivilTime, Color, ContentControl,
+    Control, CornerRadius, DataTemplate, Decimal, Decorator, EventSubscription, GridLength,
+    GridTrack, GridTracks, ItemsControl, LinearGradientBrush, Paint, Panel, PixelPoint, Point,
     RadialGradientBrush, Rect, ResourceValue, Result, Size, StackPanel, StyledElement, TextBlock,
     ThemeVariant, Thickness, Upcast, Variant, Vector, Window,
 };
@@ -2402,12 +2402,10 @@ impl<T: Clone + 'static, K: Clone + Eq + 'static> ViewRegistry<T, K> {
 
     fn deferred(&self, model: Signal<T>) -> AnyEl {
         let registry = self.clone();
-        AnyEl {
-            build: Box::new(move |scope| {
-                on_scope_cleanup(move || model.dispose_value());
-                registry.create(model)?.build(scope)
-            }),
-        }
+        AnyEl::from_deferred(move |scope| {
+            on_scope_cleanup(move || model.dispose_value());
+            registry.create(model)?.build(scope)
+        })
     }
 }
 
@@ -2808,13 +2806,14 @@ pub fn theme_brush(
 
 /// A type-erased declarative element that materializes into a [`Control`].
 pub struct AnyEl {
-    build: Box<dyn FnOnce(&AppScope) -> Result<Control>>,
+    /// Builds the control; the flag asks text to recognize access keys.
+    build: Box<dyn FnOnce(&AppScope, bool) -> Result<Control>>,
 }
 
 impl AnyEl {
     pub fn new<T: AsControl + 'static>(el: El<T>) -> Self {
         Self {
-            build: Box::new(move |scope| {
+            build: Box::new(move |scope, _| {
                 let built = el.build(scope)?;
                 Ok(Control {
                     raw: built.as_control()?,
@@ -2825,7 +2824,7 @@ impl AnyEl {
 
     pub fn from_control<T: AsControl + 'static>(control: T) -> Self {
         Self {
-            build: Box::new(move |_| {
+            build: Box::new(move |_, _| {
                 Ok(Control {
                     raw: control.as_control()?,
                 })
@@ -2837,12 +2836,35 @@ impl AnyEl {
     /// an [`AppScope`] (preserving enclosing reactive scope & context).
     pub fn from_deferred(build: impl FnOnce(&AppScope) -> Result<Control> + 'static) -> Self {
         Self {
-            build: Box::new(build),
+            build: Box::new(move |scope, _| build(scope)),
+        }
+    }
+
+    /// Text, static or reactive: a [`TextBlock`], or an [`AccessText`] when
+    /// it becomes the content or header of a control whose template
+    /// recognizes access keys (`_File`), as Avalonia's presenters do with
+    /// string content.
+    pub fn text<M>(text: impl IntoProp<String, M> + 'static) -> Self {
+        Self {
+            build: Box::new(move |scope, access_key| {
+                let raw = if access_key {
+                    AccessText::el().text(text).build(scope)?.as_control()?
+                } else {
+                    TextBlock::el().text(text).build(scope)?.as_control()?
+                };
+                Ok(Control { raw })
+            }),
         }
     }
 
     pub fn build(self, scope: &AppScope) -> Result<Control> {
-        (self.build)(scope)
+        (self.build)(scope, false)
+    }
+
+    /// Builds content or a header: text recognizes access keys when
+    /// `access_key` is set. Other elements build as [`AnyEl::build`] does.
+    pub fn build_content(self, scope: &AppScope, access_key: bool) -> Result<Control> {
+        (self.build)(scope, access_key)
     }
 }
 
@@ -2854,32 +2876,31 @@ impl<T: AsControl + 'static> From<El<T>> for AnyEl {
 
 impl From<&str> for AnyEl {
     fn from(text: &str) -> Self {
-        let text = text.to_owned();
-        Self::new(TextBlock::el().text(text))
+        Self::text(text.to_owned())
     }
 }
 
 impl From<String> for AnyEl {
     fn from(text: String) -> Self {
-        Self::new(TextBlock::el().text(text))
+        Self::text(text)
     }
 }
 
 impl From<&String> for AnyEl {
     fn from(text: &String) -> Self {
-        Self::new(TextBlock::el().text(text.clone()))
+        Self::text(text.clone())
     }
 }
 
 impl From<Signal<String>> for AnyEl {
     fn from(signal: Signal<String>) -> Self {
-        Self::new(TextBlock::el().text(signal))
+        Self::text(signal)
     }
 }
 
 impl From<Memo<String>> for AnyEl {
     fn from(memo: Memo<String>) -> Self {
-        Self::new(TextBlock::el().text(memo))
+        Self::text(memo)
     }
 }
 
@@ -2904,13 +2925,13 @@ where
     V: IntoValue<String>,
 {
     fn into_child_el(self) -> AnyEl {
-        AnyEl::new(TextBlock::el().text(self))
+        AnyEl::text(self)
     }
 }
 
 impl IntoChildEl<markers::PathMarker> for PropertyPath<String> {
     fn into_child_el(self) -> AnyEl {
-        AnyEl::new(TextBlock::el().text(self))
+        AnyEl::text(self)
     }
 }
 
@@ -2947,13 +2968,13 @@ where
     V: IntoValue<String>,
 {
     fn into_content_el(self) -> Option<AnyEl> {
-        Some(AnyEl::new(TextBlock::el().text(self)))
+        Some(AnyEl::text(self))
     }
 }
 
 impl IntoContentEl<markers::PathMarker> for PropertyPath<String> {
     fn into_content_el(self) -> Option<AnyEl> {
-        Some(AnyEl::new(TextBlock::el().text(self)))
+        Some(AnyEl::text(self))
     }
 }
 

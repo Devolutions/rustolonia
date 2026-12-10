@@ -1040,6 +1040,23 @@ fn emit_type(
                     "        crate::callbacks::set_item_content(self, value)\n",
                 );
             }
+            if recognizes_access_key(&ty.name, &property.name)
+                && property.can_write
+                && property.kind == "ComInterface"
+                && property.interface_name.as_deref().map(simple_name) == Some("IAvnControl")
+            {
+                const PLAIN: &str = "let value = value.into_content_control()?;";
+                assert!(
+                    emitted.contains(PLAIN),
+                    "{}.{} setter no longer has the expected shape",
+                    ty.name,
+                    property.name
+                );
+                emitted = emitted.replace(
+                    PLAIN,
+                    "let value = value.into_access_key_content_control()?;",
+                );
+            }
             out.push_str(&emitted);
             if has_text_block
                 && property.can_write
@@ -1481,10 +1498,15 @@ fn emit_el_type(
                     ));
                     if safe == "Control" {
                         if property.is_nullable {
+                            let build = if recognizes_access_key(&ty.name, &property.name) {
+                                "el.build_content(scope, true)"
+                            } else {
+                                "el.build(scope)"
+                            };
                             out.push_str(&format!(
                                 "    pub fn {builder}<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {{\n\
                                  \x20       self.with_op(move |scope, control| {{\n\
-                                 \x20           let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;\n\
+                                 \x20           let built = value.into_content_el().map(|el| {build}).transpose()?;\n\
                                  \x20           control.set_{builder_raw}(built)\n\
                                  \x20       }})\n\
                                  \x20   }}\n"
@@ -2733,6 +2755,36 @@ fn element_interfaces(ir: &ProjectionIr) -> Vec<String> {
     names
 }
 
+/// Whether the Fluent and Simple themes present this property of this exact
+/// type with `RecognizesAccessKey`: string content there shows `_File` as
+/// `File` with `F` as its access key. Text set from Rust becomes an
+/// `AccessText` for these, a `TextBlock` everywhere else.
+fn recognizes_access_key(type_name: &str, property: &str) -> bool {
+    let type_name = interface_suffix(type_name);
+    match property {
+        "Content" => matches!(
+            type_name,
+            "Button"
+                | "ToggleButton"
+                | "CheckBox"
+                | "RadioButton"
+                | "ToggleSwitch"
+                | "HyperlinkButton"
+                | "SplitButton"
+                | "ToggleSplitButton"
+                | "DropDownButton"
+                | "Label"
+                | "HeaderedContentControl"
+                | "GroupBox"
+        ),
+        "Header" => matches!(
+            type_name,
+            "MenuItem" | "TabItem" | "HeaderedContentControl" | "GroupBox"
+        ),
+        _ => false,
+    }
+}
+
 fn is_control(ir: &ProjectionIr, ty: &ProjectedType) -> bool {
     lineage(ir, ty)
         .iter()
@@ -2832,6 +2884,83 @@ mod tests {
             assert!(!methods(control).contains(HOOK), "{control}");
         }
         assert!(generated.contains("pub struct TextSearch;"));
+    }
+
+    #[test]
+    fn access_key_content_and_headers_set_text_as_access_text() {
+        let ir: ProjectionIr =
+            serde_json::from_str(include_str!("../../projection.ir.json")).unwrap();
+        let generated = emit_safe_module(&ir);
+        let block = |header: &str| {
+            generated
+                .split(&format!("\n{header} {{"))
+                .nth(1)
+                .unwrap_or_else(|| panic!("{header}"))
+                .split("\n}\n")
+                .next()
+                .unwrap()
+                .to_string()
+        };
+        let setter = |block: &str, property: &str| {
+            block
+                .split(&format!("pub fn set_{property}("))
+                .nth(1)
+                .unwrap_or_else(|| panic!("set_{property}"))
+                .split("\n    }\n")
+                .next()
+                .unwrap()
+                .to_string()
+        };
+        const SETTER: &str = "value.into_access_key_content_control()?";
+        const BUILDER: &str = "el.build_content(scope, true)";
+        for (control, property) in [
+            ("Button", "content"),
+            ("CheckBox", "content"),
+            ("RadioButton", "content"),
+            ("ToggleButton", "content"),
+            ("ToggleSwitch", "content"),
+            ("HyperlinkButton", "content"),
+            ("SplitButton", "content"),
+            ("ToggleSplitButton", "content"),
+            ("DropDownButton", "content"),
+            ("Label", "content"),
+            ("GroupBox", "content"),
+            ("GroupBox", "header"),
+            ("HeaderedContentControl", "header"),
+            ("MenuItem", "header"),
+            ("TabItem", "header"),
+        ] {
+            let methods = block(&format!("impl {control}"));
+            assert!(
+                setter(&methods, property).contains(SETTER),
+                "{control}.{property}"
+            );
+            let builders = block(&format!("impl crate::view::El<{control}>"));
+            let builder = builders
+                .split(&format!("pub fn {property}<M>("))
+                .nth(1)
+                .unwrap_or_else(|| panic!("{control} {property} builder"))
+                .split("\n    }\n")
+                .next()
+                .unwrap()
+                .to_string();
+            assert!(builder.contains(BUILDER), "{control} {property} builder");
+        }
+        for (control, property) in [
+            ("ContentControl", "content"),
+            ("RepeatButton", "content"),
+            ("TabItem", "content"),
+            ("MenuItem", "icon"),
+            ("Expander", "header"),
+            ("ListBoxItem", "content"),
+            ("Border", "child"),
+        ] {
+            let methods = block(&format!("impl {control}"));
+            assert!(
+                !setter(&methods, property).contains(SETTER),
+                "{control}.{property}"
+            );
+        }
     }
 
     #[test]

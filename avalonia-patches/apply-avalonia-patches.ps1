@@ -54,6 +54,7 @@ $patches = @(
     'avalonia-browser-webgl-switch.patch'
     'avalonia-browser-thread-detection.patch'
     'avalonia-netwasm-layout-loop.patch'
+    'avalonia-automation-names.patch'
 )
 
 foreach ($patch in $patches) {

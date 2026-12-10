@@ -9438,7 +9438,7 @@ impl Button {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -10318,7 +10318,7 @@ impl crate::view::El<Button> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -21288,7 +21288,7 @@ impl CheckBox {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -22252,7 +22252,7 @@ impl crate::view::El<CheckBox> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -50804,7 +50804,7 @@ impl DropDownButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -51713,7 +51713,7 @@ impl crate::view::El<DropDownButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -60761,7 +60761,7 @@ impl GroupBox {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -60791,7 +60791,7 @@ impl GroupBox {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -61625,7 +61625,7 @@ impl crate::view::El<GroupBox> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -61649,7 +61649,7 @@ impl crate::view::El<GroupBox> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -62697,7 +62697,7 @@ impl HyperlinkButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -63617,7 +63617,7 @@ impl crate::view::El<HyperlinkButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -69375,7 +69375,7 @@ impl Label {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -70201,7 +70201,7 @@ impl crate::view::El<Label> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -83153,7 +83153,7 @@ impl MenuItem {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -84202,7 +84202,7 @@ impl crate::view::El<MenuItem> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -98502,7 +98502,7 @@ impl HeaderedContentControl {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -98532,7 +98532,7 @@ impl HeaderedContentControl {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -99337,7 +99337,7 @@ impl crate::view::El<HeaderedContentControl> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -99361,7 +99361,7 @@ impl crate::view::El<HeaderedContentControl> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -113260,7 +113260,7 @@ impl ToggleButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -114195,7 +114195,7 @@ impl crate::view::El<ToggleButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -118987,7 +118987,7 @@ impl RadioButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -119958,7 +119958,7 @@ impl crate::view::El<RadioButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -150772,7 +150772,7 @@ impl SplitButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -151636,7 +151636,7 @@ impl crate::view::El<SplitButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -158616,7 +158616,7 @@ impl TabItem {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -159500,7 +159500,7 @@ impl crate::view::El<TabItem> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -174516,7 +174516,7 @@ impl ToggleSplitButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -175431,7 +175431,7 @@ impl crate::view::El<ToggleSplitButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -176543,7 +176543,7 @@ impl ToggleSwitch {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -177533,7 +177533,7 @@ impl crate::view::El<ToggleSwitch> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }

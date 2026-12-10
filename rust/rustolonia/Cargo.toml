@@ -80,6 +80,10 @@ harness = false
 name = "combo_box_item_text"
 harness = false
 
+[[test]]
+name = "access_key_text"
+harness = false
+
 [dev-dependencies]
 avalonia-sample = { path = "../avalonia-sample" }
 
