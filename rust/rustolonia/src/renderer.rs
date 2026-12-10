@@ -1,31 +1,29 @@
-//! Choosing the renderer of the Rust core: an ordered list of [`Renderer`]s,
-//! the first available one drawing.
+//! Choosing the renderer: an ordered list of [`Renderer`]s, the first
+//! available one drawing.
 //!
-//! The Cargo features decide which renderers are built in: tiny-skia
-//! ([`Renderer::Software`]) always, and with `skia` Skia on the CPU and, in
-//! windows, on the GPU. At run time, [`App::with_renderers`] sets the list,
-//! and [`RENDERER_ENV_VAR`] (`RUSTOLONIA_RENDERER`) overrides it, so a
-//! tester can force a renderer without rebuilding. Without either, the core
-//! draws with the best renderer built in: `skia-gpu`, `skia-cpu`, then
-//! `software`.
+//! [`App::with_renderers`](crate::App::with_renderers) sets the list through the host ABI
+//! (`IAvnApplication::SetRenderers`), so both cores take it, and
+//! [`RENDERER_ENV_VAR`] (`RUSTOLONIA_RENDERER`) overrides it, so a tester
+//! can force a renderer without rebuilding. Without either, each core draws
+//! with the best renderer it has. A list that names no available renderer is
+//! an error, so a list without `software` fails rather than falls back.
 //!
-//! A window that cannot get an OpenGL context draws with the next CPU
-//! renderer of the list. A list that names no available renderer is an
-//! error, so a list without `software` fails rather than draws with
-//! tiny-skia.
-//!
-//! The .NET core draws with Avalonia's own renderer and does not take a
-//! list: [`App::with_renderers`] returns `E_NOTIMPL` there.
+//! - The Rust core: the Cargo features decide which renderers are built in,
+//!   tiny-skia ([`Renderer::Software`]) always, and with `skia` Skia on the
+//!   CPU and, in windows, on the GPU. A window that cannot get an OpenGL
+//!   context draws with the next CPU renderer of the list.
+//! - The .NET core always draws with Skia: `software` and `skia-cpu` select
+//!   Avalonia's software mode, and `skia-gpu` its GPU modes (ANGLE EGL then
+//!   WGL on Windows, GLX then EGL on X11, Metal then OpenGL on macOS). Its
+//!   browser, mobile and direct-display hosts return `E_NOTIMPL`.
 
-use crate::{App, Error, Result};
-#[cfg(not(feature = "rust-core"))]
-use rustolonia_sys as sys;
+use crate::{Error, Result};
 use std::fmt;
 
 /// The environment variable that orders the renderers: names separated by
 /// commas, such as `skia-gpu,software`. `skia` stands for
 /// `skia-gpu,skia-cpu`, and `auto` for the default order. It overrides
-/// [`App::with_renderers`].
+/// [`App::with_renderers`](crate::App::with_renderers).
 pub const RENDERER_ENV_VAR: &str = "RUSTOLONIA_RENDERER";
 
 /// A renderer of the Rust core, and whether it draws on the CPU or the GPU.
@@ -58,13 +56,15 @@ impl Renderer {
         matches!(self, Renderer::SkiaGpu)
     }
 
-    /// Whether this build can draw with it: the Rust core is compiled in,
-    /// and so is the renderer, for this target.
+    /// Whether this build can draw with it.
     pub fn is_available(self) -> bool {
         self.unavailable_reason().is_none()
     }
 
-    /// Why this build cannot draw with it, or `None` when it can.
+    /// Why this build cannot draw with it, or `None` when it can. On the
+    /// Rust core: when the renderer is not compiled in for this target. On
+    /// the .NET core: when its host for this target takes no renderer list,
+    /// or (the static Linux musl host) has no GPU mode.
     pub fn unavailable_reason(self) -> Option<String> {
         #[cfg(feature = "rust-core")]
         {
@@ -72,7 +72,14 @@ impl Renderer {
         }
         #[cfg(not(feature = "rust-core"))]
         {
-            Some("the .NET core draws with Avalonia's own renderer".into())
+            let desktop = cfg!(any(windows, target_os = "macos", target_os = "linux"));
+            if !desktop || cfg!(feature = "linux-drm") {
+                Some("this .NET host takes no renderer list".into())
+            } else if self.is_gpu() && cfg!(target_env = "musl") {
+                Some("the static Linux musl host draws on the CPU only".into())
+            } else {
+                None
+            }
         }
     }
 
@@ -133,27 +140,13 @@ impl std::str::FromStr for Renderer {
     }
 }
 
-impl App {
-    /// Orders the renderers the Rust core draws with, before the
-    /// application starts: the first available one draws, and a window
-    /// without an OpenGL context draws with the next CPU one.
-    /// [`RENDERER_ENV_VAR`], if set, overrides this list.
-    ///
-    /// Fails when the list is empty, names no renderer this build can use,
-    /// or something has already drawn. The .NET core returns `E_NOTIMPL`.
-    pub fn with_renderers(self, renderers: &[Renderer]) -> Result<Self> {
-        #[cfg(feature = "rust-core")]
-        {
-            let list: Vec<_> = renderers.iter().map(|r| r.to_core()).collect();
-            rustolonia_host::renderer::set_renderers(&list).map_err(Error::InvalidValue)?;
-            Ok(self)
-        }
-        #[cfg(not(feature = "rust-core"))]
-        {
-            let _ = renderers;
-            Err(sys::Error(sys::E_NOTIMPL).into())
-        }
-    }
+/// The list as `IAvnApplication::SetRenderers` takes it.
+pub(crate) fn list_text(renderers: &[Renderer]) -> String {
+    renderers
+        .iter()
+        .map(|r| r.name())
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 #[cfg(test)]
@@ -178,10 +171,17 @@ mod tests {
     }
 
     #[test]
-    fn software_is_available_on_the_rust_core_only() {
+    fn software_is_available_on_desktops() {
+        if cfg!(any(windows, target_os = "macos", target_os = "linux")) {
+            assert!(Renderer::Software.is_available());
+        }
+    }
+
+    #[test]
+    fn lists_cross_the_abi_by_name() {
         assert_eq!(
-            Renderer::Software.is_available(),
-            cfg!(feature = "rust-core")
+            list_text(&[Renderer::SkiaGpu, Renderer::Software]),
+            "skia-gpu,software"
         );
     }
 

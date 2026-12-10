@@ -926,6 +926,7 @@ fn application(member: &'static str, args: &mut [Arg]) -> i32 {
             }
             "start_offscreen" => crate::offscreen::start(args[0].ptr()),
             "create_offscreen_view" => crate::offscreen::create(args),
+            "set_renderers" => set_renderers(args[0].str_ptr()),
             "create_pixel_surface" => {
                 crate::pixel::create(args[0].ptr(), args[1].ptr() as *mut *mut c_void)
             }
@@ -1282,5 +1283,28 @@ fn dump_tree(ui: &rustolonia_core::Ui, n: NodeId, depth: usize, out: &mut String
     }
     for c in ui.children(n).to_vec() {
         dump_tree(ui, c, depth + 1, out);
+    }
+}
+
+/// `IAvnApplication::SetRenderers`: the core's renderer list, before
+/// anything draws. `E_INVALIDARG` for an unknown name or a list with no
+/// available renderer; `E_FAIL` once the list is fixed.
+fn set_renderers(list: *const u16) -> i32 {
+    use rustolonia_core::renderer;
+    if list.is_null() {
+        return E_POINTER;
+    }
+    // SAFETY: a NUL-terminated UTF-16 string from the caller.
+    let list = unsafe { read_str(list) }.unwrap_or_default();
+    if renderer::is_fixed() {
+        crate::set_last_error("the renderers must be set before anything draws");
+        return E_FAIL;
+    }
+    match renderer::parse_list(&list).and_then(|l| renderer::set_renderers(&l)) {
+        Ok(()) => S_OK,
+        Err(e) => {
+            crate::set_last_error(&e);
+            E_INVALIDARG
+        }
     }
 }

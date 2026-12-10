@@ -474,4 +474,18 @@ public partial interface IAvnApplication
     /// </summary>
     [PreserveSig]
     int CreateOffscreenView(IAvnControl? content, int width, int height, double scale, out IAvnOffscreenView? view);
+
+    // Renderers.
+
+    /// <summary>
+    /// Orders the renderers, before Avalonia initialization: names separated by
+    /// commas, in order of preference (<c>software</c>, <c>skia-cpu</c>,
+    /// <c>skia-gpu</c>; <c>skia</c> for <c>skia-gpu,skia-cpu</c>; <c>auto</c> for
+    /// the default), as <c>RUSTOLONIA_RENDERER</c> takes them, which overrides
+    /// this list. The first available renderer draws. Returns
+    /// <c>E_INVALIDARG</c> for an unknown name or a list with no renderer
+    /// available, and <c>E_NOTIMPL</c> on hosts that take no list.
+    /// </summary>
+    [PreserveSig]
+    int SetRenderers(string? renderers);
 }

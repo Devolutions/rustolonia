@@ -190,6 +190,12 @@ pub fn set_renderers(list: &[Renderer]) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the list is fixed: something has drawn or [`renderers`] was
+/// called, so [`set_renderers`] fails.
+pub fn is_fixed() -> bool {
+    SELECTION.get().is_some()
+}
+
 fn none_available(list: &[Renderer]) -> String {
     let reasons: Vec<String> = list
         .iter()

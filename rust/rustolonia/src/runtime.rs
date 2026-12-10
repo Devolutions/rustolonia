@@ -1625,6 +1625,23 @@ impl App {
         Ok(self)
     }
 
+    /// Orders the renderers, before the application starts: the first
+    /// available one draws (see [`Renderer`](crate::Renderer)).
+    /// [`RENDERER_ENV_VAR`](crate::RENDERER_ENV_VAR), if set, overrides this
+    /// list.
+    ///
+    /// Fails when the list is empty or names no renderer this build can use
+    /// (`E_INVALIDARG`), or is set after the application started. Hosts that
+    /// take no list return `E_NOTIMPL`.
+    pub fn with_renderers(self, renderers: &[crate::Renderer]) -> Result<Self> {
+        if renderers.is_empty() {
+            return Err(Error::InvalidValue("the renderer list is empty".into()));
+        }
+        self.application
+            .set_renderers(&crate::renderer::list_text(renderers))?;
+        Ok(self)
+    }
+
     /// Starts with no startup arguments at all.
     pub fn without_startup_arguments(mut self) -> Self {
         self.startup_arguments = Some(Vec::new());

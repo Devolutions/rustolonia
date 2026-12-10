@@ -986,7 +986,8 @@ The core draws with the first available renderer of an ordered list:
   `skia-gpu,software`. `skia` stands for `skia-gpu,skia-cpu`, and `auto`
   for the default list. `tiny-skia` is also `software`.
 - Otherwise the list the application set with `App::with_renderers`
-  (`rustolonia::Renderer`), or `renderer::set_renderers` in the core.
+  (`rustolonia::Renderer`), which reaches the host through
+  `IAvnApplication::SetRenderers`, or `renderer::set_renderers` in the core.
 - Otherwise `skia-gpu,skia-cpu,software`: the best renderer built in.
 
 The list is fixed when the application starts (or the first frame is
@@ -1004,8 +1005,19 @@ start. So `RUSTOLONIA_RENDERER=skia` fails where Skia is not built in, where
 `renderer::active()`) reports the renderer of the last frame, and
 `Renderer::unavailable_reason()` why one is not built in.
 
-The .NET core draws with Avalonia's own Skia renderer; on it,
-`App::with_renderers` returns `E_NOTIMPL`.
+The .NET core takes the same list, through the same ABI member and
+variable, and maps it to Avalonia's rendering modes. Avalonia always draws
+with Skia, so `software` and `skia-cpu` both select its software mode:
+
+| Host | `skia-gpu` | `software`, `skia-cpu` |
+| --- | --- | --- |
+| Windows | `AngleEgl`, then `Wgl` | `Software` |
+| X11 | `Glx`, then `Egl` (none on the static musl host) | `Software` |
+| macOS | `Metal`, then `OpenGl` | `Software` |
+
+Without a list, Avalonia's defaults stay. The browser, iOS, Android and
+direct-display (DRM) hosts take no list: `SetRenderers` returns
+`E_NOTIMPL`, and `Renderer::unavailable_reason` says so.
 
 ### Linking libnskia
 

@@ -124,8 +124,9 @@ extended `IAvnPixelSurfaceHandler::OnKey` signature (`PhysicalKey` and
 application theme slots (`GetTheme` and `SetTheme` on `IAvnApplication`),
 and bit 3 (`HOST_CAPABILITY_OFFSCREEN`) advertises the offscreen slots
 (`StartOffscreen` and `CreateOffscreenView` on `IAvnApplication`, which hand
-out `IAvnOffscreenView`).
-New bindings require all four bits before publishing host
+out `IAvnOffscreenView`), and bit 4 (`HOST_CAPABILITY_RENDERERS`) advertises
+the renderer list slot (`SetRenderers` on `IAvnApplication`).
+New bindings require all five bits before publishing host
 exports or accessing application vtables, including on platforms where
 individual slots return `E_NOTIMPL`. An older host with the same header
 fingerprint but without those slots is rejected with

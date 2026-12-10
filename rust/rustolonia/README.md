@@ -127,7 +127,8 @@ and `Core::available()` lists only the compiled core.
 `rust-core`. `skia` builds in the Skia renderers next to tiny-skia: Skia on
 the CPU, and in windows on the GPU through OpenGL. `Renderer` and
 `App::with_renderers`, or the `RUSTOLONIA_RENDERER` list, choose which one
-draws (see
+draws; the .NET core takes the same list and maps it to Avalonia's rendering
+modes (see
 [PLATFORMS.md](../PLATFORMS.md#rust-core-renderers-tiny-skia-and-skia)).
 `wgpu-present` presents frames drawn on the CPU through wgpu.
 
