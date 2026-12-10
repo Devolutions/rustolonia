@@ -52,13 +52,16 @@ dev-host-path = ["rustolonia-sys/dev-host-path"]
 linux-drm = ["dotnet-core", "rustolonia-sys/linux-drm"]
 # See rustolonia-sys: link the .NET core statically instead of loading it.
 static-host = ["dotnet-core", "rustolonia-sys/static-host"]
-# With `rust-core`: present frames through the GPU (wgpu) instead of a CPU blit.
-gpu = ["rust-core", "rustolonia-host/gpu"]
-# With `rust-core`: render with Skia (NSkia's libnskia, linked statically;
-# Windows needs `+crt-static`) instead of tiny-skia, on the targets it is built for.
-nskia = ["rust-core", "rustolonia-host/nskia"]
-# As `nskia`, drawing windows on the GPU through OpenGL.
-nskia-gpu = ["rust-core", "rustolonia-host/nskia-gpu"]
+# With `rust-core`: present frames drawn on the CPU through the GPU (wgpu)
+# instead of a CPU blit. It does not change which renderer draws them.
+wgpu-present = ["rust-core", "rustolonia-host/wgpu-present"]
+# The earlier name of `wgpu-present`.
+gpu = ["wgpu-present"]
+# With `rust-core`: the Skia renderers (NSkia's libnskia, linked statically;
+# Windows needs `+crt-static`), on the CPU and in windows on the GPU, on the
+# targets libnskia is built for. Without it the Rust core draws with
+# tiny-skia. `Renderer` and `RUSTOLONIA_RENDERER` choose at run time.
+skia = ["rust-core", "rustolonia-host/skia"]
 
 [dependencies]
 rustolonia-macros = { version = "=12.2.3", path = "../rustolonia-macros" }

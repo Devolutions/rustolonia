@@ -4,10 +4,10 @@
 //! [`render`](crate::render) walks the visual tree and describes each shape
 //! with backend-neutral values ([`Fill`], [`StrokeStyle`], [`ClipRef`]); a
 //! canvas turns them into pixels. [`PixmapCanvas`] draws with tiny-skia on
-//! the CPU. With the `nskia` feature, `crate::skia` draws the same calls
+//! the CPU. With the `skia` feature, `crate::skia` draws the same calls
 //! with Skia, on the CPU into the same pixmaps or on the GPU into a window.
 //! [`backend`] says which one [`render_window`](crate::render::render_window)
-//! uses for pixmaps.
+//! uses for pixmaps; [`crate::renderer`] chooses.
 
 use crate::geom::Rect;
 use crate::shadow::{blur_alpha, blur_sigma};
@@ -316,105 +316,64 @@ pub trait Canvas {
 
 // ----- backend selection ----------------------------------------------------
 
-/// A renderer implementation.
+/// The canvas that draws pixmaps. Which one the process uses follows its
+/// list of renderers ([`crate::renderer`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Backend {
-    /// tiny-skia on the CPU.
+    /// tiny-skia.
     Software,
-    /// Skia through NSkia (feature `nskia`): on the GPU in windows where a
-    /// GPU context is available, on the CPU otherwise.
+    /// Skia through NSkia (feature `skia`).
     Skia,
 }
 
-impl Backend {
-    /// Parses `RUSTOLONIA_RENDERER` spellings: `software`, `cpu`,
-    /// `tiny-skia`; `skia`, `nskia`, `gpu`.
-    pub fn parse(s: &str) -> Option<Backend> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "software" | "cpu" | "tiny-skia" | "tinyskia" => Some(Backend::Software),
-            "skia" | "nskia" | "gpu" => Some(Backend::Skia),
-            _ => None,
-        }
-    }
-}
-
 thread_local! {
-    static BACKEND: std::cell::Cell<Option<Backend>> = const { std::cell::Cell::new(None) };
+    static OVERRIDE: std::cell::Cell<Option<Backend>> = const { std::cell::Cell::new(None) };
 }
 
-/// Whether the Skia backend can be used: built with the `nskia` feature for
-/// a target with a static libnskia, which matches these bindings.
-pub fn skia_available() -> bool {
-    #[cfg(rustolonia_nskia)]
-    {
-        crate::skia::available()
-    }
-    #[cfg(not(rustolonia_nskia))]
-    {
-        false
-    }
-}
-
-/// The backend this thread renders with. The first call reads
-/// `RUSTOLONIA_RENDERER`; without it, Skia is used whenever
-/// [`skia_available`]. A request for Skia where it is not available falls
-/// back to software rendering.
+/// The canvas this thread draws pixmaps with: the one [`with_backend`] set,
+/// otherwise the first CPU renderer of the process's list.
 pub fn backend() -> Backend {
-    BACKEND.with(|b| {
-        if let Some(v) = b.get() {
-            return v;
-        }
-        let requested = std::env::var("RUSTOLONIA_RENDERER")
-            .ok()
-            .and_then(|v| Backend::parse(&v));
-        let v = match requested {
-            Some(Backend::Software) => Backend::Software,
-            _ if skia_available() => Backend::Skia,
-            _ => Backend::Software,
-        };
-        b.set(Some(v));
-        v
-    })
+    OVERRIDE
+        .with(|o| o.get())
+        .unwrap_or_else(crate::renderer::cpu_backend)
 }
 
-/// Selects the backend of this thread. Fails, keeping the current one, when
-/// Skia is asked for but not available.
-pub fn set_backend(backend: Backend) -> Result<(), String> {
-    if backend == Backend::Skia && !skia_available() {
-        return Err(skia_unavailable_reason());
-    }
-    BACKEND.with(|b| b.set(Some(backend)));
-    Ok(())
-}
-
-/// Why [`skia_available`] is false.
-pub fn skia_unavailable_reason() -> String {
-    #[cfg(rustolonia_nskia)]
-    {
-        crate::skia::load_error().unwrap_or_default()
-    }
-    #[cfg(not(rustolonia_nskia))]
-    {
-        if cfg!(feature = "nskia") {
-            "this target has no static libnskia".into()
-        } else {
-            "built without the nskia feature".into()
+/// Runs `f` with this thread's pixmaps drawn by `backend`, whatever the
+/// process's list says: for comparing renderers (tests, tools). Fails
+/// without running `f` when `backend` is not available.
+pub fn with_backend<R>(backend: Backend, f: impl FnOnce() -> R) -> Result<R, String> {
+    if backend == Backend::Skia {
+        if let Some(reason) = crate::renderer::Renderer::SkiaCpu.unavailable_reason() {
+            return Err(reason);
         }
     }
+    struct Restore(Option<Backend>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            OVERRIDE.with(|o| o.set(self.0));
+        }
+    }
+    let _restore = Restore(OVERRIDE.with(|o| o.replace(Some(backend))));
+    Ok(f())
 }
 
 /// Runs `f` with a canvas of the current [`backend`] that draws into
 /// `pixmap`.
 pub fn with_pixmap_canvas<R>(pixmap: &mut Pixmap, f: impl FnOnce(&mut dyn Canvas) -> R) -> R {
-    #[cfg(rustolonia_nskia)]
+    use crate::renderer::{drew_with, Renderer};
+    #[cfg(rustolonia_skia)]
     let pixmap = if backend() == Backend::Skia {
         match crate::skia::SkiaCanvas::raster(pixmap) {
-            Ok(mut c) => return f(&mut c),
+            Ok(mut c) => {
+                drew_with(Renderer::SkiaCpu);
+                return f(&mut c);
+            }
             Err(pixmap) => pixmap,
         }
     } else {
         pixmap
     };
+    drew_with(Renderer::Software);
     f(&mut PixmapCanvas::new(pixmap))
 }
 

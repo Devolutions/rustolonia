@@ -1,13 +1,14 @@
-//! The renderers: tiny-skia always, Skia with the `nskia` feature where a
+//! The renderers: tiny-skia always, Skia with the `skia` feature where a
 //! static libnskia is linked. Both draw the same view to nearly the same
 //! pixels.
 //!
-//! Set `RUSTOLONIA_REQUIRE_SKIA=1` to fail, rather than skip, the Skia
-//! comparisons when Skia is not available (`NSKIA_NATIVE_DIR` names a local
-//! static libnskia).
+//! Set `RUSTOLONIA_RENDERER=skia` (a list without `software`) to fail,
+//! rather than skip, the Skia comparisons when Skia is not available
+//! (`NSKIA_NATIVE_DIR` names a local static libnskia).
 
 use rustolonia_core::canvas::{self, Backend};
 use rustolonia_core::geom::Size;
+use rustolonia_core::renderer::{self, Renderer};
 use rustolonia_core::tree::{flush_effects, with_ui, NodeId};
 use rustolonia_core::xaml::{self, NoHooks, XamlContext};
 use rustolonia_core::{anim, controls, layout, render};
@@ -77,27 +78,31 @@ fn load(body: &str) -> NodeId {
 }
 
 fn draw(window: NodeId, backend: Backend) -> Pixmap {
-    canvas::set_backend(backend).unwrap();
-    for _ in 0..4 {
-        flush_effects();
-        with_ui(|ui| {
-            anim::tick(ui);
-            controls::reconcile(ui);
-            layout::update_layout(ui, window, Size::new(W as f64, H as f64));
-        });
-    }
-    let mut pixmap = Pixmap::new(W, H).unwrap();
-    with_ui(|ui| render::render_window(ui, window, &mut pixmap, 1.0, false));
-    pixmap
+    canvas::with_backend(backend, || {
+        for _ in 0..4 {
+            flush_effects();
+            with_ui(|ui| {
+                anim::tick(ui);
+                controls::reconcile(ui);
+                layout::update_layout(ui, window, Size::new(W as f64, H as f64));
+            });
+        }
+        let mut pixmap = Pixmap::new(W, H).unwrap();
+        with_ui(|ui| render::render_window(ui, window, &mut pixmap, 1.0, false));
+        pixmap
+    })
+    .unwrap()
 }
 
-/// Whether the Skia comparisons can run; panics when they must.
+/// Whether the Skia comparisons can run; panics when they must: the list
+/// of renderers has no `software` to fall back to, or names no available
+/// renderer.
 fn skia() -> bool {
-    if canvas::skia_available() {
+    let Some(reason) = Renderer::SkiaCpu.unavailable_reason() else {
         return true;
-    }
-    let reason = canvas::skia_unavailable_reason();
-    if std::env::var_os("RUSTOLONIA_REQUIRE_SKIA").is_some_and(|v| v != "0") {
+    };
+    let required = renderer::renderers().map_or(true, |l| !l.contains(&Renderer::Software));
+    if required {
         panic!("Skia is required but not available: {reason}");
     }
     eprintln!("skipping the Skia comparison: {reason}");
@@ -122,31 +127,45 @@ fn differing(a: &Pixmap, b: &Pixmap, tolerance: u8) -> f64 {
 }
 
 #[test]
-fn backends_parse_from_the_environment_spellings() {
-    assert_eq!(Backend::parse("software"), Some(Backend::Software));
-    assert_eq!(Backend::parse(" CPU "), Some(Backend::Software));
-    assert_eq!(Backend::parse("tiny-skia"), Some(Backend::Software));
-    assert_eq!(Backend::parse("skia"), Some(Backend::Skia));
-    assert_eq!(Backend::parse("nskia"), Some(Backend::Skia));
-    assert_eq!(Backend::parse("gpu"), Some(Backend::Skia));
-    assert_eq!(Backend::parse("vulkan"), None);
+fn the_list_draws_pixmaps_with_its_first_cpu_renderer() {
+    let Ok(list) = renderer::renderers() else {
+        return;
+    };
+    let cpu = list
+        .iter()
+        .find(|r| !r.is_gpu())
+        .or(list.first())
+        .copied()
+        .unwrap();
+    let expected = if cpu == Renderer::Software {
+        Backend::Software
+    } else {
+        Backend::Skia
+    };
+    assert_eq!(canvas::backend(), expected, "{list:?}");
+    for r in list {
+        assert!(r.is_available(), "{r} is listed but unavailable");
+    }
 }
 
 #[test]
 fn skia_is_refused_where_it_is_not_available() {
-    canvas::set_backend(Backend::Software).unwrap();
-    if canvas::skia_available() {
-        canvas::set_backend(Backend::Skia).unwrap();
-        assert_eq!(canvas::backend(), Backend::Skia);
+    let outside = canvas::backend();
+    let skia = canvas::with_backend(Backend::Skia, canvas::backend);
+    if Renderer::SkiaCpu.is_available() {
+        assert_eq!(skia, Ok(Backend::Skia));
     } else {
-        let err = canvas::set_backend(Backend::Skia).unwrap_err();
-        assert!(!err.is_empty());
-        assert_eq!(
-            canvas::backend(),
-            Backend::Software,
-            "keeps the current one"
-        );
+        assert!(!skia.unwrap_err().is_empty());
     }
+    assert_eq!(
+        canvas::with_backend(Backend::Software, canvas::backend),
+        Ok(Backend::Software)
+    );
+    assert_eq!(
+        canvas::backend(),
+        outside,
+        "the override ends with the call"
+    );
 }
 
 #[test]
@@ -234,7 +253,6 @@ fn both_draw_fonts_at_the_same_weight() {
             ));
             let tiny = draw(window, Backend::Software);
             let skia = draw(window, Backend::Skia);
-            canvas::set_backend(Backend::Software).unwrap();
             let name = family.split(',').next().unwrap().replace(' ', "");
             save(&format!("weight-{name}-{weight}-tiny.png"), &tiny);
             save(&format!("weight-{name}-{weight}-skia.png"), &skia);

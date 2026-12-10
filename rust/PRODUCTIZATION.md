@@ -494,7 +494,7 @@ need this build toolchain.
 
 #### Static libnskia for the Rust core's Skia renderer
 
-The Rust core's `nskia` feature links NSkia's `libnskia` statically, with the
+The Rust core's `skia` feature links NSkia's `libnskia` statically, with the
 Skia libraries merged into it ([PLATFORMS.md](PLATFORMS.md#linking-libnskia)).
 It is built from the `avalonia-nskia` submodule, pinned like `avalonia-src`:
 `rust/release-manifest.json` records the commit (`nskia.pin`, equal to the

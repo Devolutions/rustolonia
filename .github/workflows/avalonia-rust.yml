@@ -187,8 +187,8 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: rust
         run: |
-          cargo check --locked -p rustolonia-core --features nskia-gpu --all-targets
-          cargo test --locked -p rustolonia-core --features nskia --test renderers
+          cargo check --locked -p rustolonia-core --features skia --all-targets
+          cargo test --locked -p rustolonia-core --features skia --test renderers
 
       - uses: actions/download-artifact@v4
         if: needs.nskia.outputs.exists != 'true'
@@ -212,12 +212,12 @@ jobs:
           $rid = if ($IsWindows) { 'win-x64' } elseif ($IsLinux) { 'linux-x64' } else { 'osx-arm64' }
           "NSKIA_NATIVE_DIR=$(Join-Path $dest $rid)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      # Linked statically: the Windows library uses the static C runtime.
+      # Linked statically: the Windows library uses the static C runtime. A
+      # list of renderers without `software` fails rather than falls back.
       - name: Test the Rust core's renderers with Skia (static libnskia)
         shell: pwsh
         working-directory: rust
         env:
-          RUSTOLONIA_REQUIRE_SKIA: '1'
           RUSTOLONIA_RENDERER: skia
         run: |
           if ($IsWindows) {
@@ -226,9 +226,9 @@ jobs:
           }
           $runs = @(
             @('test', '--locked', '-p', 'rustolonia-nskia-sys'),
-            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'nskia-gpu', '--lib', 'skia::'),
-            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'nskia-gpu', '--test', 'renderers', '--test', 'offscreen'),
-            @('build', '--locked', '-p', 'rustolonia-core', '--features', 'nskia-gpu', '--example', 'skia_window')
+            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'skia', '--lib', 'skia::'),
+            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'skia', '--test', 'renderers', '--test', 'offscreen'),
+            @('build', '--locked', '-p', 'rustolonia-core', '--features', 'skia', '--example', 'skia_window')
           )
           foreach ($run in $runs) {
             Write-Host "> cargo $($run -join ' ')"

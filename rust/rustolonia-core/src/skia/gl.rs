@@ -1,13 +1,13 @@
-//! Skia on the GPU (feature `nskia-gpu`): a window's frames drawn with
+//! Skia on the GPU (renderer `skia-gpu`): a window's frames drawn with
 //! Ganesh into its OpenGL default framebuffer, through WGL on Windows, CGL
 //! on macOS and EGL elsewhere.
 //!
-//! The platform makes a [`GlSurface`] for each window when the Skia backend
-//! is selected; any failure (no GL driver, a lost context) makes it fall back
-//! to the CPU path, which still draws with Skia into a pixmap.
+//! The platform makes a [`GlSurface`] for each window when the list of
+//! renderers puts `skia-gpu` first; any failure (no GL driver, a lost
+//! context) makes that window draw with the next CPU renderer of the list.
 
-use super::{available, ImageCache, Ref, SkiaCanvas};
-use crate::canvas::{backend, Backend, Canvas};
+use super::{ImageCache, Ref, SkiaCanvas};
+use crate::canvas::Canvas;
 use glutin::config::{Config, ConfigTemplateBuilder, GlConfig};
 use glutin::context::{
     ContextAttributesBuilder, NotCurrentGlContext, PossiblyCurrentContext, PossiblyCurrentGlContext,
@@ -27,12 +27,10 @@ use winit::window::Window;
 /// `GL_RGBA8`, the format of the default framebuffer.
 const GL_RGBA8: u32 = 0x8058;
 
-/// Whether windows should draw with Skia on the GPU: the Skia backend is
-/// selected, libnskia loaded, and `RUSTOLONIA_SKIA_GPU` is not `0`.
+/// Whether windows should draw with Skia on the GPU: `skia-gpu` comes
+/// first in the list of renderers ([`crate::renderer`]).
 pub fn enabled() -> bool {
-    backend() == Backend::Skia
-        && available()
-        && std::env::var("RUSTOLONIA_SKIA_GPU").map_or(true, |v| v.trim() != "0")
+    crate::renderer::windows_use_gpu()
 }
 
 thread_local! {
@@ -255,6 +253,7 @@ impl GlSurface {
         let shown = flushed.get() && self.surface.swap_buffers(&self.context).is_ok();
         if shown {
             FRAMES.with(|f| f.set(f.get() + 1));
+            crate::renderer::drew_with(crate::renderer::Renderer::SkiaGpu);
             IMAGES.with(|i| i.set((self.images.len(), self.images.made())));
         }
         shown

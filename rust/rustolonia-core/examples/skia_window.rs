@@ -1,11 +1,12 @@
 //! Opens a window drawn with Skia on the GPU, where libnskia is linked and OpenGL is
-//! available (with the CPU renderers otherwise):
-//! `cargo run -p rustolonia-core --features nskia-gpu --example skia_window [seconds [window.axaml]]`.
+//! available (with the next renderer of the list otherwise):
+//! `cargo run -p rustolonia-core --features skia --example skia_window [seconds [window.axaml]]`.
+//! `RUSTOLONIA_RENDERER` picks the renderers, such as `skia-cpu` or `software`.
 //!
 //! With a duration it closes itself and reports how the frames were drawn.
 
-use rustolonia_core::canvas;
 use rustolonia_core::platform;
+use rustolonia_core::renderer::{self, Renderer};
 use rustolonia_core::tree::with_ui;
 use rustolonia_core::xaml::{self, NoHooks, XamlContext};
 use std::rc::Rc;
@@ -59,9 +60,15 @@ fn main() {
         None => WINDOW.to_string(),
     };
     rustolonia_theme_fluent::register();
-    println!("renderer: {:?}", canvas::backend());
-    if !canvas::skia_available() {
-        println!("Skia unavailable: {}", canvas::skia_unavailable_reason());
+    match renderer::renderers() {
+        Ok(list) => {
+            let names: Vec<&str> = list.iter().map(|r| r.name()).collect();
+            println!("renderers: {}", names.join(", "));
+        }
+        Err(e) => println!("renderers: {e}"),
+    }
+    if let Some(reason) = Renderer::SkiaGpu.unavailable_reason() {
+        println!("skia-gpu unavailable: {reason}");
     }
     let code = platform::run(Box::new(move || {
         let window = with_ui(|ui| {
@@ -73,7 +80,7 @@ fn main() {
             return;
         };
         // Read back a frame shown through the GPU, then report and close.
-        #[cfg(rustolonia_nskia_gpu)]
+        #[cfg(rustolonia_skia_gpu)]
         platform::set_timer(
             Duration::from_secs_f64(s / 2.0),
             Box::new(|| {
@@ -85,7 +92,7 @@ fn main() {
         platform::set_timer(
             Duration::from_secs_f64(s),
             Box::new(|| {
-                #[cfg(rustolonia_nskia_gpu)]
+                #[cfg(rustolonia_skia_gpu)]
                 {
                     use rustolonia_core::skia::gl;
                     let renderer = gl::renderer().unwrap_or_else(|| "none".into());
@@ -101,6 +108,8 @@ fn main() {
                         }
                     }
                 }
+                let active = renderer::active().map_or("none", |r| r.name());
+                println!("last frame drawn with: {active}");
                 platform::shutdown(0);
             }),
         );

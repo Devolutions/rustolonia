@@ -147,7 +147,7 @@ jobs:
         working-directory: rust
         env:
           NSKIA_NATIVE_DIR: ${{ github.workspace }}/out/incoming/native-nskia-${{ matrix.rid }}
-          RUSTOLONIA_REQUIRE_SKIA: '1'
+          RUSTOLONIA_RENDERER: skia
         run: |
           rustup show
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

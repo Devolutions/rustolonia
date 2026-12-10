@@ -959,26 +959,60 @@ with `--no-default-features --features rust-core` draw the same tree.
 ## Rust core renderers: tiny-skia and Skia
 
 The Rust core draws with [tiny-skia](https://github.com/linebender/tiny-skia)
-on the CPU. With the `nskia` feature it can also draw with Skia, through the C
+on the CPU. With the `skia` feature it can also draw with Skia, through the C
 ABI of NSkia's `libnskia` (Avalonia.NSkia),
 which Avalonia's own Skia renderer is built on. Both renderers implement
 `canvas::Canvas`; `render` describes each frame to whichever is selected.
 
-| Feature | Renderer | Windows | Offscreen views and pixmaps |
-| --- | --- | --- | --- |
-| none | tiny-skia | CPU, presented with softbuffer (or wgpu with `gpu`) | CPU |
-| `nskia` | Skia where a static `libnskia` is linked, else tiny-skia | Skia on the CPU, presented as above | Skia on the CPU |
-| `nskia-gpu` | as `nskia` | Skia on the GPU through OpenGL (WGL, CGL, EGL) | Skia on the CPU |
+The features decide which renderers are built in; a list chosen at run time
+decides which one draws. The names are the same in both places:
 
-The `rustolonia` and `rustolonia-host` crates forward both features; like
-`gpu`, they select the Rust core.
+| Renderer | Draws | Built in |
+| --- | --- | --- |
+| `software` | tiny-skia on the CPU | always |
+| `skia-cpu` | Skia on the CPU | feature `skia`, on the targets with a static `libnskia` |
+| `skia-gpu` | Skia on the GPU through OpenGL (WGL, CGL, EGL), in windows | feature `skia` with `windowing`, on Windows, macOS and Linux glibc |
+
+The `rustolonia` and `rustolonia-host` crates forward `skia`; in `rustolonia`
+it selects the Rust core. `wgpu-present` (formerly `gpu`) is separate: it
+presents frames drawn on the CPU through a wgpu swapchain instead of
+softbuffer, and does not change which renderer draws them.
+
+### Choosing a renderer at run time
+
+The core draws with the first available renderer of an ordered list:
+
+- `RUSTOLONIA_RENDERER`, if set: names separated by commas, such as
+  `skia-gpu,software`. `skia` stands for `skia-gpu,skia-cpu`, and `auto`
+  for the default list. `tiny-skia` is also `software`.
+- Otherwise the list the application set with `App::with_renderers`
+  (`rustolonia::Renderer`), or `renderer::set_renderers` in the core.
+- Otherwise `skia-gpu,skia-cpu,software`: the best renderer built in.
+
+The list is fixed when the application starts (or the first frame is
+drawn). Renderers that are not built in are skipped, and the first one
+skipped is logged. A window draws with the first entry; when that is
+`skia-gpu` and the window gets no OpenGL context, or loses it, the window
+draws with the next CPU entry from then on, and the core logs why.
+Offscreen views, pixmaps, and transparent and popup windows (presented as
+layered windows) draw with the first CPU entry, or with Skia on the CPU when
+the list has only `skia-gpu`.
+
+A list with no available renderer is an error: the application does not
+start. So `RUSTOLONIA_RENDERER=skia` fails where Skia is not built in, where
+`skia,software` falls back to tiny-skia. `Renderer::active()` (in the core,
+`renderer::active()`) reports the renderer of the last frame, and
+`Renderer::unavailable_reason()` why one is not built in.
+
+The .NET core draws with Avalonia's own Skia renderer; on it,
+`App::with_renderers` returns `E_NOTIMPL`.
 
 ### Linking libnskia
 
 `libnskia` is linked statically into the application, with the Skia libraries
 merged into it, so nothing ships beside the executable. Rustolonia builds it
 for these targets; on every other target (Linux musl, iOS, Android, browser)
-the `nskia` features compile to tiny-skia alone:
+the `skia` feature compiles to tiny-skia alone:
 
 | RID | Target | Links besides libnskia |
 | --- | --- | --- |
@@ -1011,20 +1045,8 @@ picks a renderer:
 A version whose release ships no libnskia (a version in development) builds
 with a warning and renders with tiny-skia.
 
-| Variable | Effect |
-| --- | --- |
-| `RUSTOLONIA_RENDERER` | `skia` (also `nskia`, `gpu`) or `software` (also `cpu`, `tiny-skia`). Without it, Skia is used whenever it is available. |
-| `RUSTOLONIA_SKIA_GPU` | `0` keeps Skia on the CPU in windows. |
-
-`canvas::backend`, `canvas::set_backend` and `canvas::skia_available` select
-and report the renderer from code; `set_backend(Backend::Skia)` fails when
-Skia is unavailable and keeps the current renderer.
-
-Every failure falls back without ending the application. If the linked
-`libnskia` does not match the bindings, the core uses tiny-skia. If a window
-has no OpenGL context, or loses it, that window uses Skia on the CPU from then
-on, and the core prints why. Transparent windows and popup windows are always
-drawn on the CPU, because they are presented as layered windows.
+If the linked `libnskia` does not match the bindings, the Skia renderers are
+not available, and the list moves on to the next entry.
 
 The renderers draw the same shapes, colours and clips; anti-aliasing, blur
 and glyph rasterization differ slightly. Skia draws rotated and skewed text
@@ -1034,17 +1056,18 @@ chose. A GPU window keeps the textures of the images it draws, uploading
 each image once rather than every frame, and drops a texture once its image
 is no longer used.
 
-`tests/renderers.rs` renders the same view with both and compares them; set
-`RUSTOLONIA_REQUIRE_SKIA=1` to fail, rather than skip, when Skia is not
-available. The `skia_window` example opens a window on the GPU and reads a
-frame back:
+`tests/renderers.rs` renders the same view with both and compares them
+(`canvas::with_backend` draws one thread's pixmaps with a given canvas); set
+`RUSTOLONIA_RENDERER=skia` to fail, rather than skip, when Skia is not
+available. The `skia_window` example opens a window on the GPU, reads a frame
+back and reports the renderer that drew it:
 
 ```powershell
 pwsh ./rust/static-deps/nskia/build-nskia.ps1 -Rid win-x64 -Generate
 $env:NSKIA_NATIVE_DIR = "$PWD\rust\target\nskia\win-x64"
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
-cargo test -p rustolonia-core --features nskia --test renderers
-cargo run -p rustolonia-core --features nskia-gpu --example skia_window -- 3
+cargo test -p rustolonia-core --features skia --test renderers
+cargo run -p rustolonia-core --features skia --example skia_window -- 3
 ```
 
 `-Generate` runs NSkia's binding generator, which needs Linux (on Windows, use

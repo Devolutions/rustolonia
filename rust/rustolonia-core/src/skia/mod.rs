@@ -29,7 +29,7 @@ use std::rc::{Rc, Weak};
 use std::sync::OnceLock;
 use tiny_skia::{FillRule, Path, PathSegment, Pixmap, PixmapPaint, Transform};
 
-#[cfg(rustolonia_nskia_gpu)]
+#[cfg(rustolonia_skia_gpu)]
 pub mod gl;
 
 static LOADED: OnceLock<Result<(), String>> = OnceLock::new();
