@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia-host"
-version = "12.2.3"
+version = "12.2.4"
 edition = "2021"
 license = "MIT"
 description = "In-process Rust implementation of the Rustolonia host ABI, built on rustolonia-core"
@@ -12,11 +12,11 @@ build = "build.rs"
 include = ["/src/**", "/build.rs", "/hand-abi.h", "/tools/**"]
 
 [dependencies]
-rustolonia-core = { version = "=12.2.3", path = "../rustolonia-core" }
-rustolonia-theme = { version = "=12.2.3", path = "../rustolonia-theme" }
-rustolonia-theme-fluent = { version = "=12.2.3", path = "../rustolonia-theme-fluent" }
-rustolonia-theme-simple = { version = "=12.2.3", path = "../rustolonia-theme-simple" }
-rustolonia-sys = { version = "=12.2.3", path = "../rustolonia-sys", default-features = false, features = ["in-process-host"] }
+rustolonia-core = { version = "=12.2.4", path = "../rustolonia-core" }
+rustolonia-theme = { version = "=12.2.4", path = "../rustolonia-theme" }
+rustolonia-theme-fluent = { version = "=12.2.4", path = "../rustolonia-theme-fluent" }
+rustolonia-theme-simple = { version = "=12.2.4", path = "../rustolonia-theme-simple" }
+rustolonia-sys = { version = "=12.2.4", path = "../rustolonia-sys", default-features = false, features = ["in-process-host"] }
 serde_json = "1"
 tiny-skia = "0.11"
 

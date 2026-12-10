@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia-theme"
-version = "12.2.3"
+version = "12.2.4"
 edition = "2021"
 license = "MIT"
 description = "Theming for rustolonia-core: themes built from XAML resource dictionaries, control themes and styles, and the system accent palette"
@@ -11,7 +11,7 @@ categories = ["gui"]
 
 [dependencies]
 # The application chooses the core's features (`windowing` or offscreen only).
-rustolonia-core = { version = "=12.2.3", path = "../rustolonia-core", default-features = false }
+rustolonia-core = { version = "=12.2.4", path = "../rustolonia-core", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_System_Registry"] }

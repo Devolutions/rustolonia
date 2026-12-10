@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia-theme-simple"
-version = "12.2.3"
+version = "12.2.4"
 edition = "2021"
 license = "MIT"
 description = "Avalonia's Simple theme for rustolonia-core, loaded from Avalonia's own XAML"
@@ -11,5 +11,5 @@ categories = ["gui"]
 
 [dependencies]
 # The application chooses the core's features (`windowing` or offscreen only).
-rustolonia-core = { version = "=12.2.3", path = "../rustolonia-core", default-features = false }
-rustolonia-theme = { version = "=12.2.3", path = "../rustolonia-theme" }
+rustolonia-core = { version = "=12.2.4", path = "../rustolonia-core", default-features = false }
+rustolonia-theme = { version = "=12.2.4", path = "../rustolonia-theme" }

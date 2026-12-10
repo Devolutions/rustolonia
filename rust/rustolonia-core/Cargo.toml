@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia-core"
-version = "12.2.3"
+version = "12.2.4"
 edition = "2021"
 license = "MIT"
 description = "Pure-Rust Avalonia core: object model, styling, layout, rendering, input and AXAML loading"
@@ -22,7 +22,7 @@ wgpu = { version = "26", optional = true }
 pollster = { version = "0.4", optional = true }
 # Skia through NSkia, with the static libnskia of the release linked in
 # (Windows, Linux glibc and macOS; other targets render with tiny-skia).
-rustolonia-nskia-sys = { version = "=12.2.3", path = "../rustolonia-nskia-sys", default-features = false, features = ["core", "ganesh"], optional = true }
+rustolonia-nskia-sys = { version = "=12.2.4", path = "../rustolonia-nskia-sys", default-features = false, features = ["core", "ganesh"], optional = true }
 
 # Windowing through winit everywhere but the browser (Emscripten), which
 # has its own platform module.
