@@ -2,3 +2,9 @@
 # (rustolonia-nskia-<version>-<rid>.tar.gz), written by
 # `prepare-release.ps1 -Checksums` when the release is pinned. build.rs
 # downloads and verifies the archive of the target from this list.
+8496bba7ecd899e28a1305119b298ebec6a869ebdcadecb37dacc69737ecc7c5  rustolonia-nskia-12.2.4-linux-arm64.tar.gz
+f8ad3aa02143a80237ae5a059908b6d3465abc0961fe0fd0e012f863cd2bd999  rustolonia-nskia-12.2.4-linux-x64.tar.gz
+dd18c090be78f38102b078cfcac9e059df5f5e0ecdcc42232f13646dffcd98d5  rustolonia-nskia-12.2.4-osx-arm64.tar.gz
+be24c808403aafe8ca5f9b99643d7aefe0d223c0ab0b4123abd117d649755304  rustolonia-nskia-12.2.4-osx-x64.tar.gz
+70b0db9b69099c6d57983e418e0bbf34b8412b0b940b500f461a50303479810c  rustolonia-nskia-12.2.4-win-arm64.tar.gz
+191bc076c6d43d77fa164efe5b4b7aa03a54845280d1c2359c608aa0559ef807  rustolonia-nskia-12.2.4-win-x64.tar.gz
