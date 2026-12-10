@@ -73,3 +73,10 @@ tiny-skia = "0.11"
 # cycle, which cargo allows; the version is left out so that publishing
 # drops it.
 rustolonia-theme-fluent = { path = "../rustolonia-theme-fluent" }
+
+# The `skia` feature's dependencies go unused where Skia is compiled out:
+# rustolonia-nskia-sys without a static libnskia, glutin without windows.
+# Naming them in the source to quiet this lint would link them, and the MSVC
+# linker can then pull in calls to a libnskia that is not there.
+[lints.cargo]
+unused_dependencies = "allow"

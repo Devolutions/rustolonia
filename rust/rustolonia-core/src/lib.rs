@@ -69,20 +69,6 @@ pub mod shadow;
 #[cfg(rustolonia_skia)]
 pub mod skia;
 
-// The `skia` feature's dependencies, unused where the target has no static
-// libnskia (or, for glutin, without windows).
-#[cfg(all(
-    feature = "skia",
-    not(rustolonia_skia_gpu),
-    any(
-        windows,
-        target_os = "macos",
-        all(target_os = "linux", target_env = "gnu")
-    )
-))]
-use glutin as _;
-#[cfg(all(feature = "skia", not(rustolonia_skia)))]
-use rustolonia_nskia_sys as _;
 pub mod style;
 pub mod template;
 pub mod text;
