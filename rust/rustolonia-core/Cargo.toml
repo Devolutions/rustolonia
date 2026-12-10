@@ -20,6 +20,9 @@ web-time = "1"
 accesskit = "0.21"
 wgpu = { version = "26", optional = true }
 pollster = { version = "0.4", optional = true }
+# Skia through NSkia, with the static libnskia of the release linked in
+# (Windows, Linux glibc and macOS; other targets render with tiny-skia).
+rustolonia-nskia-sys = { version = "=12.2.3", path = "../rustolonia-nskia-sys", default-features = false, features = ["core", "ganesh"], optional = true }
 
 # Windowing through winit everywhere but the browser (Emscripten), which
 # has its own platform module.
@@ -28,14 +31,27 @@ winit = { version = "0.30", optional = true }
 softbuffer = { version = "0.4", optional = true }
 accesskit_winit = { version = "0.29", optional = true }
 
+# OpenGL contexts for Skia on the GPU, on the targets with a static libnskia.
+[target.'cfg(any(windows, target_os = "macos", all(target_os = "linux", target_env = "gnu")))'.dependencies]
+glutin = { version = "0.32", optional = true }
+
 [features]
 default = ["windowing"]
 # Windows, popups, tray icons and the system clipboard through winit and the
 # OS. Without it the core has no event loop of its own: an embedder renders
 # views in memory with the `offscreen` module and feeds them input.
 windowing = ["dep:winit", "dep:softbuffer", "dep:accesskit_winit", "dep:arboard", "dep:tray-icon", "dep:windows-sys"]
-# Present frames through a wgpu swapchain instead of a CPU blit.
-gpu = ["windowing", "dep:wgpu", "dep:pollster"]
+# Present frames drawn on the CPU through a wgpu swapchain instead of a CPU
+# blit. It does not change which renderer draws them.
+wgpu-present = ["windowing", "dep:wgpu", "dep:pollster"]
+# The earlier name of `wgpu-present`.
+gpu = ["wgpu-present"]
+# The Skia renderers (NSkia, linked statically): `skia-cpu`, and with
+# `windowing` `skia-gpu`, drawing windows through OpenGL (WGL, CGL or EGL).
+# On Windows this needs Rust's static C runtime (`-C target-feature=+crt-static`).
+# Targets without a static libnskia (Linux musl, iOS, Android, the browser)
+# draw with tiny-skia. See the `renderer` module for choosing at run time.
+skia = ["dep:rustolonia-nskia-sys", "dep:glutin"]
 
 # The system clipboard on desktops; other targets keep an in-process one.
 [target.'cfg(not(any(target_os = "android", target_os = "ios", target_family = "wasm")))'.dependencies]
@@ -57,3 +73,10 @@ tiny-skia = "0.11"
 # cycle, which cargo allows; the version is left out so that publishing
 # drops it.
 rustolonia-theme-fluent = { path = "../rustolonia-theme-fluent" }
+
+# The `skia` feature's dependencies go unused where Skia is compiled out:
+# rustolonia-nskia-sys without a static libnskia, glutin without windows.
+# Naming them in the source to quiet this lint would link them, and the MSVC
+# linker can then pull in calls to a libnskia that is not there.
+[lints.cargo]
+unused_dependencies = "allow"

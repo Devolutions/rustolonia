@@ -49,6 +49,9 @@ public partial class AvnApplication
 #if AVN_HOST_OSX
         builder.With(CreateMacOSPlatformOptions());
 #endif
+#if AVN_HOST_WIN32 || AVN_HOST_X11 || AVN_HOST_OSX
+        builder = ApplyRenderers(builder);
+#endif
         return builder;
     }
 #endif

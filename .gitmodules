@@ -1,3 +1,6 @@
 [submodule "avalonia-src"]
 	path = avalonia-src
 	url = https://github.com/AvaloniaUI/Avalonia.git
+[submodule "avalonia-nskia"]
+	path = avalonia-nskia
+	url = https://github.com/AvaloniaUI/Avalonia.NSkia.git

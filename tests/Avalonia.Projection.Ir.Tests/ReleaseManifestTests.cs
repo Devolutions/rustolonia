@@ -46,17 +46,41 @@ public class ReleaseManifestTests
         Assert.Equal(Git(root, "rev-parse", "--verify", ":avalonia-src"), producerPin);
         Assert.Equal(producerPin, Git(Path.Combine(root, "avalonia-src"), "rev-parse", "--verify", "HEAD"));
 
-        var patches = element.GetProperty("patches").EnumerateArray().ToArray();
+        AssertPatches(root, element.GetProperty("patches"), "avalonia-patches/");
+
+        // NSkia (the Rust core's Skia renderer) is pinned the same way: the
+        // avalonia-nskia gitlink, plus the patches applied on top of it.
+        var nskia = element.GetProperty("nskia");
+        var nskiaPin = nskia.GetProperty("pin").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(nskiaPin));
+        Assert.Equal(Git(root, "rev-parse", "--verify", ":avalonia-nskia"), nskiaPin);
+        Assert.Equal(nskiaPin, Git(Path.Combine(root, "avalonia-nskia"), "rev-parse", "--verify", "HEAD"));
+        Assert.Equal("https://github.com/AvaloniaUI/Avalonia.NSkia", nskia.GetProperty("remote").GetString());
+        AssertPatches(root, nskia.GetProperty("patches"), "nskia-patches/");
+    }
+
+    private static void AssertPatches(string root, JsonElement list, string directory)
+    {
+        var patches = list.EnumerateArray().ToArray();
         Assert.NotEmpty(patches);
         foreach (var patch in patches)
         {
             var relativePath = patch.GetProperty("path").GetString()!;
+            Assert.StartsWith(directory, relativePath);
             var patchPath = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(patchPath), $"Release manifest references a missing patch file: {relativePath}");
             var actualHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(patchPath))).ToLowerInvariant();
             Assert.Equal(
                 patch.GetProperty("sha256").GetString(),
                 actualHash);
+        }
+
+        // Every patch in the directory is listed: one left out would not be applied.
+        var listed = patches.Select(p => p.GetProperty("path").GetString()).ToHashSet();
+        foreach (var file in Directory.GetFiles(Path.Combine(root, directory.TrimEnd('/')), "*.patch"))
+        {
+            var relativePath = directory + Path.GetFileName(file);
+            Assert.True(listed.Contains(relativePath), $"{relativePath} is not listed in rust/release-manifest.json");
         }
     }
 

@@ -337,7 +337,7 @@ not signing inputs. Missing explicitly requested signing inputs fail the build.
 The first release is **12.1.0**, backed by upstream Avalonia **12.1.3**.
 Keep all the crates (`rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
 `rustolonia-bindgen`, and the opt-in Rust core's `rustolonia-core`,
-`rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple` and `rustolonia-host`) and the native host at that version. Major/minor
+`rustolonia-nskia-sys`, `rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple` and `rustolonia-host`) and the native host at that version. Major/minor
 identify the Avalonia line; the patch starts at zero and counts Rustolonia
 releases independently, not upstream patches. The exact upstream revision
 remains recorded in `release-manifest.json` and the producer submodule.
@@ -362,7 +362,7 @@ for code-first apps; compiled AXAML/view-model apps still build their own host.
 Release tags and host assets must remain immutable after publication.
 
 Optionally, `rustolonia`, `rustolonia-macros`, `rustolonia-sys`,
-`rustolonia-bindgen`, `rustolonia-core`, `rustolonia-theme`,
+`rustolonia-bindgen`, `rustolonia-nskia-sys`, `rustolonia-core`, `rustolonia-theme`,
 `rustolonia-theme-fluent`, `rustolonia-theme-simple` and `rustolonia-host` can be published
 to crates.io at the same version as the NativeAOT host tarballs attached to the
 GitHub release `v<version>`. `rustolonia` pins `rustolonia-sys = "=<version>"`,
@@ -370,8 +370,11 @@ GitHub release `v<version>`. `rustolonia` pins `rustolonia-sys = "=<version>"`,
 `rustolonia-host = "=<version>"`, which pins `rustolonia-core` and the theme
 crates, and `rustolonia-sys` embeds
 `host-checksums.txt` (the SHA-256 of every RID tarball), so a published crate
-can only ever load the host it was released with. `avalonia-sample` stays
-`publish = false`.
+can only ever load the host it was released with. Likewise
+`rustolonia-nskia-sys` embeds `nskia-checksums.txt`, the SHA-256 of the static
+libnskia archives of the same release (see
+[Static libnskia](#static-libnskia-for-the-rust-cores-skia-renderer)).
+`avalonia-sample` stays `publish = false`.
 
 Each crate has an explicit `include` allow-list (sources, `build.rs`,
 `build_support/`, the ABI header, `host-checksums.txt`, README, LICENSE).
@@ -381,7 +384,7 @@ host. Packaging is checked in CI with:
 
 ```bash
 cd rust
-cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen   -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia \
+cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia \
   --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' \
   --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 ```
@@ -488,6 +491,35 @@ for X11 and DRM. Release CI performs this source build before packaging; an
 incompatible or missing graphics directory fails rather than falling back to
 newer-glibc prebuilt archives. Consumers of the finished prebuilt host do not
 need this build toolchain.
+
+#### Static libnskia for the Rust core's Skia renderer
+
+The Rust core's `skia` feature links NSkia's `libnskia` statically, with the
+Skia libraries merged into it ([PLATFORMS.md](PLATFORMS.md#linking-libnskia)).
+It is built from the `avalonia-nskia` submodule, pinned like `avalonia-src`:
+`rust/release-manifest.json` records the commit (`nskia.pin`, equal to the
+gitlink) and the hashes of `nskia-patches/`, which add the Rust bindings
+generator and the static library build. `ReleaseManifestTests` checks both,
+and `nskia-patches/apply-nskia-patches.ps1 -Check` that the patches apply.
+
+`.github/workflows/build-nskia.yml` builds the `nskia` static-deps component
+for win-x64, win-arm64, linux-x64, linux-arm64, osx-x64 and osx-arm64, the
+RIDs of the static SkiaSharp component. It generates the bindings once on
+Linux (and checks that they reproduce `rust/rustolonia-nskia-sys` with
+`sync-nskia.ps1 -Check`), builds each RID with
+`rust/static-deps/nskia/build-nskia.ps1` (Linux in NSkia's Ubuntu 20.04
+image, so glibc 2.31; Windows with clang-cl and `/MT`; macOS 11), links it into
+the binding crate's tests, and bundles the six into an immutable
+`native-nskia-<hash>` release keyed on the pin, the patches and the recipe.
+**Avalonia Rust** calls it on every pull request (it builds only when that key
+changes) and tests the Rust core's renderers with the library on Windows,
+Linux and macOS; a push to `master` stores the component.
+
+Each release ships `rustolonia-nskia-<version>-<rid>.tar.gz`, packaged by
+`rust/package-nskia.ps1` from the component, and `prepare-release.ps1
+-Checksums` pins their hashes in `rust/rustolonia-nskia-sys/nskia-checksums.txt`
+next to `host-checksums.txt`. To move to a newer Avalonia.NSkia, follow
+[nskia-patches/README.md](../nskia-patches/README.md#maintenance).
 
 #### Fully static Linux musl assets
 
@@ -648,8 +680,8 @@ to the publish phase.
 
 1. `pwsh rust/prepare-release.ps1 -Version X.Y.Z` sets the version of every
    crate, the exact pins between them, `release-manifest.json`, and
-   `build/SharedVersion.props`, clears `host-checksums.txt`, and refreshes
-   `Cargo.lock`. Merge that change to `master` through a pull request.
+   `build/SharedVersion.props`, clears `host-checksums.txt` and
+   `nskia-checksums.txt`, and refreshes `Cargo.lock`. Merge that change to `master` through a pull request.
 2. Dispatch **Release** from `master`:
 
    ```powershell
@@ -663,7 +695,8 @@ to the publish phase.
    `prepare-release.ps1 -Checksums -SumsFile <SHA256SUMS> -CommitAndTag -SourceRevision <build commit>`.
    That makes one commit, "Pin rustolonia X.Y.Z release host checksums",
    whose parent is the build commit and which changes only
-   `host-checksums.txt`, plus the annotated tag `vX.Y.Z` on it. Both are
+   `host-checksums.txt` and `nskia-checksums.txt`, plus the annotated tag
+   `vX.Y.Z` on it. Both are
    pushed with one atomic, non-forced `git push --atomic`. If `master` moved
    or the tag appeared in the meantime, nothing is pushed. The `publish` and
    `publish-crates` jobs then run unchanged against that tag, as in steps 4
@@ -715,7 +748,8 @@ a `build_run_id` whose run succeeded.
 3. Download the staged artifact from that run.
    `pwsh rust/prepare-release.ps1 -Checksums -SumsFile <SHA256SUMS>`
    writes the default tarball hashes into
-   `host-checksums.txt`. Commit only this file to `master`, then push the
+   `host-checksums.txt` and the libnskia hashes into `nskia-checksums.txt`.
+   Commit only these files to `master`, then push the
    final consumer tag `vX.Y.Z` on that commit. Adding `-CommitAndTag`
    (optionally with `-SourceRevision <build commit>`) makes the commit and
    tag locally, with the same checks `phase = all` uses. NativeAOT output is
@@ -740,8 +774,9 @@ a `build_run_id` whose run succeeded.
    `publish-crates` job requires approval in the `crates-io` environment and
    crates.io trusted publishing configured for every crate it publishes. It
    packages and publishes, in dependency order, `rustolonia-sys`,
-   `rustolonia-macros`, `rustolonia-bindgen`, `rustolonia-core`,
-   `rustolonia-theme`, `rustolonia-theme-fluent`, `rustolonia-theme-simple`,
+   `rustolonia-macros`, `rustolonia-bindgen`, `rustolonia-nskia-sys`,
+   `rustolonia-core`, `rustolonia-theme`, `rustolonia-theme-fluent`,
+   `rustolonia-theme-simple`,
    `rustolonia-host` and `rustolonia`. `rustolonia-apk` (installed from the
    tag) and `rustolonia-parity` are not published. A crate it cannot publish
    stops the job after the crates before it are already published, so
@@ -758,7 +793,7 @@ gh workflow run release.yml --ref master -f phase=build -f version=12.1.2 -f pub
 gh run download RUN_ID --name rustolonia-release-12.1.2 --dir release-assets
 # In an up-to-date master checkout:
 pwsh ./rust/prepare-release.ps1 -Checksums -SumsFile release-assets/SHA256SUMS
-git add rust/rustolonia-sys/host-checksums.txt
+git add rust/rustolonia-sys/host-checksums.txt rust/rustolonia-nskia-sys/nskia-checksums.txt
 git commit -m "Pin rustolonia 12.1.2 release host checksums"
 git tag -a v12.1.2 -m "rustolonia 12.1.2"
 git push origin master v12.1.2
@@ -791,8 +826,9 @@ variable (see [Signing hook](#signing-hook)).
 
 crates.io accepts trusted publishing only for a crate that already exists,
 so the `publish-crates` job cannot publish a crate's first version. Publish
-the first release that contains a new crate (for example the theme crates,
-`rustolonia-theme`, `rustolonia-theme-fluent` and `rustolonia-theme-simple`)
+the first release that contains a new crate (for example `rustolonia-nskia-sys`,
+or the theme crates `rustolonia-theme`, `rustolonia-theme-fluent` and
+`rustolonia-theme-simple`)
 by hand:
 
 1. Dispatch the release with `publish_crates = false`.
@@ -801,7 +837,7 @@ by hand:
 
    ```powershell
    cd rust
-   cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
+   cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
    ```
 
 3. On crates.io, add the other maintainers as owners of each new crate,

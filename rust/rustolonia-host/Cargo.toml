@@ -26,5 +26,10 @@ tiny-skia = "0.11"
 rfd = "0.15"
 
 [features]
-# Present frames through a wgpu swapchain (see rustolonia-core).
-gpu = ["rustolonia-core/gpu"]
+# Present frames drawn on the CPU through a wgpu swapchain (see rustolonia-core).
+wgpu-present = ["rustolonia-core/wgpu-present"]
+# The earlier name of `wgpu-present`.
+gpu = ["wgpu-present"]
+# The Skia renderers, on the CPU and on the GPU, linking the static libnskia
+# where there is one (see rustolonia-core).
+skia = ["rustolonia-core/skia"]

@@ -57,6 +57,20 @@
       "sha256": "39e9ccbab9c29552c02b8ade3c8dcb251edf80704abda0ac868bdaa2efb480a8"
     }
   ],
+  "nskia": {
+    "pin": "ddfdb54442cae99b36fc61447f21d58a9cd81ffe",
+    "remote": "https://github.com/AvaloniaUI/Avalonia.NSkia",
+    "patches": [
+      {
+        "path": "nskia-patches/nskia-rust-bindings.patch",
+        "sha256": "b8702ab8d5966dc806fd39250fe7d12ad9f421b71291980f4f821e0458091309"
+      },
+      {
+        "path": "nskia-patches/nskia-static-library.patch",
+        "sha256": "b8fe9f69c471f2ee3f67c403876a4c863f704c0d4f33eabd6aa83bd2ad4e6ddc"
+      }
+    ]
+  },
   "schemas": {
     "projectionIr": 18,
     "viewModelIr": 5,

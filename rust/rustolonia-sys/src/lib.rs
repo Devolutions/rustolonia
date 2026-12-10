@@ -145,10 +145,14 @@ pub const HOST_CAPABILITY_THEMES: u32 = 1 << 2;
 /// `IAvnApplication::StartOffscreen` and `CreateOffscreenView`, which return
 /// `E_NOTIMPL` where offscreen views are not served.
 pub const HOST_CAPABILITY_OFFSCREEN: u32 = 1 << 3;
+/// `IAvnApplication::SetRenderers`, which returns `E_NOTIMPL` on hosts that
+/// take no renderer list.
+pub const HOST_CAPABILITY_RENDERERS: u32 = 1 << 4;
 pub const HOST_REQUIRED_CAPABILITIES: u32 = HOST_CAPABILITY_MACOS_BACKGROUND_LAUNCH
     | HOST_CAPABILITY_I18N_AND_INPUT
     | HOST_CAPABILITY_THEMES
-    | HOST_CAPABILITY_OFFSCREEN;
+    | HOST_CAPABILITY_OFFSCREEN
+    | HOST_CAPABILITY_RENDERERS;
 
 /// Directory where `build.rs` staged the host, when the `dev-host-path`
 /// feature is enabled and a host was staged. Only meaningful on the build

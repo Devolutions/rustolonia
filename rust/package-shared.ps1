@@ -293,14 +293,24 @@ function Get-DefaultConsumerRid {
 }
 
 function Assert-ConsumerSource {
-    param([string]$ProducerRoot, [string]$RustoloniaRoot)
+    # -Source nskia checks the avalonia-nskia checkout against the nskia pin
+    # and patches of release-manifest.json instead of the Avalonia producer.
+    param([string]$ProducerRoot, [string]$RustoloniaRoot, [ValidateSet('producer', 'nskia')][string]$Source = 'producer')
 
     $release = Get-Content -LiteralPath (Join-Path $RustoloniaRoot 'rust' 'release-manifest.json') -Raw | ConvertFrom-Json
-    $revision = & git -C $ProducerRoot rev-parse HEAD
-    if ($LASTEXITCODE -ne 0 -or $revision -ne $release.producerPin) {
-        throw "Producer revision must be $($release.producerPin); found '$revision'. Initialize the pinned producer before building."
+    if ($Source -eq 'nskia') {
+        $pin = $release.nskia.pin
+        $patches = $release.nskia.patches
     }
-    foreach ($patch in $release.patches) {
+    else {
+        $pin = $release.producerPin
+        $patches = $release.patches
+    }
+    $revision = & git -C $ProducerRoot rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $revision -ne $pin) {
+        throw "Producer revision must be ${pin}; found '$revision'. Initialize the pinned producer before building."
+    }
+    foreach ($patch in $patches) {
         $path = Join-Path $RustoloniaRoot $patch.path
         if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $patch.sha256) {
             throw "Producer patch hash mismatch: $path"
@@ -315,7 +325,7 @@ function Assert-ConsumerSource {
         $env:GIT_INDEX_FILE = $expectedIndex
         & git -C $ProducerRoot read-tree HEAD
         if ($LASTEXITCODE -ne 0) { throw 'Cannot initialize the expected producer tree.' }
-        foreach ($patch in $release.patches) {
+        foreach ($patch in $patches) {
             $path = Join-Path $RustoloniaRoot $patch.path
             & git -C $ProducerRoot apply --cached --whitespace=nowarn $path
             if ($LASTEXITCODE -ne 0) { throw "Cannot construct the expected producer tree from patch: $path" }
@@ -505,21 +515,23 @@ function Resolve-CallerRelativePath {
 }
 
 function Initialize-LocalProducerSubmodule {
+    # -Submodule avalonia-nskia initializes the NSkia checkout the same way.
     param(
         [Parameter(Mandatory)][string]$RustoloniaRoot,
-        [Parameter(Mandatory)][string]$ProducerRoot
+        [Parameter(Mandatory)][string]$ProducerRoot,
+        [ValidateSet('avalonia-src', 'avalonia-nskia')][string]$Submodule = 'avalonia-src'
     )
 
     $rootPath = Resolve-CallerRelativePath $RustoloniaRoot
     $producerPath = Resolve-CallerRelativePath $ProducerRoot
-    $expectedProducerPath = [IO.Path]::GetFullPath((Join-Path $rootPath 'avalonia-src'))
+    $expectedProducerPath = [IO.Path]::GetFullPath((Join-Path $rootPath $Submodule))
     if (-not [String]::Equals($producerPath, $expectedProducerPath, [StringComparison]::OrdinalIgnoreCase)) {
         return
     }
 
-    $expectedRevision = & git -C $rootPath rev-parse ':avalonia-src' 2>$null
+    $expectedRevision = & git -C $rootPath rev-parse ":$Submodule" 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($expectedRevision)) {
-        throw "Cannot determine the pinned avalonia-src revision from $rootPath."
+        throw "Cannot determine the pinned $Submodule revision from $rootPath."
     }
 
     $actualRevision = if (Test-Path -LiteralPath $producerPath -PathType Container) {
@@ -529,16 +541,16 @@ function Initialize-LocalProducerSubmodule {
         ''
     }
     if ($LASTEXITCODE -ne 0 -or $actualRevision -ne $expectedRevision) {
-        Write-Host "==> Initializing avalonia-src at $expectedRevision"
-        & git -C $rootPath submodule update --init --recursive -- avalonia-src
+        Write-Host "==> Initializing $Submodule at $expectedRevision"
+        & git -C $rootPath submodule update --init --recursive -- $Submodule
         if ($LASTEXITCODE -ne 0) {
-            throw 'Cannot initialize avalonia-src at the pinned producer revision.'
+            throw "Cannot initialize $Submodule at the pinned revision."
         }
     }
 
     $actualRevision = & git -C $producerPath rev-parse HEAD 2>$null
     if ($LASTEXITCODE -ne 0 -or $actualRevision -ne $expectedRevision) {
-        throw "avalonia-src must be at $expectedRevision; found '$actualRevision'."
+        throw "$Submodule must be at $expectedRevision; found '$actualRevision'."
     }
 }
 
@@ -1089,7 +1101,7 @@ function Get-RustoloniaReleaseVersion {
 
     $release = Get-Content -LiteralPath (Join-Path $RustoloniaRoot 'rust' 'release-manifest.json') -Raw | ConvertFrom-Json
     $version = [string]$release.rustoloniaVersion
-    foreach ($crate in @('rustolonia-sys', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host')) {
+    foreach ($crate in @('rustolonia-sys', 'rustolonia', 'rustolonia-bindgen', 'rustolonia-nskia-sys', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host')) {
         $manifest = Join-Path $RustoloniaRoot 'rust' $crate 'Cargo.toml'
         $match = Select-String -LiteralPath $manifest -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
         if (-not $match -or $match.Matches[0].Groups[1].Value -ne $version) {

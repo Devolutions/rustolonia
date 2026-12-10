@@ -16,9 +16,15 @@
 //!
 //! # Rendering
 //!
-//! Frames are drawn by tiny-skia on the CPU. With the `gpu` feature they are
-//! presented through a wgpu swapchain (Direct3D 12, Vulkan, Metal, OpenGL or
-//! WebGPU) instead of a CPU blit; `RUSTOLONIA_SOFTWARE=1` turns that off.
+//! Frames are drawn by one of the renderers of [`renderer`]: tiny-skia on
+//! the CPU, always built in, and with the `skia` feature Skia (NSkia) on the
+//! CPU or, in windows, on the GPU through OpenGL. `RUSTOLONIA_RENDERER`, or
+//! [`renderer::set_renderers`], orders them; the first available one draws.
+//!
+//! Frames drawn on the CPU are copied to the window. With the
+//! `wgpu-present` feature (also `gpu`) they are presented through a wgpu
+//! swapchain (Direct3D 12, Vulkan, Metal, OpenGL or WebGPU) instead;
+//! `RUSTOLONIA_SOFTWARE=1` turns that off.
 //!
 //! # Rendering in memory
 //!
@@ -31,13 +37,14 @@
 pub mod a11y;
 pub mod anim;
 pub mod binding;
+pub mod canvas;
 pub mod controls;
 pub mod data;
 pub mod date;
 pub mod dnd;
 pub mod geom;
 pub mod geometry;
-#[cfg(feature = "gpu")]
+#[cfg(feature = "wgpu-present")]
 pub mod gpu;
 pub mod input;
 pub mod layout;
@@ -56,8 +63,12 @@ pub mod platform;
 pub mod platform;
 pub mod props;
 pub mod render;
+pub mod renderer;
 pub mod resources;
 pub mod shadow;
+#[cfg(rustolonia_skia)]
+pub mod skia;
+
 pub mod style;
 pub mod template;
 pub mod text;

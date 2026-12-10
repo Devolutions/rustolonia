@@ -109,6 +109,14 @@ jobs:
         shell: pwsh
         run: ./rust/tests/test-static-deps.ps1
 
+      - name: Check that nskia-patches apply to the pinned Avalonia.NSkia
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          git submodule update --init avalonia-nskia
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./nskia-patches/apply-nskia-patches.ps1 -NSkiaRoot avalonia-nskia -Check
+
       - name: Check iOS host validation
         if: runner.os == 'macOS'
         run: ./rust/tests/test-ios-host.sh
@@ -118,15 +126,25 @@ jobs:
         working-directory: rust
         # Verify against the matching unpublished sys/macros sources, not a released
         # crate with the same version but an older API.
-        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 
   # The opt-in Rust core (`rustolonia/rust-core`): rustolonia-core and the
   # in-process rustolonia-host. Applications run on it here with only the Rust
   # core compiled in, so the .NET host is never needed and
   # these legs run in parallel with release-gate, which runs the same
   # applications on the .NET core.
+  # The static libnskia of the Rust core's Skia renderer: reused from its
+  # component release unless the pin, nskia-patches or the recipe changed.
+  nskia:
+    name: static NSkia
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/build-nskia.yml
+
   rust-core:
     name: Rust core (${{ matrix.os }})
+    needs: nskia
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -162,6 +180,61 @@ jobs:
         if: runner.os == 'Windows'
         working-directory: rust
         run: cargo test --locked -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host
+
+      # Without a libnskia (this version's release has none yet), the feature
+      # compiles to tiny-skia.
+      - name: Check the Skia features without libnskia (tiny-skia)
+        if: runner.os == 'Windows'
+        working-directory: rust
+        run: |
+          cargo check --locked -p rustolonia-core --features skia --all-targets
+          cargo test --locked -p rustolonia-core --features skia --test renderers
+
+      - uses: actions/download-artifact@v4
+        if: needs.nskia.outputs.exists != 'true'
+        with:
+          name: nskia-native
+          path: ${{ runner.temp }}/rustolonia-nskia-artifact
+
+      - name: Fetch the static libnskia
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NSKIA_TAG: ${{ needs.nskia.outputs.component_tag }}
+          NSKIA_FROM_RELEASE: ${{ needs.nskia.outputs.exists }}
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'rustolonia-nskia'
+          if ($env:NSKIA_FROM_RELEASE -eq 'true') {
+            ./rust/static-deps/artifacts.ps1 fetch-component -Component nskia -Tag $env:NSKIA_TAG -Output $dest
+          } else {
+            ./rust/static-deps/artifacts.ps1 extract-local -InputPath (Join-Path $env:RUNNER_TEMP 'rustolonia-nskia-artifact') -Output $dest
+          }
+          $rid = if ($IsWindows) { 'win-x64' } elseif ($IsLinux) { 'linux-x64' } else { 'osx-arm64' }
+          "NSKIA_NATIVE_DIR=$(Join-Path $dest $rid)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # Linked statically: the Windows library uses the static C runtime. A
+      # list of renderers without `software` fails rather than falls back.
+      - name: Test the Rust core's renderers with Skia (static libnskia)
+        shell: pwsh
+        working-directory: rust
+        env:
+          RUSTOLONIA_RENDERER: skia
+        run: |
+          if ($IsWindows) {
+            $env:RUSTFLAGS = '-C target-feature=+crt-static'
+            $env:CARGO_TARGET_DIR = 'target/crt-static'
+          }
+          $runs = @(
+            @('test', '--locked', '-p', 'rustolonia-nskia-sys'),
+            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'skia', '--lib', 'skia::'),
+            @('test', '--locked', '-p', 'rustolonia-core', '--features', 'skia', '--test', 'renderers', '--test', 'offscreen'),
+            @('build', '--locked', '-p', 'rustolonia-core', '--features', 'skia', '--example', 'skia_window')
+          )
+          foreach ($run in $runs) {
+            Write-Host "> cargo $($run -join ' ')"
+            & cargo @run
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Test rustolonia on the Rust core alone, without the .NET core
         if: runner.os == 'Windows'

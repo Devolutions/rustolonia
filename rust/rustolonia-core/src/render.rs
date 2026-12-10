@@ -1,18 +1,21 @@
-//! Software rendering of a window's visual tree with tiny-skia.
+//! Rendering of a window's visual tree onto a [`Canvas`]: tiny-skia on the
+//! CPU, or Skia through NSkia (feature `nskia`) on the CPU or GPU.
 
+use crate::canvas::{
+    device_rect, Canvas, ClipRef, ClipShape, Fill, GradientStop, LayerDraw, Shade, ShadowDraw,
+    StrokeStyle,
+};
 use crate::controls::{items, menu, table};
 use crate::geom::*;
 use crate::layout::{self, display_text, text_layout, text_style};
 use crate::props::{p, Prop};
-use crate::text::{self, Target};
+use crate::text;
 use crate::theme::native::{self, NativeColor, NativeLength};
 use crate::tree::{pseudo, NodeId, Ui};
 use crate::types::Kind;
 use crate::value::*;
-use tiny_skia::{
-    FillRule, GradientStop as SkStop, LinearGradient, Mask, Paint, PathBuilder, Pixmap,
-    PixmapPaint, RadialGradient, SpreadMode, Stroke, Transform as SkTransform,
-};
+use std::rc::Rc;
+use tiny_skia::{FillRule, PathBuilder, Pixmap, PixmapPaint, Transform as SkTransform};
 
 #[derive(Clone)]
 struct State {
@@ -20,34 +23,47 @@ struct State {
     alpha: f32,
     /// Device clip rectangle (x0, y0, x1, y1).
     clip_rect: (i32, i32, i32, i32),
-    mask: Option<std::rc::Rc<Mask>>,
+    /// A clip that is not a device rectangle, inside `clip_rect`.
+    clip_shape: Option<Rc<ClipShape>>,
+}
+
+impl State {
+    fn clip(&self) -> ClipRef<'_> {
+        ClipRef {
+            rect: self.clip_rect,
+            shape: self.clip_shape.as_ref(),
+        }
+    }
 }
 
 pub struct Renderer<'a> {
     ui: &'a Ui,
-    pixmap: &'a mut Pixmap,
+    canvas: &'a mut dyn Canvas,
     caret_visible: bool,
-    /// Masks for rectangular clips, made on first use by a shape that
-    /// crosses the clip (axis-aligned clips are otherwise only culled).
-    rect_masks: std::collections::HashMap<(i32, i32, i32, i32), std::rc::Rc<Mask>>,
     /// The popup root drawn by [`render_popup`]; other OS-hosted popup
     /// roots are skipped.
     popup: Option<NodeId>,
 }
 
-/// How a shape relates to the current clip.
-enum Clip {
-    /// Entirely outside: skip it.
-    Hidden,
-    /// Draw with this mask (or none).
-    Draw(Option<std::rc::Rc<Mask>>),
-}
-
-/// Renders `window` into `pixmap` (physical pixels) at `scale`.
+/// Renders `window` into `pixmap` (physical pixels) at `scale`, with the
+/// current [`backend`](crate::canvas::backend).
 pub fn render_window(
     ui: &Ui,
     window: NodeId,
     pixmap: &mut Pixmap,
+    scale: f32,
+    caret_visible: bool,
+) {
+    crate::canvas::with_pixmap_canvas(pixmap, |canvas| {
+        render_window_to(ui, window, canvas, scale, caret_visible)
+    });
+}
+
+/// Renders `window` onto `canvas` (physical pixels) at `scale`.
+pub fn render_window_to(
+    ui: &Ui,
+    window: NodeId,
+    canvas: &mut dyn Canvas,
     scale: f32,
     caret_visible: bool,
 ) {
@@ -64,7 +80,7 @@ pub fn render_window(
     // A transparent window lets its background's alpha through; any other
     // draws it over its `TransparencyBackgroundFallback`, as Avalonia does.
     if crate::window_style::is_transparent(window) {
-        pixmap.fill(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, bg.a));
+        canvas.clear(tiny_skia::Color::from_rgba8(bg.r, bg.g, bg.b, bg.a));
     } else {
         let fallback = ui
             .get(window, p::TRANSPARENCY_BACKGROUND_FALLBACK)
@@ -78,26 +94,25 @@ pub fn render_window(
             let a = bg.a as u32;
             ((b as u32 * a + f * (255 - a) + 127) / 255) as u8
         };
-        pixmap.fill(tiny_skia::Color::from_rgba8(
+        canvas.clear(tiny_skia::Color::from_rgba8(
             over(bg.r, fallback.r),
             over(bg.g, fallback.g),
             over(bg.b, fallback.b),
             255,
         ));
     }
-    let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
+    let (w, h) = (canvas.width() as i32, canvas.height() as i32);
     let mut r = Renderer {
         ui,
-        pixmap,
+        canvas,
         caret_visible,
-        rect_masks: std::collections::HashMap::new(),
         popup: None,
     };
     let state = State {
         transform: SkTransform::from_scale(scale, scale),
         alpha: 1.0,
         clip_rect: (0, 0, w, h),
-        mask: None,
+        clip_shape: None,
     };
     let children = ui.children(window).to_vec();
     for c in children {
@@ -106,23 +121,37 @@ pub fn render_window(
 }
 
 /// Draws popup root `root` (shown in an OS window of its own) with its
-/// top-left corner at the pixmap origin.
+/// top-left corner at the pixmap origin, with the current
+/// [`backend`](crate::canvas::backend).
 pub fn render_popup(ui: &Ui, root: NodeId, pixmap: &mut Pixmap, scale: f32, caret_visible: bool) {
-    pixmap.fill(tiny_skia::Color::WHITE);
-    let (w, h) = (pixmap.width() as i32, pixmap.height() as i32);
+    crate::canvas::with_pixmap_canvas(pixmap, |canvas| {
+        render_popup_to(ui, root, canvas, scale, caret_visible)
+    });
+}
+
+/// Draws popup root `root` onto `canvas` with its top-left corner at the
+/// canvas origin.
+pub fn render_popup_to(
+    ui: &Ui,
+    root: NodeId,
+    canvas: &mut dyn Canvas,
+    scale: f32,
+    caret_visible: bool,
+) {
+    canvas.clear(tiny_skia::Color::WHITE);
+    let (w, h) = (canvas.width() as i32, canvas.height() as i32);
     let b = ui.node(root).bounds;
     let mut r = Renderer {
         ui,
-        pixmap,
+        canvas,
         caret_visible,
-        rect_masks: std::collections::HashMap::new(),
         popup: Some(root),
     };
     let state = State {
         transform: SkTransform::from_scale(scale, scale).pre_translate(-b.x as f32, -b.y as f32),
         alpha: 1.0,
         clip_rect: (0, 0, w, h),
-        mask: None,
+        clip_shape: None,
     };
     r.draw_node(root, &state);
 }
@@ -136,17 +165,13 @@ fn sk_color(c: Color, alpha: f32) -> tiny_skia::Color {
     )
 }
 
-fn paint_for(brush: &Brush, bounds: Rect, alpha: f32) -> Option<Paint<'static>> {
-    let mut paint = Paint {
-        anti_alias: true,
-        ..Paint::default()
-    };
-    match brush {
+fn paint_for(brush: &Brush, bounds: Rect, alpha: f32) -> Option<Fill> {
+    let shade = match brush {
         Brush::Solid { color, opacity } => {
             if color.a == 0 || *opacity <= 0.0 {
                 return None;
             }
-            paint.set_color(sk_color(*color, alpha * *opacity as f32));
+            Shade::Solid(sk_color(*color, alpha * *opacity as f32))
         }
         Brush::Linear {
             start,
@@ -158,29 +183,23 @@ fn paint_for(brush: &Brush, bounds: Rect, alpha: f32) -> Option<Paint<'static>> 
             let map = |pt: &Point| {
                 let rel = pt.x.abs() <= 1.0 && pt.y.abs() <= 1.0;
                 if rel {
-                    tiny_skia::Point::from_xy(
+                    (
                         (bounds.x + pt.x * bounds.width) as f32,
                         (bounds.y + pt.y * bounds.height) as f32,
                     )
                 } else {
-                    tiny_skia::Point::from_xy((bounds.x + pt.x) as f32, (bounds.y + pt.y) as f32)
+                    ((bounds.x + pt.x) as f32, (bounds.y + pt.y) as f32)
                 }
             };
-            let sk_stops: Vec<SkStop> = stops
-                .iter()
-                .map(|s| SkStop::new(s.offset as f32, sk_color(s.color, a)))
-                .collect();
-            if sk_stops.len() < 2 {
+            if stops.len() < 2 {
                 let c = stops.first().map(|s| s.color).unwrap_or(Color::TRANSPARENT);
-                paint.set_color(sk_color(c, a));
+                Shade::Solid(sk_color(c, a))
             } else {
-                paint.shader = LinearGradient::new(
-                    map(start),
-                    map(end),
-                    sk_stops,
-                    SpreadMode::Pad,
-                    SkTransform::identity(),
-                )?;
+                Shade::Linear {
+                    start: map(start),
+                    end: map(end),
+                    stops: gradient_stops(stops, a),
+                }
             }
         }
         Brush::Radial {
@@ -191,40 +210,46 @@ fn paint_for(brush: &Brush, bounds: Rect, alpha: f32) -> Option<Paint<'static>> 
             opacity,
         } => {
             let a = alpha * *opacity as f32;
-            let c = tiny_skia::Point::from_xy(
+            let c = (
                 (bounds.x + center.x * bounds.width) as f32,
                 (bounds.y + center.y * bounds.height) as f32,
             );
             let r = (radius_x * bounds.width).max(radius_y * bounds.height) as f32;
-            let sk_stops: Vec<SkStop> = stops
-                .iter()
-                .map(|s| SkStop::new(s.offset as f32, sk_color(s.color, a)))
-                .collect();
-            if sk_stops.len() < 2 || r <= 0.0 {
+            if stops.len() < 2 || r <= 0.0 {
                 let c = stops.first().map(|s| s.color).unwrap_or(Color::TRANSPARENT);
-                paint.set_color(sk_color(c, a));
+                Shade::Solid(sk_color(c, a))
             } else {
-                paint.shader = RadialGradient::new(
-                    c,
-                    c,
-                    r,
-                    sk_stops,
-                    SpreadMode::Pad,
-                    SkTransform::identity(),
-                )?;
+                Shade::Radial {
+                    center: c,
+                    radius: r,
+                    stops: gradient_stops(stops, a),
+                }
             }
         }
+    };
+    let fill = Fill {
+        shade,
+        anti_alias: true,
+    };
+    // A gradient tiny-skia cannot make draws nothing, on every backend.
+    match fill.shade {
+        Shade::Solid(_) => Some(fill),
+        _ => fill.to_paint().map(|_| fill),
     }
-    Some(paint)
 }
 
-fn solid_paint(c: Color, alpha: f32) -> Paint<'static> {
-    let mut paint = Paint {
-        anti_alias: true,
-        ..Paint::default()
-    };
-    paint.set_color(sk_color(c, alpha));
-    paint
+fn gradient_stops(stops: &[crate::value::GradientStop], alpha: f32) -> Vec<GradientStop> {
+    stops
+        .iter()
+        .map(|s| GradientStop {
+            offset: s.offset as f32,
+            color: sk_color(s.color, alpha),
+        })
+        .collect()
+}
+
+fn solid_paint(c: Color, alpha: f32) -> Fill {
+    Fill::solid(sk_color(c, alpha))
 }
 
 /// A rectangle with elliptical corners of radii `rx` by `ry`, as Avalonia's
@@ -406,102 +431,20 @@ fn deflate_radius(cr: CornerRadius, t: Thickness) -> CornerRadius {
 }
 
 impl Renderer<'_> {
-    /// The mask a shape covering local `bounds` needs under `state`'s clip.
-    fn clip_for(&mut self, state: &State, bounds: Rect) -> Clip {
-        if state.mask.is_some() {
-            return Clip::Draw(state.mask.clone());
-        }
-        let c = state.clip_rect;
-        let d = device_rect(&state.transform, bounds);
-        if d.0 >= c.2 || d.1 >= c.3 || d.2 <= c.0 || d.3 <= c.1 || c.2 <= c.0 || c.3 <= c.1 {
-            return Clip::Hidden;
-        }
-        if d.0 >= c.0 && d.1 >= c.1 && d.2 <= c.2 && d.3 <= c.3 {
-            return Clip::Draw(None);
-        }
-        let (w, h) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
-        if c.0 <= 0 && c.1 <= 0 && c.2 >= w && c.3 >= h {
-            return Clip::Draw(None);
-        }
-        if let Some(m) = self.rect_masks.get(&c) {
-            return Clip::Draw(Some(m.clone()));
-        }
-        let mask = Mask::new(w as u32, h as u32).and_then(|mut m| {
-            let r = tiny_skia::Rect::from_ltrb(
-                c.0.max(0) as f32,
-                c.1.max(0) as f32,
-                c.2.min(w) as f32,
-                c.3.min(h) as f32,
-            )?;
-            m.fill_path(
-                &PathBuilder::from_rect(r),
-                FillRule::Winding,
-                false,
-                SkTransform::identity(),
-            );
-            Some(std::rc::Rc::new(m))
-        });
-        match mask {
-            Some(m) => {
-                self.rect_masks.insert(c, m.clone());
-                Clip::Draw(Some(m))
-            }
-            None => Clip::Hidden,
-        }
-    }
-
-    fn path_bounds(path: &tiny_skia::Path, outset: f64) -> Rect {
-        let b = path.bounds();
-        Rect::new(
-            b.x() as f64 - outset,
-            b.y() as f64 - outset,
-            b.width() as f64 + 2.0 * outset,
-            b.height() as f64 + 2.0 * outset,
-        )
-    }
-
-    fn fill_path(&mut self, path: &tiny_skia::Path, paint: &Paint, state: &State, rule: FillRule) {
-        // A solid rectangle on whole device pixels covers exactly the pixels
-        // inside it: fill those, cut to a rectangular clip, without computing
-        // coverage or a clip mask. (Other shaders map through the transform.)
-        if state.mask.is_none() && matches!(paint.shader, tiny_skia::Shader::SolidColor(_)) {
-            if let Some(r) = pixel_aligned_rect(path, &state.transform) {
-                let c = state.clip_rect;
-                let clipped = tiny_skia::Rect::from_ltrb(
-                    r.left().max(c.0 as f32),
-                    r.top().max(c.1 as f32),
-                    r.right().min(c.2 as f32),
-                    r.bottom().min(c.3 as f32),
-                );
-                if let Some(r) = clipped {
-                    let paint = Paint {
-                        anti_alias: false,
-                        ..paint.clone()
-                    };
-                    self.pixmap
-                        .fill_rect(r, &paint, SkTransform::identity(), None);
-                }
-                return;
-            }
-        }
-        if let Clip::Draw(mask) = self.clip_for(state, Self::path_bounds(path, 1.0)) {
-            self.pixmap
-                .fill_path(path, paint, rule, state.transform, mask.as_deref());
-        }
+    fn fill_path(&mut self, path: &tiny_skia::Path, fill: &Fill, state: &State, rule: FillRule) {
+        self.canvas
+            .fill_path(path, fill, rule, state.transform, state.clip());
     }
 
     fn stroke_path(
         &mut self,
         path: &tiny_skia::Path,
-        paint: &Paint,
-        stroke: &Stroke,
+        fill: &Fill,
+        stroke: &StrokeStyle,
         state: &State,
     ) {
-        let outset = stroke.width as f64 / 2.0 + stroke.miter_limit as f64;
-        if let Clip::Draw(mask) = self.clip_for(state, Self::path_bounds(path, outset)) {
-            self.pixmap
-                .stroke_path(path, paint, stroke, state.transform, mask.as_deref());
-        }
+        self.canvas
+            .stroke_path(path, fill, stroke, state.transform, state.clip());
     }
 
     /// Background + border box in local coordinates.
@@ -586,11 +529,7 @@ impl Renderer<'_> {
             let t = bt.left;
             let inner = Rect::new(t / 2.0, t / 2.0, size.width - t, size.height - t);
             if let Some(path) = rounded_rect(inner, deflate_radius(cr, bt)) {
-                let stroke = Stroke {
-                    width: t as f32,
-                    ..Stroke::default()
-                };
-                self.stroke_path(&path, &paint, &stroke, state);
+                self.stroke_path(&path, &paint, &StrokeStyle::width(t as f32), state);
             }
         } else {
             let inner = outer.deflate(bt);
@@ -618,13 +557,11 @@ impl Renderer<'_> {
         inset: bool,
         state: &State,
     ) {
-        use crate::shadow::{blur_alpha, blur_sigma};
         let Some(shape) = rounded_rect(Rect::from_size(size), cr) else {
             return;
         };
         let t = state.transform;
         let scale = f64::from((t.sx * t.sx + t.ky * t.ky).sqrt());
-        let (pw, ph) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
         for s in shadows.iter().filter(|s| s.inset == inset) {
             if s.color.a == 0 {
                 continue;
@@ -644,81 +581,16 @@ impl Renderer<'_> {
                 bottom_left: corner(cr.bottom_left),
             };
             let path = rounded_rect(rect, radius);
-            let sigma = blur_sigma(s.blur * scale);
-            let margin = (3.0 * sigma).ceil() as i32 + 1;
-            // The device area the shadow can reach.
-            let reach = if inset { Some(&shape) } else { path.as_ref() };
-            let Some(b) = reach
-                .and_then(|p| p.clone().transform(t))
-                .map(|p| p.bounds())
-            else {
-                continue;
+            let draw = ShadowDraw {
+                shape: &shape,
+                shadow: path.as_ref(),
+                inset,
+                color: s.color,
+                blur: s.blur * scale,
+                alpha: state.alpha,
+                transform: t,
             };
-            let c = state.clip_rect;
-            let x0 = (b.left().floor() as i32 - margin).max(c.0).max(0);
-            let y0 = (b.top().floor() as i32 - margin).max(c.1).max(0);
-            let x1 = (b.right().ceil() as i32 + margin).min(c.2).min(pw);
-            let y1 = (b.bottom().ceil() as i32 + margin).min(c.3).min(ph);
-            if x1 <= x0 || y1 <= y0 {
-                continue;
-            }
-            let (rw, rh) = ((x1 - x0) as u32, (y1 - y0) as u32);
-            let Some(mut coverage) = Mask::new(rw, rh) else {
-                continue;
-            };
-            let local = t.post_translate(-x0 as f32, -y0 as f32);
-            if let Some(p) = &path {
-                coverage.fill_path(p, FillRule::Winding, true, local);
-            }
-            if inset {
-                // The shadow is everything outside the shrunk shape.
-                coverage.invert();
-            }
-            blur_alpha(coverage.data_mut(), rw as usize, rh as usize, sigma);
-            let Some(mut layer) = Pixmap::new(rw, rh) else {
-                continue;
-            };
-            let alpha = f32::from(s.color.a) / 255.0 * state.alpha;
-            for (px, &cov) in layer.pixels_mut().iter_mut().zip(coverage.data()) {
-                let a = (f32::from(cov) * alpha).round().clamp(0.0, 255.0);
-                let channel = |v: u8| ((f32::from(v) * a / 255.0).round() as u8).min(a as u8);
-                if let Some(c) = tiny_skia::PremultipliedColorU8::from_rgba(
-                    channel(s.color.r),
-                    channel(s.color.g),
-                    channel(s.color.b),
-                    a as u8,
-                ) {
-                    *px = c;
-                }
-            }
-            // Outer shadows show outside the box, inset ones inside it,
-            // within the current clip.
-            let Some(mut keep) = Mask::new(pw as u32, ph as u32) else {
-                continue;
-            };
-            keep.fill_path(&shape, FillRule::Winding, true, t);
-            if !inset {
-                keep.invert();
-            }
-            let local_reach =
-                Self::path_bounds(reach.unwrap_or(&shape), f64::from(margin) / scale.max(0.01));
-            match self.clip_for(state, local_reach) {
-                Clip::Hidden => continue,
-                Clip::Draw(Some(clip)) => {
-                    for (k, m) in keep.data_mut().iter_mut().zip(clip.data()) {
-                        *k = ((u16::from(*k) * u16::from(*m) + 127) / 255) as u8;
-                    }
-                }
-                Clip::Draw(None) => {}
-            }
-            self.pixmap.draw_pixmap(
-                x0,
-                y0,
-                layer.as_ref(),
-                &PixmapPaint::default(),
-                SkTransform::identity(),
-                Some(&keep),
-            );
+            self.canvas.draw_shadow(&draw, state.clip());
         }
     }
 
@@ -754,11 +626,11 @@ impl Renderer<'_> {
             }
         }
         if let Some(path) = pb.finish() {
-            let stroke = Stroke {
+            let stroke = StrokeStyle {
                 width: width as f32,
                 line_cap: tiny_skia::LineCap::Round,
                 line_join: tiny_skia::LineJoin::Round,
-                ..Stroke::default()
+                ..StrokeStyle::default()
             };
             self.stroke_path(&path, &solid_paint(color, state.alpha), &stroke, state);
         }
@@ -766,16 +638,15 @@ impl Renderer<'_> {
 
     /// Draws a text layout at local position `at`.
     fn draw_text(&mut self, layout: &text::TextLayout, at: Point, color: Color, state: &State) {
-        let t = state.transform;
-        let origin = (t.tx + at.x as f32 * t.sx, t.ty + at.y as f32 * t.sy);
-        let (w, h) = (self.pixmap.width(), self.pixmap.height());
-        let mut target = Target {
-            data: self.pixmap.data_mut(),
-            width: w,
-            height: h,
-            clip: state.clip_rect,
-        };
-        text::draw(&mut target, layout, origin, t.sx, color, state.alpha);
+        let at = (at.x as f32, at.y as f32);
+        self.canvas.draw_text(
+            layout,
+            at,
+            state.transform,
+            color,
+            state.alpha,
+            state.clip(),
+        );
     }
 
     /// The colour of a brush property, else of the theme resource `fill`.
@@ -940,32 +811,14 @@ impl Renderer<'_> {
             dev.3.min(c.3),
         );
         let axis_aligned = state.transform.kx == 0.0 && state.transform.ky == 0.0;
-        if !axis_aligned || !cr.is_zero() || state.mask.is_some() {
-            let Some(mut mask) = (match &state.mask {
-                Some(m) => Some((**m).clone()),
-                None => {
-                    let mut m = Mask::new(self.pixmap.width(), self.pixmap.height());
-                    if let Some(m2) = m.as_mut() {
-                        let full = PathBuilder::from_rect(
-                            tiny_skia::Rect::from_xywh(
-                                0.0,
-                                0.0,
-                                self.pixmap.width() as f32,
-                                self.pixmap.height() as f32,
-                            )
-                            .unwrap(),
-                        );
-                        m2.fill_path(&full, FillRule::Winding, false, SkTransform::identity());
-                    }
-                    m
-                }
-            }) else {
-                return;
-            };
+        if !axis_aligned || !cr.is_zero() || state.clip_shape.is_some() {
             if let Some(path) = rounded_rect(r, cr) {
-                mask.intersect_path(&path, FillRule::Winding, true, state.transform);
+                state.clip_shape = Some(Rc::new(ClipShape::new(
+                    state.clip_shape.take(),
+                    path,
+                    state.transform,
+                )));
             }
-            state.mask = Some(std::rc::Rc::new(mask));
         }
     }
 
@@ -1222,10 +1075,7 @@ impl Renderer<'_> {
                 Rect::new(-1.0, -1.0, size.width + 2.0, size.height + 2.0),
                 cr,
             ) {
-                let stroke = Stroke {
-                    width: 2.0,
-                    ..Stroke::default()
-                };
+                let stroke = StrokeStyle::width(2.0);
                 self.stroke_path(&path, &solid_paint(c, state.alpha), &stroke, state);
             }
         }
@@ -1568,10 +1418,9 @@ impl Renderer<'_> {
             (Color::rgb(0xFF, 0xFF, 0), 0.0),
             (Color::rgb(0, 0, 0xFF), 4.0),
         ] {
-            let stroke = Stroke {
-                width: 1.0,
-                dash: tiny_skia::StrokeDash::new(vec![4.0, 4.0], offset),
-                ..Stroke::default()
+            let stroke = StrokeStyle {
+                dash: Some((vec![4.0, 4.0], offset)),
+                ..StrokeStyle::default()
             };
             self.stroke_path(&path, &solid_paint(color, state.alpha), &stroke, state);
         }
@@ -1600,11 +1449,8 @@ impl Renderer<'_> {
         };
         let mut st = state.clone();
         self.push_clip(&mut st, Rect::from_size(size), CornerRadius::default());
-        let drawn = Rect::new(x, y, w, h);
-        if let Clip::Draw(mask) = self.clip_for(&st, drawn) {
-            self.pixmap
-                .draw_pixmap(0, 0, img.pixmap.as_ref(), &paint, t, mask.as_deref());
-        }
+        let drawn = device_rect(&st.transform, Rect::new(x, y, w, h));
+        self.canvas.draw_bitmap(&img, &paint, t, st.clip(), drawn);
     }
 
     fn draw_pixel_surface(&mut self, id: NodeId, size: Size, state: &State) {
@@ -1645,114 +1491,18 @@ impl Renderer<'_> {
                     4 => tiny_skia::FilterQuality::Bicubic,
                     _ => tiny_skia::FilterQuality::Bilinear,
                 };
-                let opacity = st.alpha * layer.opacity as f32;
-                if let Clip::Draw(mask) = self.clip_for(&st, dest) {
-                    self.draw_layer(
-                        pixmap,
-                        &layer.scaled,
-                        content,
-                        quality,
-                        opacity,
-                        t,
-                        mask.as_deref(),
-                        st.clip_rect,
-                    );
-                }
+                let draw = LayerDraw {
+                    pixmap,
+                    scaled: &layer.scaled,
+                    content,
+                    quality,
+                    opacity: st.alpha * layer.opacity as f32,
+                    transform: t,
+                    device_bounds: device_rect(&st.transform, dest),
+                };
+                self.canvas.draw_layer(&draw, st.clip());
             }
         });
-    }
-
-    /// Draws the `content` rectangle (left, top, right, bottom) of a pixel
-    /// surface layer through `t`; the rest of the layer is transparent.
-    #[allow(clippy::too_many_arguments)]
-    fn draw_layer(
-        &mut self,
-        layer: &Pixmap,
-        scaled: &std::cell::RefCell<Option<crate::pixel::Scaled>>,
-        content: (i32, i32, i32, i32),
-        quality: tiny_skia::FilterQuality,
-        opacity: f32,
-        t: SkTransform,
-        mask: Option<&Mask>,
-        clip: (i32, i32, i32, i32),
-    ) {
-        // Drawn 1:1 at whole device pixels, unmasked and opaque, the layer is
-        // blended directly: every filter reads the pixel itself there.
-        let extent = layer.width().max(layer.height()) as f32;
-        let unit = |s: f32| (s - 1.0).abs() * extent < 0.01;
-        let whole = |v: f32| (v - v.round()).abs() < 0.001;
-        if mask.is_none()
-            && opacity >= 1.0
-            && t.kx == 0.0
-            && t.ky == 0.0
-            && unit(t.sx)
-            && unit(t.sy)
-            && whole(t.tx)
-            && whole(t.ty)
-        {
-            let offset = (t.tx.round() as i32, t.ty.round() as i32);
-            blend_over(self.pixmap, layer, content, offset, clip);
-            return;
-        }
-        // Filters read one pixel (bicubic two) beyond the content.
-        let pad = match quality {
-            tiny_skia::FilterQuality::Nearest => 0,
-            tiny_skia::FilterQuality::Bilinear => 1,
-            tiny_skia::FilterQuality::Bicubic => 2,
-        };
-        let (w, h) = (layer.width() as i32, layer.height() as i32);
-        let Some(rect) = tiny_skia::Rect::from_ltrb(
-            (content.0 - pad).max(0) as f32,
-            (content.1 - pad).max(0) as f32,
-            (content.2 + pad).min(w) as f32,
-            (content.3 + pad).min(h) as f32,
-        ) else {
-            return;
-        };
-        let paint = Paint {
-            shader: tiny_skia::Pattern::new(
-                layer.as_ref(),
-                SpreadMode::Pad,
-                quality,
-                opacity,
-                SkTransform::identity(),
-            ),
-            anti_alias: false,
-            ..Paint::default()
-        };
-        // Unmasked, unrotated and inside the clip, the layer is resampled once
-        // into a device-pixel bitmap, reused while the layer, its scale and
-        // its sub-pixel position stay the same.
-        let (dx0, dx1) = (rect.left() * t.sx + t.tx, rect.right() * t.sx + t.tx);
-        let (dy0, dy1) = (rect.top() * t.sy + t.ty, rect.bottom() * t.sy + t.ty);
-        let (x0, y0) = (dx0.min(dx1).floor() as i32, dy0.min(dy1).floor() as i32);
-        let (x1, y1) = (dx0.max(dx1).ceil() as i32, dy0.max(dy1).ceil() as i32);
-        let inside = x0 >= clip.0 && y0 >= clip.1 && x1 <= clip.2 && y1 <= clip.3;
-        if mask.is_some() || t.kx != 0.0 || t.ky != 0.0 || !inside || x1 <= x0 || y1 <= y0 {
-            self.pixmap.fill_rect(rect, &paint, t, mask);
-            return;
-        }
-        let local = t.post_translate(-x0 as f32, -y0 as f32);
-        let key = [
-            local.sx.to_bits(),
-            local.sy.to_bits(),
-            local.tx.to_bits(),
-            local.ty.to_bits(),
-            quality as u32,
-            opacity.to_bits(),
-        ];
-        let mut cache = scaled.borrow_mut();
-        if cache.as_ref().is_none_or(|c| c.key != key) {
-            let Some(mut pixmap) = Pixmap::new((x1 - x0) as u32, (y1 - y0) as u32) else {
-                return;
-            };
-            pixmap.fill_rect(rect, &paint, local, None);
-            *cache = Some(crate::pixel::Scaled { key, pixmap });
-        }
-        if let Some(c) = cache.as_ref() {
-            let area = (0, 0, c.pixmap.width() as i32, c.pixmap.height() as i32);
-            blend_over(self.pixmap, &c.pixmap, area, (x0, y0), clip);
-        }
     }
 
     fn draw_shape(&mut self, id: NodeId, kind: Kind, size: Size, state: &State) {
@@ -1898,10 +1648,10 @@ impl Renderer<'_> {
         if let Some(sb) = stroke_brush {
             if st > 0.0 {
                 if let Some(paint) = paint_for(&sb, bounds, state.alpha) {
-                    let mut stroke = Stroke {
+                    let mut stroke = StrokeStyle {
                         width: st as f32,
                         miter_limit: ui.get_f64(id, p::STROKE_MITER_LIMIT).max(1.0) as f32,
-                        ..Stroke::default()
+                        ..StrokeStyle::default()
                     };
                     stroke.line_cap = match ui.get_i64(id, p::STROKE_LINE_CAP) {
                         1 => tiny_skia::LineCap::Round,
@@ -1919,7 +1669,7 @@ impl Renderer<'_> {
                             if dashes.len() >= 2 && dashes.len() % 2 == 0 {
                                 // Avalonia scales the dash offset by the thickness too.
                                 let offset = (ui.get_f64(id, p::STROKE_DASH_OFFSET) * st) as f32;
-                                stroke.dash = tiny_skia::StrokeDash::new(dashes, offset);
+                                stroke.dash = Some((dashes, offset));
                             }
                         }
                     }
@@ -2269,10 +2019,7 @@ impl Renderer<'_> {
                 Rect::new(0.5, y + 0.5, 39.0, 19.0),
                 CornerRadius::uniform(9.5),
             ) {
-                let stroke = Stroke {
-                    width: 1.0,
-                    ..Stroke::default()
-                };
+                let stroke = StrokeStyle::width(1.0);
                 self.stroke_path(
                     &path,
                     &solid_paint(fg.with_alpha_factor(0.6), state.alpha),
@@ -2467,127 +2214,6 @@ pub fn thumb_geometry(viewport: f64, extent: f64, offset: f64, track: f64) -> (f
     (pos, len)
 }
 
-/// The device rectangle `path` fills through `t` when the path is an
-/// axis-aligned rectangle whose device edges fall on whole pixels.
-fn pixel_aligned_rect(path: &tiny_skia::Path, t: &SkTransform) -> Option<tiny_skia::Rect> {
-    use tiny_skia::PathSegment as S;
-    if t.kx != 0.0 || t.ky != 0.0 || path.points().len() != 4 {
-        return None;
-    }
-    let mut segments = 0;
-    for (i, s) in path.segments().enumerate() {
-        if !matches!(
-            (i, s),
-            (0, S::MoveTo(_)) | (1..=3, S::LineTo(_)) | (4, S::Close)
-        ) {
-            return None;
-        }
-        segments = i + 1;
-    }
-    if segments != 5 {
-        return None;
-    }
-    let b = path.bounds();
-    // The four points are the four corners.
-    let mut corners = 0u8;
-    for p in path.points() {
-        let right = p.x == b.right();
-        let bottom = p.y == b.bottom();
-        if (!right && p.x != b.left()) || (!bottom && p.y != b.top()) {
-            return None;
-        }
-        corners |= 1 << (right as u8 * 2 + bottom as u8);
-    }
-    if corners != 0b1111 {
-        return None;
-    }
-    let (x0, x1) = (b.left() * t.sx + t.tx, b.right() * t.sx + t.tx);
-    let (y0, y1) = (b.top() * t.sy + t.ty, b.bottom() * t.sy + t.ty);
-    let whole = |v: f32| (v - v.round()).abs() < 0.001;
-    if !(whole(x0) && whole(x1) && whole(y0) && whole(y1)) {
-        return None;
-    }
-    tiny_skia::Rect::from_ltrb(
-        x0.min(x1).round(),
-        y0.min(y1).round(),
-        x0.max(x1).round(),
-        y0.max(y1).round(),
-    )
-}
-
-/// Blends the `area` (left, top, right, bottom) of `src` source-over onto
-/// `dst`, moved by `offset` and cut to the device rectangle `clip`, rounding
-/// as tiny-skia's pipeline does. Transparent pixels are skipped and opaque
-/// ones copied.
-fn blend_over(
-    dst: &mut Pixmap,
-    src: &Pixmap,
-    area: (i32, i32, i32, i32),
-    offset: (i32, i32),
-    clip: (i32, i32, i32, i32),
-) {
-    let (dw, dh) = (dst.width() as i32, dst.height() as i32);
-    let (sw, sh) = (src.width() as i32, src.height() as i32);
-    let (ox, oy) = offset;
-    let x0 = area.0.max(0).max(clip.0.max(0) - ox);
-    let y0 = area.1.max(0).max(clip.1.max(0) - oy);
-    let x1 = area.2.min(sw).min(clip.2.min(dw) - ox);
-    let y1 = area.3.min(sh).min(clip.3.min(dh) - oy);
-    if x1 <= x0 || y1 <= y0 {
-        return;
-    }
-    let bytes = (x1 - x0) as usize * 4;
-    let (src_stride, dst_stride) = (sw as usize * 4, dw as usize * 4);
-    let source = src.data();
-    let target = dst.data_mut();
-    for y in y0..y1 {
-        let s = y as usize * src_stride + x0 as usize * 4;
-        let d = (y + oy) as usize * dst_stride + (x0 + ox) as usize * 4;
-        let (s_row, d_row) = (&source[s..s + bytes], &mut target[d..d + bytes]);
-        for (d, s) in d_row.chunks_exact_mut(4).zip(s_row.chunks_exact(4)) {
-            match s[3] {
-                0 => {}
-                255 => d.copy_from_slice(s),
-                a => {
-                    let inv = 255 - a as u32;
-                    for i in 0..4 {
-                        let over = (2 * d[i] as u32 * inv + 255) / 510;
-                        d[i] = s[i].saturating_add(over as u8);
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn device_rect(t: &SkTransform, r: Rect) -> (i32, i32, i32, i32) {
-    let pts = [
-        (r.x, r.y),
-        (r.right(), r.y),
-        (r.x, r.bottom()),
-        (r.right(), r.bottom()),
-    ];
-    let mut x0 = f32::INFINITY;
-    let mut y0 = f32::INFINITY;
-    let mut x1 = f32::NEG_INFINITY;
-    let mut y1 = f32::NEG_INFINITY;
-    for (x, y) in pts {
-        let (x, y) = (x as f32, y as f32);
-        let dx = t.sx * x + t.kx * y + t.tx;
-        let dy = t.ky * x + t.sy * y + t.ty;
-        x0 = x0.min(dx);
-        y0 = y0.min(dy);
-        x1 = x1.max(dx);
-        y1 = y1.max(dy);
-    }
-    (
-        x0.floor() as i32,
-        y0.floor() as i32,
-        x1.ceil() as i32,
-        y1.ceil() as i32,
-    )
-}
-
 /// A theme number (an `x:Double` resource) with a fallback.
 fn theme_f64(ui: &Ui, id: NodeId, length: NativeLength) -> f64 {
     crate::resources::find_resource(ui, id, length.key)
@@ -2633,137 +2259,4 @@ fn unmirrored(ui: &Ui, id: NodeId, state: &State, x: f64, width: f64) -> State {
             .pre_scale(-1.0, 1.0);
     }
     st
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::cell::RefCell;
-
-    /// A 40x30 layer, transparent but for a half-transparent block.
-    fn layer() -> (Pixmap, (i32, i32, i32, i32)) {
-        let mut pm = Pixmap::new(40, 30).unwrap();
-        let data = pm.data_mut();
-        for y in 8..20 {
-            for x in 5..25 {
-                let i = (y * 40 + x) * 4;
-                let a = if x < 15 { 255 } else { 128 };
-                data[i..i + 4].copy_from_slice(&[
-                    (x * 9 % a) as u8,
-                    (y * 7 % a) as u8,
-                    60.min(a) as u8,
-                    a as u8,
-                ]);
-            }
-        }
-        (pm, (5, 8, 25, 20))
-    }
-
-    fn background() -> Pixmap {
-        let mut pm = Pixmap::new(100, 80).unwrap();
-        pm.fill(tiny_skia::Color::from_rgba8(30, 90, 160, 255));
-        pm
-    }
-
-    /// Draws the layer as the renderer does, twice (the second from the
-    /// resampled copy when it keeps one).
-    fn drawn(t: SkTransform, quality: tiny_skia::FilterQuality, opacity: f32) -> [Pixmap; 2] {
-        let (src, content) = layer();
-        let scaled = RefCell::new(None);
-        [(), ()].map(|_| {
-            let mut pm = background();
-            crate::tree::with_ui(|ui| {
-                let mut r = Renderer {
-                    ui,
-                    pixmap: &mut pm,
-                    caret_visible: false,
-                    rect_masks: std::collections::HashMap::new(),
-                    popup: None,
-                };
-                r.draw_layer(
-                    &src,
-                    &scaled,
-                    content,
-                    quality,
-                    opacity,
-                    t,
-                    None,
-                    (0, 0, 100, 80),
-                );
-            });
-            pm
-        })
-    }
-
-    /// tiny-skia drawing the whole layer.
-    fn reference(t: SkTransform, quality: tiny_skia::FilterQuality, opacity: f32) -> Pixmap {
-        let (src, _) = layer();
-        let mut pm = background();
-        let paint = PixmapPaint {
-            opacity,
-            quality,
-            ..PixmapPaint::default()
-        };
-        pm.draw_pixmap(0, 0, src.as_ref(), &paint, t, None);
-        pm
-    }
-
-    fn max_difference(a: &Pixmap, b: &Pixmap) -> u8 {
-        a.data()
-            .iter()
-            .zip(b.data())
-            .map(|(x, y)| x.abs_diff(*y))
-            .max()
-            .unwrap_or(0)
-    }
-
-    #[test]
-    fn layers_draw_as_tiny_skia_draws_them() {
-        use tiny_skia::FilterQuality::{Bicubic, Bilinear, Nearest};
-        let cases = [
-            // 1:1 at whole pixels: blended directly.
-            (SkTransform::from_translate(12.0, 7.0), Nearest, 1.0),
-            (SkTransform::from_translate(12.0, 7.0), Bilinear, 1.0),
-            // Scaled at a sub-pixel position: resampled once, then reused.
-            (
-                SkTransform::from_row(1.25, 0.0, 0.0, 1.25, 10.25, 5.75),
-                Bilinear,
-                1.0,
-            ),
-            (
-                SkTransform::from_row(1.7, 0.0, 0.0, 1.3, 3.5, 2.0),
-                Bicubic,
-                0.6,
-            ),
-            (
-                SkTransform::from_row(0.8, 0.0, 0.0, 0.8, 4.0, 4.0),
-                Nearest,
-                1.0,
-            ),
-        ];
-        for (t, quality, opacity) in cases {
-            let expected = reference(t, quality, opacity);
-            for pm in drawn(t, quality, opacity) {
-                let d = max_difference(&pm, &expected);
-                assert!(d <= 1, "{t:?} {quality:?}: differs by {d}");
-            }
-        }
-    }
-
-    #[test]
-    fn aligned_rectangles_are_recognized() {
-        let path =
-            rounded_rect(Rect::new(0.0, 0.0, 885.6, 360.0), CornerRadius::default()).unwrap();
-        let t = SkTransform::from_row(1.25, 0.0, 0.0, 1.25, 0.0, 116.0);
-        let r = pixel_aligned_rect(&path, &t).unwrap();
-        assert_eq!(
-            (r.left(), r.top(), r.right(), r.bottom()),
-            (0.0, 116.0, 1107.0, 566.0)
-        );
-        // Off the pixel grid, or not a rectangle: drawn as a path.
-        assert!(pixel_aligned_rect(&path, &SkTransform::from_translate(0.5, 0.0)).is_none());
-        let round =
-            rounded_rect(Rect::new(0.0, 0.0, 10.0, 10.0), CornerRadius::uniform(2.0)).unwrap();
-        assert!(pixel_aligned_rect(&round, &SkTransform::identity()).is_none());
-    }
 }

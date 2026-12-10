@@ -1,4 +1,4 @@
-//! GPU presentation (feature `gpu`): each window's frame goes to the screen
+//! GPU presentation (feature `wgpu-present`, also `gpu`): each window's frame goes to the screen
 //! through a wgpu swapchain (Direct3D 12, Vulkan, Metal, OpenGL or WebGPU)
 //! instead of a CPU blit, with vsync and the compositor's GPU path.
 //!

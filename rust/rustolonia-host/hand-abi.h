@@ -98,6 +98,7 @@ struct IAvnApplicationVtbl {
     AvnHResult (AVN_CALL *capture_window)(IAvnApplication* self, IAvnWindow* p0, const uint16_t* p1); /* slot 77 */
     AvnHResult (AVN_CALL *start_offscreen)(IAvnApplication* self, IAvnAppHandler* p0); /* slot 78 */
     AvnHResult (AVN_CALL *create_offscreen_view)(IAvnApplication* self, IAvnControl* p0, int32_t p1, int32_t p2, double p3, IAvnOffscreenView** p4); /* slot 79 */
+    AvnHResult (AVN_CALL *set_renderers)(IAvnApplication* self, const uint16_t* p0); /* slot 80 */
 };
 struct IAvnAsyncCompletionVtbl {
     AvnHResult (AVN_CALL *query_interface)(IAvnAsyncCompletion* self); /* slot 0 */

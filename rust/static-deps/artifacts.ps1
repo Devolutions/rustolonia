@@ -9,7 +9,7 @@ param(
     [ValidateSet('plan', 'bundle', 'store-component', 'fetch-component', 'extract-local', 'check-sync')]
     [string]$Command,
 
-    [ValidateSet('angle', 'skiasharp')]
+    [ValidateSet('angle', 'skiasharp', 'nskia')]
     [string]$Component,
 
     [string]$Tag,

@@ -138,7 +138,7 @@ impl ComPtr<IAvnResourceValue> {
 ///
 /// A cross-language tripwire: the managed `IAvnApplication` and
 /// [`IAvnApplicationVtbl`] must list the same methods in the same order.
-pub const IAVN_APPLICATION_METHOD_COUNT: usize = 77;
+pub const IAVN_APPLICATION_METHOD_COUNT: usize = 78;
 
 type App = IAvnApplication;
 
@@ -365,6 +365,9 @@ pub(crate) struct IAvnApplicationVtbl {
         f64,
         *mut *mut IAvnOffscreenView,
     ) -> i32,
+
+    // Renderers.
+    pub(crate) set_renderers: unsafe extern "system" fn(*mut App, *const u16) -> i32,
 }
 
 pub(crate) type StartPicker = unsafe extern "system" fn(
@@ -477,6 +480,22 @@ impl ComPtr<IAvnApplication> {
     pub fn set_theme(&self, name: &[u16]) -> Result<()> {
         let name = terminated_utf16(name);
         unsafe { hresult::check((self.vtbl().set_theme)(self.as_raw(), name.as_ptr())) }
+    }
+
+    /// Orders the renderers before the application starts: names separated
+    /// by commas (`software`, `skia-cpu`, `skia-gpu`, `skia`, `auto`), as
+    /// `RUSTOLONIA_RENDERER` takes them, which overrides this list. Fails
+    /// with `E_INVALIDARG` for an unknown name or a list with no available
+    /// renderer, and `E_NOTIMPL` on hosts that take no list.
+    pub fn set_renderers(&self, renderers: &str) -> Result<()> {
+        let renderers: Vec<u16> = renderers.encode_utf16().collect();
+        let renderers = terminated_utf16(&renderers);
+        unsafe {
+            hresult::check((self.vtbl().set_renderers)(
+                self.as_raw(),
+                renderers.as_ptr(),
+            ))
+        }
     }
 
     /// The laid-out visual tree of `window` as JSON: one object per visual

@@ -1,0 +1,200 @@
+name: Build - NSkia Static Libraries
+
+# The static libnskia of the Rust core's Skia renderer, built from the
+# avalonia-nskia submodule with nskia-patches/ for the RIDs of the SkiaSharp
+# static dependency. The component tag hashes the pin, the patches and this
+# recipe, so a run whose component is already released builds nothing.
+
+# avalonia-rust.yml calls it on every pull request and push to master (a push
+# to master stores the component), and release.yml for the release assets.
+on:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      component_tag:
+        value: ${{ jobs.plan.outputs.tag }}
+      exists:
+        value: ${{ jobs.plan.outputs.exists }}
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  plan:
+    name: plan static NSkia
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      commit: ${{ steps.plan.outputs.commit }}
+      exists: ${{ steps.plan.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        name: Compute content-addressed tag and probe cache
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./rust/static-deps/artifacts.ps1 plan -Component nskia -Probe -SkipSyncCheck -Output out/component.json
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.exists != 'true'
+        with:
+          name: nskia-plan
+          path: out/component.json
+
+  # NSkia's generator runs on Linux only; its output is not committed, so the
+  # builds below share it. It must reproduce rust/rustolonia-nskia-sys.
+  generate:
+    name: generate NSkia bindings
+    needs: plan
+    if: needs.plan.outputs.exists != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out avalonia-nskia
+        run: git submodule update --init --recursive avalonia-nskia
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: avalonia-nskia/global.json
+      - name: Apply nskia-patches
+        shell: pwsh
+        run: ./nskia-patches/apply-nskia-patches.ps1 -NSkiaRoot avalonia-nskia
+      - name: Generate the bindings
+        working-directory: avalonia-nskia
+        # The generator runs in NSkia's Docker image, whose Launchpad and apt
+        # downloads fail now and then: retry, reusing the layers already made.
+        run: |
+          chmod +x ./build.sh
+          for attempt in 1 2 3; do
+            ./build.sh GenerateBindings && exit 0
+            [ "$attempt" -lt 3 ] || exit 1
+            echo "::warning::Generating the NSkia bindings failed (attempt $attempt of 3), retrying"
+            sleep $((30 * attempt))
+          done
+      - name: Check the vendored Rust bindings
+        shell: pwsh
+        run: ./rust/sync-nskia.ps1 -Check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nskia-generated
+          path: |
+            avalonia-nskia/native/generated
+            avalonia-nskia/rust/nskia-sys/src/generated
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+  build:
+    name: NSkia ${{ matrix.rid }}
+    needs: [plan, generate]
+    if: needs.plan.outputs.exists != 'true'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, runner: windows-2022, target: x86_64-pc-windows-msvc, run: true }
+          - { rid: win-arm64, runner: windows-2022, target: aarch64-pc-windows-msvc, run: false }
+          - { rid: linux-x64, runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu, run: true }
+          - { rid: linux-arm64, runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, run: true }
+          - { rid: osx-x64, runner: macos-15, target: x86_64-apple-darwin, run: false }
+          - { rid: osx-arm64, runner: macos-15, target: aarch64-apple-darwin, run: true }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - name: Enable long paths
+        if: runner.os == 'Windows'
+        run: git config --system core.longpaths true
+      - uses: actions/checkout@v4
+      - name: Check out avalonia-nskia
+        run: git submodule update --init --recursive avalonia-nskia
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: avalonia-nskia/global.json
+      - name: Apply nskia-patches
+        shell: pwsh
+        run: ./nskia-patches/apply-nskia-patches.ps1 -NSkiaRoot avalonia-nskia
+      - uses: actions/download-artifact@v4
+        with:
+          name: nskia-generated
+          path: avalonia-nskia
+      - name: Install Ninja
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then choco install ninja -y --no-progress; else brew install ninja; fi
+      # Windows: clang-cl and lld-link from the runner's LLVM; Linux: NSkia's
+      # Ubuntu 20.04 Docker image (glibc 2.31); macOS: Xcode.
+      - name: Build the static libnskia
+        shell: pwsh
+        run: ./rust/static-deps/nskia/build-nskia.ps1 -Rid ${{ matrix.rid }} -Output out/incoming/native-nskia-${{ matrix.rid }}
+      - name: Repair Rust shims (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$HOME/.cargo/bin"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | bash -s -- -y --default-toolchain none --no-modify-path --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # Links the library into the binding crate's tests: every thunk the
+      # bindings declare must resolve, and the binding hash must match.
+      - name: Link smoke test
+        shell: pwsh
+        working-directory: rust
+        env:
+          NSKIA_NATIVE_DIR: ${{ github.workspace }}/out/incoming/native-nskia-${{ matrix.rid }}
+          RUSTOLONIA_RENDERER: skia
+        run: |
+          rustup show
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup target add ${{ matrix.target }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($IsWindows) { $env:RUSTFLAGS = '-C target-feature=+crt-static' }
+          $cargoArgs = @('test', '--locked', '-p', 'rustolonia-nskia-sys', '--target', '${{ matrix.target }}')
+          if ('${{ matrix.run }}' -ne 'true') { $cargoArgs += '--no-run' }
+          cargo @cargoArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-nskia-${{ matrix.rid }}
+          path: out/incoming/native-nskia-${{ matrix.rid }}
+          if-no-files-found: error
+
+  bundle:
+    needs: [plan, build]
+    if: ${{ always() && needs.plan.result == 'success' && needs.plan.outputs.exists != 'true' && !failure() && !cancelled() }}
+    name: bundle and cache static NSkia
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: component-${{ needs.plan.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nskia-plan
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-nskia-*
+          path: out/incoming
+      - name: Verify and bundle component
+        shell: pwsh
+        run: ./rust/static-deps/artifacts.ps1 bundle -InputPath out/component.json -Incoming out/incoming -Output out/component
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nskia-native
+          path: out/component/
+          if-no-files-found: error
+      - name: Persist immutable component release
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./rust/static-deps/artifacts.ps1 store-component -Output out/component

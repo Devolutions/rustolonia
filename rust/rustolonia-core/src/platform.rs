@@ -59,8 +59,11 @@ struct NativeWindow {
     /// The AccessKit adapter (main windows).
     a11y: Option<accesskit_winit::Adapter>,
     /// GPU presentation, when available.
-    #[cfg(feature = "gpu")]
+    #[cfg(feature = "wgpu-present")]
     gpu: Option<crate::gpu::GpuSurface>,
+    /// Skia drawing on the GPU, when available.
+    #[cfg(rustolonia_skia_gpu)]
+    skia_gl: Option<crate::skia::gl::GlSurface>,
 }
 
 struct Timer {
@@ -792,6 +795,12 @@ pub fn set_android_app(app: winit::platform::android::activity::AndroidApp) {
 
 pub fn run(started: Box<dyn FnOnce()>) -> i32 {
     let _ = UI_THREAD.set(std::thread::current().id());
+    // A list of renderers none of which this build can use is an error,
+    // not a quiet fall back to tiny-skia.
+    if let Err(e) = crate::renderer::renderers() {
+        eprintln!("rustolonia-core: {e}");
+        return 1;
+    }
     #[allow(unused_mut)]
     let mut builder = EventLoop::<()>::with_user_event();
     #[cfg(target_os = "android")]
@@ -1761,10 +1770,12 @@ fn realize(el: &ActiveEventLoop, node: NodeId) -> Result<(), String> {
                 popup_offset: Point::default(),
                 hidden: false,
                 a11y: Some(adapter),
-                #[cfg(feature = "gpu")]
+                #[cfg(feature = "wgpu-present")]
                 gpu: crate::gpu::enabled()
                     .then(|| crate::gpu::GpuSurface::new(window.clone()))
                     .flatten(),
+                #[cfg(rustolonia_skia_gpu)]
+                skia_gl: skia_gl_surface(&window),
             },
         );
     });
@@ -2371,8 +2382,10 @@ fn create_popup_window(
                 popup_offset: bounds.origin(),
                 hidden: false,
                 a11y: None,
-                #[cfg(feature = "gpu")]
+                #[cfg(feature = "wgpu-present")]
                 gpu: None,
+                #[cfg(rustolonia_skia_gpu)]
+                skia_gl: None,
             },
         );
     });
@@ -2520,6 +2533,12 @@ fn render(id: WindowId) {
     }
     let popup = with_platform(|p| p.windows.get(&id).is_some_and(|w| w.popup_owner.is_some()));
     let (pw, ph) = (size.width.max(1), size.height.max(1));
+    let caret = caret_visible();
+    #[cfg(rustolonia_skia_gpu)]
+    if render_skia_gl(id, node, (pw, ph), scale as f32, caret) {
+        rendered(id, node, popup);
+        return;
+    }
     // A resized window keeps its frame's memory (every pixel is drawn again),
     // so a resize does not fault in a fresh allocation each frame.
     let pixmap = match with_platform(|p| p.windows.get_mut(&id).and_then(|w| w.pixmap.take())) {
@@ -2535,7 +2554,6 @@ fn render(id: WindowId) {
     let Some(mut pm) = pixmap else {
         return;
     };
-    let caret = caret_visible();
     tree::with_ui(|ui| {
         if !ui.exists(node) {
             return;
@@ -2546,17 +2564,7 @@ fn render(id: WindowId) {
             crate::render::render_window(ui, node, &mut pm, scale as f32, caret);
         }
     });
-    if !popup {
-        push_a11y(id);
-        // The window's popups show the same frame.
-        with_platform(|p| {
-            for w in p.windows.values() {
-                if w.popup_owner == Some(node) {
-                    w.window.request_redraw();
-                }
-            }
-        });
-    }
+    rendered(id, node, popup);
     with_platform(|p| {
         let Some(w) = p.windows.get_mut(&id) else {
             return;
@@ -2565,7 +2573,7 @@ fn render(id: WindowId) {
             w.pixmap = Some(pm);
             return;
         }
-        #[cfg(feature = "gpu")]
+        #[cfg(feature = "wgpu-present")]
         if let Some(gpu) = w.gpu.as_mut() {
             if gpu.present(&pm) {
                 w.pixmap = Some(pm);
@@ -2588,6 +2596,82 @@ fn render(id: WindowId) {
         }
         w.pixmap = Some(pm);
     });
+}
+
+/// After a window's frame is drawn: its accessibility tree, and the
+/// popups that show the same frame.
+fn rendered(id: WindowId, node: NodeId, popup: bool) {
+    if popup {
+        return;
+    }
+    push_a11y(id);
+    with_platform(|p| {
+        for w in p.windows.values() {
+            if w.popup_owner == Some(node) {
+                w.window.request_redraw();
+            }
+        }
+    });
+}
+
+/// The GPU surface of a new window, when windows draw with Skia on the GPU.
+#[cfg(rustolonia_skia_gpu)]
+fn skia_gl_surface(window: &Window) -> Option<crate::skia::gl::GlSurface> {
+    if !crate::skia::gl::enabled() {
+        return None;
+    }
+    match crate::skia::gl::GlSurface::new(window) {
+        Ok(s) => Some(s),
+        Err(e) => {
+            crate::renderer::log_once(format!(
+                "skia-gpu is unavailable in a window, drawing with {} on the CPU: {e}",
+                cpu_renderer_name()
+            ));
+            None
+        }
+    }
+}
+
+/// The name of the renderer a window falls back to from Skia on the GPU.
+#[cfg(rustolonia_skia_gpu)]
+fn cpu_renderer_name() -> &'static str {
+    match crate::canvas::backend() {
+        crate::canvas::Backend::Skia => "skia-cpu",
+        crate::canvas::Backend::Software => "software",
+    }
+}
+
+/// Draws a window's frame with Skia on the GPU. False when the window has
+/// no GPU surface or it failed (it is then dropped, and frames are drawn on
+/// the CPU from now on); transparent windows are presented from a pixmap.
+#[cfg(rustolonia_skia_gpu)]
+fn render_skia_gl(id: WindowId, node: NodeId, size: (u32, u32), scale: f32, caret: bool) -> bool {
+    if crate::window_style::is_transparent(node) {
+        return false;
+    }
+    let Some(mut gl) = with_platform(|p| p.windows.get_mut(&id).and_then(|w| w.skia_gl.take()))
+    else {
+        return false;
+    };
+    let ok = tree::with_ui(|ui| {
+        !ui.exists(node)
+            || gl.draw(size.0, size.1, |canvas| {
+                crate::render::render_window_to(ui, node, canvas, scale, caret)
+            })
+    });
+    if ok {
+        with_platform(|p| {
+            if let Some(w) = p.windows.get_mut(&id) {
+                w.skia_gl = Some(gl);
+            }
+        });
+    } else {
+        crate::renderer::log_once(format!(
+            "skia-gpu failed in a window, drawing with {} on the CPU",
+            cpu_renderer_name()
+        ));
+    }
+    ok
 }
 
 // ----- keyboard mapping -------------------------------------------------------------

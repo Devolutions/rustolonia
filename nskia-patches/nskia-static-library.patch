@@ -1,0 +1,322 @@
+diff --git a/.nuke/build.schema.json b/.nuke/build.schema.json
+index 03a7fc85a91456de11941787289aa76736931703..0689226fed8d538e240d9fd2a47b317e721a0a7d 100644
+--- a/.nuke/build.schema.json
++++ b/.nuke/build.schema.json
+@@ -159,6 +159,10 @@
+           "type": "string",
+           "description": "GitHub repository of the Skia releases for BumpSkia (default: the one in skia.lock.json)"
+         },
++        "Static": {
++          "type": "boolean",
++          "description": "Build a static library with Skia merged in, into native/out/<rid>-static (linux-*, win-*, osx-*)"
++        },
+         "Tag": {
+           "type": "string",
+           "description": "Skia release tag for BumpSkia, for example m159-0123456789"
+diff --git a/build/Build.Native.cs b/build/Build.Native.cs
+index 2f63df7343130c47382b4794ea4d232f8155dfb5..fab9de76ad4fa90335645e48a3d5a3b6b8951f9f 100644
+--- a/build/Build.Native.cs
++++ b/build/Build.Native.cs
+@@ -45,7 +45,8 @@ partial class Build
+             var rid = HostOrRid;
+             if (!rid.StartsWith("linux-"))
+             {
+-                await BuildNativeTarget(rid);
++                if (Static) await BuildStaticTarget(rid);
++                else await BuildNativeTarget(rid);
+                 return;
+             }
+             string skia;
+@@ -66,6 +67,7 @@ partial class Build
+                 $"-DNSKIA_SKIA_CONFIG={SkiaConfig}",
+                 $"-DNSKIA_TRACK_LIVE={(TrackLive ? "ON" : "OFF")}",
+             };
++            if (Static) cmakeArgs.Add("-DNSKIA_STATIC=ON");
+             if (NoDocker)
+             {
+                 var skiaRel = Path.GetRelativePath(RootDirectory, skia);
+@@ -91,6 +93,12 @@ partial class Build
+                 args.AddRange(cmakeArgs);
+                 SkiaFetcher.Run("docker", args, LogInfo);
+             }
++            if (Static)
++            {
++                CopyLicenses(skia, StaticOutDir(rid));
++                CheckStatic(rid);
++                return;
++            }
+             CopyLicenses(skia, NativeOutDir(rid));
+             CheckNative(rid);
+         });
+diff --git a/build/Build.Platforms.cs b/build/Build.Platforms.cs
+index 68bb152ec18b6cdca145cbeb882af6e23828c360..8e436a8276a2c5d89bd9e5389288ed7363d973a6 100644
+--- a/build/Build.Platforms.cs
++++ b/build/Build.Platforms.cs
+@@ -80,7 +80,7 @@ partial class Build
+     /// <summary>Builds native/ for one target or slice and returns the build directory.</summary>
+     AbsolutePath CMake(string slice, string skia, string libDir, string defines, IEnumerable<string> args, IReadOnlyDictionary<string, string> env = null)
+     {
+-        var obj = RootDirectory / "native" / "obj" / $"{slice}{(TrackLive ? "-track" : "")}";
++        var obj = RootDirectory / "native" / "obj" / $"{slice}{(TrackLive ? "-track" : "")}{(Static ? "-static" : "")}";
+         var configure = new List<string>
+         {
+             "-S", RootDirectory / "native", "-B", obj, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+diff --git a/build/Build.Static.cs b/build/Build.Static.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..13de6f8e70b18d2bd0a771985384e24615d37dc4
+--- /dev/null
++++ b/build/Build.Static.cs
+@@ -0,0 +1,96 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Linq;
++using System.Threading.Tasks;
++using Nuke.Common;
++using Nuke.Common.IO;
++using NSkia.Tooling;
++using Serilog;
++
++/// <summary>
++/// Static builds (--static): libnskia.a or nskia.lib with the Skia libraries merged in, for linking into an
++/// executable, and nskia-link.txt with the system libraries and frameworks to link with it.
++/// </summary>
++partial class Build
++{
++    [Parameter("Build a static library with Skia merged in, into native/out/<rid>-static (linux-*, win-*, osx-*)")]
++    readonly bool Static;
++
++    static readonly string[] StaticTargets = ["linux-x64", "linux-arm64", "win-x64", "win-arm64", "osx-x64", "osx-arm64"];
++
++    static string StaticLibrary(string target) => target.StartsWith("win-") ? "nskia.lib" : "libnskia.a";
++
++    AbsolutePath StaticOutDir(string target) => RootDirectory / "native" / "out" / $"{target}-static";
++
++    async Task BuildStaticTarget(string target)
++    {
++        if (!StaticTargets.Contains(target)) throw new Exception($"--static builds {string.Join(", ", StaticTargets)}, not {target}");
++        if (TargetHost(target) != HostOs) throw new Exception($"{target} builds on {TargetHost(target)}, not on {HostOs}");
++        if (SkiaDir != null) throw new Exception("--skia-dir is for Linux natives only");
++        var skia = await SkiaFetcher.EnsureSkiaAsync(RootDirectory, target, LogInfo);
++        var outDir = StaticOutDir(target);
++        outDir.CreateOrCleanDirectory();
++        var libDir = SkiaFetcher.LibDir(skia, target);
++        AbsolutePath obj;
++        if (target.StartsWith("win-"))
++        {
++            var arm64 = target == "win-arm64";
++            var llvm = (AbsolutePath)(Environment.GetEnvironmentVariable("NSKIA_LLVM") ?? @"C:\Program Files\LLVM");
++            var triple = arm64 ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc";
++            obj = CMake(target, skia, libDir, Path.Combine(libDir, "defines.txt"),
++            [
++                $"-DCMAKE_C_COMPILER={llvm / "bin" / "clang-cl.exe"}", $"-DCMAKE_CXX_COMPILER={llvm / "bin" / "clang-cl.exe"}",
++                $"-DCMAKE_LINKER={llvm / "bin" / "lld-link.exe"}", $"-DCMAKE_C_COMPILER_TARGET={triple}", $"-DCMAKE_CXX_COMPILER_TARGET={triple}",
++                "-DCMAKE_SYSTEM_NAME=Windows", $"-DCMAKE_SYSTEM_PROCESSOR={(arm64 ? "ARM64" : "AMD64")}", "-DNSKIA_STATIC=ON",
++            ], VsDevEnvironment(arm64 ? "arm64" : "x64"));
++        }
++        else
++        {
++            var sdk = Capture("xcrun", "--sdk", "macosx", "--show-sdk-path").First().Trim();
++            obj = CMake(target, skia, libDir, Path.Combine(libDir, "defines.txt"),
++            [
++                $"-DCMAKE_OSX_SYSROOT={sdk}", $"-DCMAKE_OSX_ARCHITECTURES={(target == "osx-arm64" ? "arm64" : "x86_64")}",
++                "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0", "-DNSKIA_STATIC=ON",
++            ]);
++        }
++        foreach (var file in new[] { StaticLibrary(target), "nskia-link.txt" })
++            File.Copy(obj / "static" / file, outDir / file, true);
++        CopyLicenses(skia, outDir);
++        CheckStatic(target);
++    }
++
++    /// <summary>Checks that the static library defines the thunks and names its link dependencies.</summary>
++    void CheckStatic(string target)
++    {
++        var outDir = StaticOutDir(target);
++        var lib = outDir / StaticLibrary(target);
++        var link = outDir / "nskia-link.txt";
++        foreach (var file in new[] { lib, link })
++            if (!file.FileExists()) throw new Exception($"{file} does not exist");
++        var nm = target.StartsWith("win-")
++            ? Path.Combine(Environment.GetEnvironmentVariable("NSKIA_LLVM") ?? @"C:\Program Files\LLVM", "bin", "llvm-nm.exe")
++            : "nm";
++        // nm prints "<address> T <name>" for a defined function; Apple prefixes C names with an underscore.
++        var defined = Capture(nm, "--defined-only", lib)
++            .Select(l => l.Split((char[])null, StringSplitOptions.RemoveEmptyEntries))
++            .Where(p => p.Length >= 3 && p[1] is "T" or "t")
++            .Select(p => p[2].TrimStart('_'))
++            .ToHashSet(StringComparer.Ordinal);
++        if (!defined.Contains("nskia_binding_hash"))
++            throw new Exception($"{lib} does not define nskia_binding_hash");
++        if (target.StartsWith("linux-"))
++        {
++            // Like libnskia.so, the library must not need libGL or libEGL (merge-static.cmake drops Skia's GLX
++            // and EGL members).
++            var gl = Capture("nm", "--undefined-only", lib)
++                .Select(l => l.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).LastOrDefault())
++                .Where(n => n != null && (n.StartsWith("glX", StringComparison.Ordinal) || n.StartsWith("egl", StringComparison.Ordinal)))
++                .Distinct().ToList();
++            if (gl.Count > 0) throw new Exception($"{lib} needs GLX or EGL: {string.Join(", ", gl)}");
++        }
++        Log.Information("NativeChecks {Target} (static): {Size:N0} bytes, {Thunks} thunks, links [{Link}]",
++            target, new FileInfo(lib).Length, defined.Count(n => n.StartsWith("nskia_", StringComparison.Ordinal)),
++            string.Join(", ", File.ReadAllLines(link).Where(l => l.Length > 0)));
++    }
++}
+diff --git a/native/CMakeLists.txt b/native/CMakeLists.txt
+index abcf47d4c1d7fcb3e5c087a81729abcc4f7a2d41..0dd51037334a6f830f0a25d48e21b96b607645e1 100644
+--- a/native/CMakeLists.txt
++++ b/native/CMakeLists.txt
+@@ -8,6 +8,7 @@ set(NSKIA_DEFINES_FILE "" CACHE FILEPATH "The archive's defines.txt (every targe
+ set(NSKIA_APPLE_TARGET "" CACHE STRING "Clang target triple of an Apple slice, for example arm64-apple-ios15.0-simulator")
+ set(NSKIA_SKIA_CONFIG "Release" CACHE STRING "Release (the pinned archive) or Debug (a BuildSkiaLocal build)")
+ set(NSKIA_TRACK_LIVE OFF CACHE BOOL "Count new/delete of owned types (leak tests)")
++set(NSKIA_STATIC OFF CACHE BOOL "Build a static library for linking into an executable: static/ gets it, with the Skia libraries merged in, and nskia-link.txt (linux-*, win-*, osx-*)")
+ 
+ if(NOT NSKIA_SKIA_DIR)
+   message(FATAL_ERROR "Set NSKIA_SKIA_DIR (./build.sh Native does this)")
+@@ -68,7 +69,11 @@ if(NOT NSKIA_GENERATED)
+   message(FATAL_ERROR "native/generated is empty: run ./build.sh GenerateBindings")
+ endif()
+ 
+-if(_platform STREQUAL "wasm")
++if(NSKIA_STATIC AND NOT _platform MATCHES "^(linux|windows)$" AND NOT NSKIA_RID MATCHES "^osx-")
++  message(FATAL_ERROR "NSKIA_STATIC builds linux-*, win-* and osx-*, not ${NSKIA_RID}")
++endif()
++
++if(_platform STREQUAL "wasm" OR NSKIA_STATIC)
+   add_library(nskia STATIC ${NSKIA_GENERATED} ${NSKIA_MANUAL})
+ else()
+   add_library(nskia SHARED ${NSKIA_GENERATED} ${NSKIA_MANUAL})
+@@ -82,6 +87,10 @@ target_compile_options(nskia PRIVATE ${_defines})
+ if(NSKIA_TRACK_LIVE)
+   target_compile_definitions(nskia PRIVATE NSKIA_TRACK_LIVE=1)
+ endif()
++if(NSKIA_STATIC)
++  # The thunks are linked into an executable: nothing is exported from it.
++  target_compile_definitions(nskia PRIVATE NSKIA_STATIC=1)
++endif()
+ 
+ if(_platform STREQUAL "windows")
+   file(GLOB NSKIA_SKIA_LIBS "${NSKIA_SKIA_LIB_DIR}/*.lib")
+@@ -179,3 +188,40 @@ elseif(_platform STREQUAL "windows")
+     user32 gdi32 ole32 oleaut32 shell32 advapi32 usp10 dwrite d3d12 dxgi d3dcompiler opengl32 fontsub delayimp)
+   set_target_properties(nskia PROPERTIES PREFIX "" OUTPUT_NAME libnskia)
+ endif()
++
++if(NSKIA_STATIC)
++  # One archive with the thunks and the Skia libraries, so an executable links a single library, plus
++  # nskia-link.txt: the system libraries and frameworks to link with it, one "static|system|framework <name>"
++  # per line.
++  set(_static_dir "${CMAKE_CURRENT_BINARY_DIR}/static")
++  if(_platform STREQUAL "windows")
++    set(_static_name nskia.lib)
++    set(_archiver "${CMAKE_LINKER}")
++    set(_system user32 gdi32 ole32 oleaut32 shell32 advapi32 usp10 dwrite d3d12 dxgi d3dcompiler opengl32 fontsub)
++  elseif(_platform STREQUAL "apple")
++    set(_static_name libnskia.a)
++    set(_archiver libtool)
++    set(_system c++)
++  else()
++    set(_static_name libnskia.a)
++    set(_archiver "${CMAKE_AR}")
++    set(_system stdc++ fontconfig pthread dl m)
++  endif()
++  set(_link "static ${_static_name}\n")
++  foreach(_s ${_system})
++    string(APPEND _link "system ${_s}\n")
++  endforeach()
++  if(_platform STREQUAL "apple")
++    foreach(_f ${_frameworks})
++      string(APPEND _link "framework ${_f}\n")
++    endforeach()
++  endif()
++  file(WRITE "${_static_dir}/nskia-link.txt" "${_link}")
++  string(REPLACE ";" "\n" _skia_lines "${NSKIA_SKIA_LIBS}")
++  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/skia-libs.txt" "${_skia_lines}\n")
++  add_custom_command(TARGET nskia POST_BUILD
++    COMMAND "${CMAKE_COMMAND}" "-DPLATFORM=${_platform}" "-DARCHIVER=${_archiver}" "-DTHUNKS=$<TARGET_FILE:nskia>"
++      "-DLIBS=${CMAKE_CURRENT_BINARY_DIR}/skia-libs.txt" "-DOUTPUT=${_static_dir}/${_static_name}"
++      -P "${CMAKE_CURRENT_SOURCE_DIR}/merge-static.cmake"
++    VERBATIM)
++endif()
+diff --git a/native/build-native.sh b/native/build-native.sh
+index 65b45ec9a4751f8bec9bc52b9ed2d6f0a6d0e08d..7d96d72ccaba90a108d85b37729ba5c4b9c9b521 100755
+--- a/native/build-native.sh
++++ b/native/build-native.sh
+@@ -9,7 +9,14 @@ OUT=native/out/$RID
+ # One build directory per variant (archive, Debug or Release, tracking), so variants do not rebuild each other.
+ VARIANT=$(printf '%s ' "$SKIA" "$@" | md5sum | cut -c1-8)
+ OBJ="native/obj/$RID-$VARIANT"
+-mkdir -p "$OUT"
+ cmake -S native -B "$OBJ" -G Ninja -DCMAKE_BUILD_TYPE=Release -DNSKIA_RID="$RID" -DNSKIA_SKIA_DIR="$(cd "$SKIA" && pwd)" "$@"
+ cmake --build "$OBJ"
+-cp "$OBJ/libnskia.so" "$OUT/libnskia.so"
++if [ -f "$OBJ/static/libnskia.a" ]; then
++  # -DNSKIA_STATIC=ON: the merged static library and its link file.
++  OUT=$OUT-static
++  mkdir -p "$OUT"
++  cp "$OBJ/static/libnskia.a" "$OBJ/static/nskia-link.txt" "$OUT/"
++else
++  mkdir -p "$OUT"
++  cp "$OBJ/libnskia.so" "$OUT/libnskia.so"
++fi
+diff --git a/native/include/nskia_common.h b/native/include/nskia_common.h
+index dd1c71f5eace8b389f180f9449dbca65601415a0..5026057c09fc3ef568180bc474c6eac06e6ef49d 100644
+--- a/native/include/nskia_common.h
++++ b/native/include/nskia_common.h
+@@ -19,7 +19,9 @@
+ #include "include/core/SkSpan.h"
+ #include "include/core/SkString.h"
+ 
+-#if defined(_WIN32)
++#if defined(NSKIA_STATIC)
++#define NSKIA_API
++#elif defined(_WIN32)
+ #define NSKIA_API __declspec(dllexport)
+ #else
+ #define NSKIA_API __attribute__((visibility("default")))
+diff --git a/native/merge-static.cmake b/native/merge-static.cmake
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd79aa33c16886f9714d77d1e6d619759538384b
+--- /dev/null
++++ b/native/merge-static.cmake
+@@ -0,0 +1,38 @@
++# Merges the thunk library and the Skia libraries into one static library (NSKIA_STATIC builds).
++# cmake -DPLATFORM=linux|windows|apple -DARCHIVER=<ar|lld-link|libtool> -DTHUNKS=<library> -DLIBS=<file of paths>
++#       -DOUTPUT=<library> -P merge-static.cmake
++file(STRINGS "${LIBS}" _libs)
++get_filename_component(_dir "${OUTPUT}" DIRECTORY)
++file(MAKE_DIRECTORY "${_dir}")
++file(REMOVE "${OUTPUT}")
++if(PLATFORM STREQUAL "windows")
++  execute_process(COMMAND "${ARCHIVER}" /lib /NOLOGO "/OUT:${OUTPUT}" "${THUNKS}" ${_libs} RESULT_VARIABLE _result)
++elseif(PLATFORM STREQUAL "apple")
++  execute_process(COMMAND "${ARCHIVER}" -static -no_warning_for_no_symbols -o "${OUTPUT}" "${THUNKS}" ${_libs}
++    RESULT_VARIABLE _result)
++else()
++  # An MRI script keeps every member of every archive, including members with the same name.
++  set(_script "CREATE ${OUTPUT}\nADDLIB ${THUNKS}\n")
++  set(_drop "")
++  foreach(_lib ${_libs})
++    string(APPEND _script "ADDLIB ${_lib}\n")
++    # Skia's GLX (x64) or EGL (arm64) GrGLMakeNativeInterface() would come before nskia_gl_stubs.cpp's and
++    # need libGL or libEGL: drop it, as linking libnskia.so does (the interface comes from the caller's GetProc).
++    execute_process(COMMAND "${ARCHIVER}" t "${_lib}" OUTPUT_VARIABLE _members RESULT_VARIABLE _listed)
++    if(NOT _listed EQUAL 0)
++      message(FATAL_ERROR "Listing ${_lib} failed: ${_listed}")
++    endif()
++    string(REGEX MATCHALL "gpu\\.GrGLMake(NativeInterface_glx|NativeInterface_egl|GLXInterface|EGLInterface)\\.o" _found "${_members}")
++    list(APPEND _drop ${_found})
++  endforeach()
++  foreach(_member ${_drop})
++    string(APPEND _script "DELETE ${_member}\n")
++  endforeach()
++  string(APPEND _script "SAVE\nEND\n")
++  file(WRITE "${OUTPUT}.mri" "${_script}")
++  execute_process(COMMAND "${ARCHIVER}" -M INPUT_FILE "${OUTPUT}.mri" RESULT_VARIABLE _result)
++  file(REMOVE "${OUTPUT}.mri")
++endif()
++if(NOT _result EQUAL 0)
++  message(FATAL_ERROR "Merging ${OUTPUT} failed: ${_result}")
++endif()

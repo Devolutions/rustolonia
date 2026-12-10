@@ -39,6 +39,10 @@ pub mod theming {
     pub use rustolonia_theme_simple as simple;
 }
 
+/// The renderers of the Rust core and the list that orders them (see
+/// `rustolonia::Renderer`).
+pub use rustolonia_core::renderer;
+
 use com::{alloc_str, host_alloc, host_free, new_obj, out, Target};
 use std::ffi::c_void;
 use std::sync::Mutex;

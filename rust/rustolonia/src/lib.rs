@@ -19,6 +19,7 @@ pub mod native_menu;
 pub mod offscreen;
 pub mod pixel_surface;
 pub mod reactive;
+mod renderer;
 mod resource_scope;
 mod runtime;
 pub mod shell;
@@ -61,6 +62,7 @@ pub use reactive::{
     provide_context, use_context, Effect, Memo, NodeRef, PathTwoWay, PropertyPath, ReactiveScope,
     Resource, ResourceState, Signal, SignalWriter, TwoWay,
 };
+pub use renderer::{Renderer, RENDERER_ENV_VAR};
 pub use resource_scope::ResourceScope;
 pub use runtime::{
     discover_host_path, with_ui_error_handler, App, AppContext, AppScope, AsControl, Core,

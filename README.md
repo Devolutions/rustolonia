@@ -12,6 +12,8 @@ pinned `avalonia-src` producer submodule at upstream Avalonia `12.2.1` (commit
 |---|---|
 | `avalonia-src/` | Avalonia producer pinned to the upstream `12.2.1` tag (`f82550b9cd828c89a362de308cf57e433b6f147f`), cloned from `AvaloniaUI/Avalonia` |
 | `avalonia-patches/` | Additive framework patches applied onto the pinned checkout (see its README + UPSTREAM.md) |
+| `avalonia-nskia/` | [Avalonia.NSkia](https://github.com/AvaloniaUI/Avalonia.NSkia) pinned for the Rust core's Skia renderer, built as a static library by CI |
+| `nskia-patches/` | The Rust bindings generator and static library build applied onto the pinned NSkia (see its README) |
 | `rust/` | The Rust workspace: `rustolonia` (safe bindings), `rustolonia-macros` (`rsx!`, `#[component]`, `#[derive(Lens)]`, `color!`, `tracks!`, `fmt!`), `rustolonia-sys` (ABI bindings), `rustolonia-bindgen` (IR to Rust generator), `rustolonia-apk` (Cargo-only Android APK packager), `avalonia-sample` (flagship sample's application-owned view-model API), templates, build scripts, and the checked-in IR |
 | `host/` | `Avalonia.Host` - the C# NativeAOT host that serves the ABI, plus its generated object model |
 | `projection/` | The projection pipeline: IR extraction, C#/header emitters, and the generator tools |
