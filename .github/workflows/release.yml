@@ -9,13 +9,15 @@ name: Release
 #                Optionally publish crates after approval in `crates-io`.
 #   The manual fallback splits this into phase=build, a local checksum
 #   commit and tag push, then phase=publish with build_run_id.
+#   phase=crates publishes the crates of an existing tag and release, for
+#   example when publish-crates failed after the release went out.
 #   phase=dry-run builds a branch and stages separate, non-release artifacts.
 
 on:
   workflow_dispatch:
     inputs:
       phase:
-        description: dry-run builds without publishing; all builds, pins, tags and publishes; build and publish are the manual path
+        description: dry-run builds without publishing; all builds, pins, tags and publishes; build and publish are the manual path; crates publishes the crates of an existing release
         default: all
         required: true
         type: choice
@@ -23,6 +25,7 @@ on:
           - all
           - build
           - publish
+          - crates
           - dry-run
       version:
         description: Release version (without v); must match the checked-in versions
@@ -30,7 +33,7 @@ on:
         required: true
         type: string
       publish_crates:
-        description: Also publish to crates.io (requires trusted publishing and environment approval)
+        description: Also publish to crates.io (requires trusted publishing and environment approval); phase=crates always does
         default: false
         type: boolean
       build_run_id:
@@ -918,20 +921,71 @@ jobs:
   publish-crates:
     name: publish crates ${{ inputs.version }}
     needs: publish
+    # phase=crates runs this job alone, against an existing tag and release.
     if: >-
-      !cancelled() && needs.publish.result == 'success' && github.event_name == 'workflow_dispatch' &&
-      (inputs.phase == 'publish' || inputs.phase == 'all') && inputs.publish_crates && !inputs.draft
+      !cancelled() && github.event_name == 'workflow_dispatch' &&
+      (inputs.phase == 'crates' ||
+       (needs.publish.result == 'success' && (inputs.phase == 'publish' || inputs.phase == 'all') &&
+        inputs.publish_crates && !inputs.draft))
     runs-on: ubuntu-22.04
     environment: crates-io
     permissions:
       contents: read
       id-token: write
+    env:
+      VERSION: ${{ inputs.version }}
+      # The checkout's .cargo/config.toml turns downloads off. Verifying the
+      # packaged rustolonia-nskia-sys needs the libnskia of the release, which
+      # build.rs downloads and checks against the tag's nskia-checksums.txt.
+      RUSTOLONIA_NO_DOWNLOAD: '0'
     steps:
       - uses: actions/checkout@v4
         with:
           ref: v${{ inputs.version }}
 
+      - name: Check the crates phase
+        if: inputs.phase == 'crates'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRAFT: ${{ inputs.draft }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          if ($env:GITHUB_REF -ne 'refs/heads/master') { throw 'Dispatch phase=crates from master.' }
+          if ($env:DRAFT -eq 'true' -or $env:BUILD_RUN_ID) { throw 'draft and build_run_id are not used by phase=crates.' }
+          . ./rust/package-shared.ps1
+          $version = Get-RustoloniaReleaseVersion -RustoloniaRoot $PWD
+          if ($version -ne $env:VERSION) { throw "Tag v$env:VERSION holds version $version." }
+          $release = gh release view "v$env:VERSION" --json isDraft | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw "Release v$env:VERSION does not exist; publish it first." }
+          if ($release.isDraft) { throw "Release v$env:VERSION is still a draft; publish it first." }
+
+      # Trusted publishing cannot create a crate, and a crate that cannot be
+      # published stops `cargo publish` after the ones before it went out.
+      # Fail before publishing anything, and skip what is already published
+      # so a partly published release can be finished.
+      - id: crates
+        name: Check the crates on crates.io
+        shell: pwsh
+        run: |
+          $crates = @('rustolonia-sys', 'rustolonia-macros', 'rustolonia-bindgen', 'rustolonia-nskia-sys', 'rustolonia-core', 'rustolonia-theme', 'rustolonia-theme-fluent', 'rustolonia-theme-simple', 'rustolonia-host', 'rustolonia')
+          $missing = @()
+          $pending = @()
+          foreach ($crate in $crates) {
+            $response = Invoke-WebRequest -Uri "https://index.crates.io/$($crate.Substring(0, 2))/$($crate.Substring(2, 2))/$crate" -SkipHttpErrorCheck
+            if ($response.StatusCode -eq 404) { $missing += $crate; continue }
+            if ($response.StatusCode -ne 200) { throw "crates.io index returned $($response.StatusCode) for $crate." }
+            $versions = $response.Content -split "`n" | Where-Object { $_ } | ForEach-Object { ($_ | ConvertFrom-Json).vers }
+            if ($versions -contains $env:VERSION) { Write-Host "$crate $env:VERSION is already published." } else { $pending += $crate }
+          }
+          if ($missing) {
+            throw "Not on crates.io yet: $($missing -join ', '). Publish this release's crates by hand (rust/PRODUCTIZATION.md#publishing-a-new-crate)."
+          }
+          "packages=$(($pending | ForEach-Object { "-p $_" }) -join ' ')" >> $env:GITHUB_OUTPUT
+
       - name: Set up Rust
+        if: steps.crates.outputs.packages != ''
         shell: pwsh
         run: |
           rustup show
@@ -942,15 +996,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package the crates
+        if: steps.crates.outputs.packages != ''
         working-directory: rust
-        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+        env:
+          PACKAGES: ${{ steps.crates.outputs.packages }}
+        run: cargo package --locked $PACKAGES --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 
       # Verified Marketplace publisher; also used by IronRDP and picky-rs.
       - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.crates.outputs.packages != ''
         id: crates-io-auth
 
       - name: Publish the crates
+        if: steps.crates.outputs.packages != ''
         working-directory: rust
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
-        run: cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
+          PACKAGES: ${{ steps.crates.outputs.packages }}
+        run: cargo publish --locked $PACKAGES

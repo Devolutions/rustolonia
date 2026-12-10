@@ -725,8 +725,23 @@ cause and dispatch `phase = all` again. If `publish` or `publish-crates`
 fails after the push, the tag already exists and a new `phase = all` run
 refuses to start. Re-run only the failed jobs of the same run
 (`gh run rerun RUN_ID --failed`). They reuse its artifacts, build commit,
-and pinned commit. `phase = publish` cannot take over, because it requires
+and pinned commit, and also its workflow file. `phase = publish` cannot take over, because it requires
 a `build_run_id` whose run succeeded.
+
+If `publish-crates` failed because of the workflow itself, a re-run fails the
+same way. Fix the workflow on `master`, then dispatch `phase = crates` for the
+released version:
+
+```powershell
+gh workflow run release.yml --repo Devolutions/rustolonia --ref master -f phase=crates -f version=X.Y.Z
+```
+
+It runs only the `publish-crates` job, against the existing `vX.Y.Z` tag. It
+requires the published, non-draft GitHub release, and needs the same `crates-io` approval.
+Before publishing, the job checks crates.io. It stops without publishing
+anything if a crate does not exist there yet (see
+[Publishing a new crate](#publishing-a-new-crate)), and it skips crates
+already published at `X.Y.Z`, so it can finish a partly published release.
 
 #### Manual two-dispatch release (fallback)
 
@@ -778,10 +793,14 @@ a `build_run_id` whose run succeeded.
    `rustolonia-core`, `rustolonia-theme`, `rustolonia-theme-fluent`,
    `rustolonia-theme-simple`,
    `rustolonia-host` and `rustolonia`. `rustolonia-apk` (installed from the
-   tag) and `rustolonia-parity` are not published. A crate it cannot publish
-   stops the job after the crates before it are already published, so
-   publish a release that adds a crate by hand (see
-   [Publishing a new crate](#publishing-a-new-crate)).
+   tag) and `rustolonia-parity` are not published. The job first checks
+   crates.io. If a crate does not exist there yet, it stops before publishing
+   anything, so publish a release that adds a crate by hand (see
+   [Publishing a new crate](#publishing-a-new-crate)). Crates already
+   published at this version are skipped. Packaging verifies
+   `rustolonia-nskia-sys` against the libnskia archives of the release, so
+   the job sets `RUSTOLONIA_NO_DOWNLOAD=0` over the repository's
+   `.cargo/config.toml`.
    This cannot be combined with `draft = true`. Re-running publication for
    an existing release fails rather than overwriting assets.
 
@@ -832,13 +851,25 @@ or the theme crates `rustolonia-theme`, `rustolonia-theme-fluent` and
 by hand:
 
 1. Dispatch the release with `publish_crates = false`.
-2. From a checkout of the `vX.Y.Z` tag, a maintainer publishes every crate,
-   with a personal crates.io API token, using the job's command:
+2. From a clean clone of the `vX.Y.Z` tag, a maintainer publishes every
+   crate with a personal crates.io API token, using the job's command. Use a
+   regular clone, not a `git worktree`: `cargo package` can fail in a
+   worktree with "The system cannot find the path specified". Downloads must
+   be on, so that packaging can verify `rustolonia-nskia-sys` against the
+   release's libnskia. On Windows, libnskia needs the static C runtime:
 
    ```powershell
-   cd rust
+   git clone --branch vX.Y.Z --depth 1 https://github.com/Devolutions/rustolonia.git rustolonia-vX.Y.Z
+   cd rustolonia-vX.Y.Z/rust
+   $env:RUSTOLONIA_NO_DOWNLOAD = '0'
+   $env:RUSTFLAGS = '-C target-feature=+crt-static'   # Windows only
+   cargo login   # paste the personal token
    cargo publish --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia
    ```
+
+   Run `cargo publish --dry-run` with the same arguments first. If a
+   publication stops partway, run the command again without the `-p` entries
+   already on crates.io.
 
 3. On crates.io, add the other maintainers as owners of each new crate,
    and in its settings add a trusted publisher: repository
