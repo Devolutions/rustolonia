@@ -1,6 +1,6 @@
 [package]
 name = "rustolonia-macros"
-version = "12.2.3"
+version = "12.2.4"
 edition = "2021"
 license = "MIT"
 description = "Procedural macros (rsx!, #[component], color!, tracks!, #[derive(Lens)]) for Rustolonia"

@@ -1,7 +1,7 @@
 # Vendored from AvaloniaUI/Avalonia.NSkia ddfdb54442 with nskia-patches by rust/sync-nskia.ps1. Do not edit; build.rs, build_support/ and tests/ are Rustolonia's.
 [package]
 name = "rustolonia-nskia-sys"
-version = "12.2.3"
+version = "12.2.4"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/Devolutions/rustolonia"
