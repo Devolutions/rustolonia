@@ -344,6 +344,9 @@ public partial interface IAvnControlFactory
     int GetScrollViewerStatics(out IAvnScrollViewerStatics? value);
 
     [PreserveSig]
+    int GetTextSearchStatics(out IAvnTextSearchStatics? value);
+
+    [PreserveSig]
     int GetToolTipStatics(out IAvnToolTipStatics? value);
 
     [PreserveSig]
@@ -1968,6 +1971,12 @@ public sealed partial class AvnControlFactory : IAvnControlFactory
     public int GetScrollViewerStatics(out IAvnScrollViewerStatics? value)
     {
         value = new AvnScrollViewerStatics();
+        return global::Avalonia.Host.HResults.S_OK;
+    }
+
+    public int GetTextSearchStatics(out IAvnTextSearchStatics? value)
+    {
+        value = new AvnTextSearchStatics();
         return global::Avalonia.Host.HResults.S_OK;
     }
 

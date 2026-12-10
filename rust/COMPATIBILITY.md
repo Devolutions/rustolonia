@@ -722,6 +722,21 @@ accurate reason: its modal completion needs the dialog-owner lifetime the
 projected Show overloads do not carry. The gap report drops to 159
 entries.
 
+The item-text pass projects the `TextSearch.Text` attached property. It adds
+the new `IAvnTextSearchStatics` interface (`get_text`/`set_text`, a nullable
+UTF-16 string) and grows `IAvnControlFactory` in place with
+`get_text_search_statics`, so the factory slots after it shift by one and the
+header fingerprint requires a matching host. Text content crosses as a
+`TextBlock`, and Avalonia reads an item's text from `TextSearch.Text` before
+falling back to `Content.ToString()`. Before this pass, an editable `ComboBox`
+of string items showed `Avalonia.Controls.TextBlock` for the selected item on
+the .NET core, and type-ahead search matched that name. The safe `set_content`
+of `ListBoxItem` and its descendants (`ComboBoxItem`, `TableViewRow`) now sets
+`TextSearch.Text` from `TextBlock` content and keeps a value the application
+set; see [Item text](MARSHALLING.md#item-text). The Rust core declares
+`TextSearch.Text` and prefers it over the content text, as Avalonia does.
+`TextSearch.TextBinding` stays a gap.
+
 `projection.ir.json` needs no schema change to carry a member whose CLR type is
 not `string` but whose ABI slot is: the existing `kind` and `managedTypeName`
 pair already says both, exactly as it does for an enum carried as `I32`. A

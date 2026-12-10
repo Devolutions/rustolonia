@@ -517,6 +517,7 @@ props! {
     IS_EXTENDED_INTO_WINDOW_DECORATIONS = "IsExtendedIntoWindowDecorations": T::Bool, false, Def::Bool(false);
     WINDOW_DECORATION_MARGIN = "WindowDecorationMargin": T::Thickness, false, Def::Thickness;
     TOOL_TIP_TEXT = "ToolTipText": T::Str, false, Def::Null;
+    TEXT_SEARCH_TEXT = "TextSearch.Text": T::Str, false, Def::Null;
     // automation
     AUTOMATION_ID = "AutomationProperties.AutomationId": T::Str, false, Def::Null;
     AUTOMATION_HELP_TEXT = "AutomationProperties.HelpText": T::Str, false, Def::Null;

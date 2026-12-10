@@ -50,6 +50,50 @@ impl IntoContent for Option<Control> {
     }
 }
 
+/// The text of a content control when it is a `TextBlock`, which is how text
+/// content crosses the ABI.
+fn text_block_text(content: Option<&sys::ComPtr<sys::IAvnControl>>) -> Result<Option<String>> {
+    let Some(content) = content else {
+        return Ok(None);
+    };
+    match (Control {
+        raw: content.clone(),
+    })
+    .cast::<TextBlock>()
+    {
+        Some(text_block) => Ok(Some(text_block.text()?.unwrap_or_default())),
+        None => Ok(None),
+    }
+}
+
+/// `set_content` of an item container: `ListBoxItem` and its descendants
+/// (`ComboBoxItem`, `TableViewRow`).
+///
+/// Text content crosses the ABI as a `TextBlock`, and Avalonia takes an item's
+/// text from `TextSearch.Text`, falling back to `Content.ToString()`: without
+/// `TextSearch.Text`, an editable `ComboBox` shows `Avalonia.Controls.TextBlock`
+/// for the selected item and type-ahead search matches that name. So when the
+/// content is a `TextBlock`, its text also becomes the item's
+/// `TextSearch.Text`.
+///
+/// A `TextSearch.Text` the application set itself is kept: the value is only
+/// replaced while it is empty or still the text of the previous content.
+pub(crate) fn set_item_content(item: &crate::ListBoxItem, value: impl IntoContent) -> Result<()> {
+    let content = value.into_content_control()?;
+    let previous = text_block_text(item.raw.get_content()?.as_ref())?;
+    let current = item.text_search_text()?.unwrap_or_default();
+    item.raw.set_content(content.as_ref())?;
+    let derived = current.is_empty() || previous.as_deref() == Some(current.as_str());
+    if !derived {
+        return Ok(());
+    }
+    let text = text_block_text(content.as_ref())?.unwrap_or_default();
+    if text != current {
+        item.set_text_search_text(text)?;
+    }
+    Ok(())
+}
+
 /// Safe predicate wrapper for `AutoCompleteBox::item_filter`.
 #[derive(Clone, Debug)]
 pub struct ItemFilter {

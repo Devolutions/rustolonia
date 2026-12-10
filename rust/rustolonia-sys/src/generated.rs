@@ -149950,6 +149950,43 @@ impl ComPtr<IAvnScrollViewerStatics> {
     }
 }
 
+pub const I_AVN_TEXT_SEARCH_STATICS_IID: Guid = Guid { data1: 0xDA63975A, data2: 0x3394, data3: 0x5A6C, data4: [0x88, 0xDE, 0x4A, 0xA1, 0x26, 0xC3, 0x61, 0x3C] };
+
+#[repr(C)]
+struct IAvnTextSearchStaticsVtbl {
+    query_interface: unsafe extern "system" fn(*mut IUnknown, *const Guid, *mut *mut c_void) -> i32,
+    add_ref: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    release: unsafe extern "system" fn(*mut IUnknown) -> u32,
+    get_text: unsafe extern "system" fn(*mut IAvnTextSearchStatics, *mut IAvnControl, *mut *mut u16) -> i32,
+    set_text: unsafe extern "system" fn(*mut IAvnTextSearchStatics, *mut IAvnControl, *mut u16) -> i32,
+}
+
+#[repr(C)]
+pub struct IAvnTextSearchStatics {
+    vtbl: *const IAvnTextSearchStaticsVtbl,
+}
+
+unsafe impl ComInterface for IAvnTextSearchStatics {
+    const IID: Guid = I_AVN_TEXT_SEARCH_STATICS_IID;
+}
+
+impl ComPtr<IAvnTextSearchStatics> {
+    pub fn get_text(&self, target: &ComPtr<IAvnControl>) -> Result<*mut u16> {
+        unsafe {
+            let mut value: *mut u16 = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text)(self.as_raw(), target.as_raw(), &mut value);
+            hresult::check(hr).map(|_| value)
+        }
+    }
+    pub fn set_text(&self, target: &ComPtr<IAvnControl>, value: &[u16]) -> Result<()> {
+        let value = crate::terminated_utf16(value);
+        unsafe {
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().set_text)(self.as_raw(), target.as_raw(), value.as_ptr().cast_mut());
+            hresult::check(hr)
+        }
+    }
+}
+
 pub const I_AVN_TOOL_TIP_STATICS_IID: Guid = Guid { data1: 0x5C660EB0, data2: 0xDE37, data3: 0x57B3, data4: [0x99, 0x61, 0xB3, 0x8D, 0x4A, 0xC1, 0xCD, 0xB2] };
 
 #[repr(C)]
@@ -150225,6 +150262,7 @@ struct IAvnControlFactoryVtbl {
     get_grid_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnGridStatics) -> i32,
     get_relative_panel_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnRelativePanelStatics) -> i32,
     get_scroll_viewer_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnScrollViewerStatics) -> i32,
+    get_text_search_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnTextSearchStatics) -> i32,
     get_tool_tip_statics: unsafe extern "system" fn(*mut IAvnControlFactory, *mut *mut IAvnToolTipStatics) -> i32,
     create_solid_color_brush: unsafe extern "system" fn(*mut IAvnControlFactory, AvnColor, f64, *mut *mut IAvnBrush) -> i32,
     create_linear_gradient_brush: unsafe extern "system" fn(*mut IAvnControlFactory, f64, i32, i32, AvnGradientStopBuffer, AvnRelativePoint, AvnRelativePoint, *mut *mut IAvnLinearGradientBrush) -> i32,
@@ -151125,6 +151163,14 @@ impl ComPtr<IAvnControlFactory> {
         unsafe {
             let mut value = ptr::null_mut();
             let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_scroll_viewer_statics)(self.as_raw(), &mut value);
+            hresult::check(hr)?;
+            ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
+        }
+    }
+    pub fn get_text_search_statics(&self) -> Result<ComPtr<IAvnTextSearchStatics>> {
+        unsafe {
+            let mut value = ptr::null_mut();
+            let hr = ((*self.as_raw()).vtbl.as_ref().unwrap().get_text_search_statics)(self.as_raw(), &mut value);
             hresult::check(hr)?;
             ComPtr::from_raw(value).ok_or(Error(hresult::E_POINTER))
         }

@@ -1388,7 +1388,7 @@ pub fn text_search(ui: &mut Ui, owner: NodeId, term: &str) -> bool {
     let display = ui.get(owner, p::DISPLAY_MEMBER_BINDING);
     let text_of_item = |ui: &Ui, item: &Value| -> String {
         match item {
-            Value::Node(n) if ui.exists(*n) => text_of(ui, *n),
+            Value::Node(n) if ui.exists(*n) => search_text_of(ui, *n),
             other => crate::binding::member_value(ui, &display, other).display_string(),
         }
     };
@@ -1416,12 +1416,24 @@ thread_local! {
     static COMBO_SYNC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// The text a control item stands for, as Avalonia's
+/// `TextSearch.GetEffectiveText` reads it: its `TextSearch.Text` when that is
+/// not empty, else the text of its content.
+pub fn search_text_of(ui: &Ui, item: NodeId) -> String {
+    let explicit = ui.get_string(item, p::TEXT_SEARCH_TEXT);
+    if explicit.is_empty() {
+        text_of(ui, item)
+    } else {
+        explicit
+    }
+}
+
 /// The text an item shows (for an editable combo box): its
 /// `DisplayMemberBinding` member, or the text of a control item.
 pub fn item_text(ui: &Ui, owner: NodeId, item: &Value) -> String {
     match item {
         Value::Null => String::new(),
-        Value::Node(n) if ui.exists(*n) => text_of(ui, *n),
+        Value::Node(n) if ui.exists(*n) => search_text_of(ui, *n),
         other => crate::binding::member_value(ui, &ui.get(owner, p::DISPLAY_MEMBER_BINDING), other)
             .display_string(),
     }

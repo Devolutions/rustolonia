@@ -231,7 +231,7 @@
     },
     {
       "path": "IAvnControlFactory.g.cs",
-      "sha256": "265c4cb67b5f039f4b39c02272e6e2f1da6051135498bafabadd6943f3163491"
+      "sha256": "1bc8690e6fdf7cb8fc6c2d2f33ed36bfb3cb9788a09fe7767ff7ce7ae29335f6"
     },
     {
       "path": "IAvnControlGotFocusHandler.g.cs",
@@ -826,6 +826,10 @@
       "sha256": "4c53e796bcfbdaae0f8d9fd4aac9da7848f6233f653413223ec8adc793e74383"
     },
     {
+      "path": "IAvnTextSearchStatics.g.cs",
+      "sha256": "f17387acdbc94b6ef50de81f965e7f1c3d784116f14c9fc942ce9560d29d72df"
+    },
+    {
       "path": "IAvnThemeVariantScope.g.cs",
       "sha256": "0dbcdd64456456af5705d195a3240940980e7323b05cbe1c2e647fca422a3abb"
     },
@@ -979,7 +983,7 @@
     },
     {
       "path": "ProjectionAotRoots.g.cs",
-      "sha256": "04f92bdb979deb3ef9d15df602c09a993654095d288df6440308dcc3e86033c0"
+      "sha256": "4226e4b6d026cc8886599d40eee053d1d35e7a977482d228fc9da6954f3e2ffe"
     },
     {
       "path": "ProjectionRuntime.g.cs",

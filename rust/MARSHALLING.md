@@ -431,6 +431,55 @@ tip rather than storing an empty tooltip. Control-as-tip is a later wave.
 `ContentControl`) because the attached-property pipeline requires the owner type
 to be in the projection; it adds no members of its own.
 
+## Item text
+
+`TextSearch.Text` is the text an item container stands for. A selecting items
+control's type-ahead search (`IsTextSearchEnabled`) and an editable `ComboBox`
+read it, and fall back to `Content.ToString()` when it is empty. It crosses
+through the attached-property pipeline:
+
+| Statics interface        | Members |
+| ------------------------ | ------- |
+| `IAvnTextSearchStatics`  | `Text` (nullable UTF-16 string) |
+
+```c
+AvnHResult (AVN_CALL *get_text)(IAvnTextSearchStatics* self, IAvnControl* target, uint16_t** value);
+AvnHResult (AVN_CALL *set_text)(IAvnTextSearchStatics* self, IAvnControl* target, const uint16_t* value);
+```
+
+Text content crosses the ABI as a `TextBlock`, whose `ToString()` is
+`Avalonia.Controls.TextBlock`. So the safe `set_content` of `ListBoxItem`,
+`ComboBoxItem` and other `ListBoxItem` descendants also sets `TextSearch.Text`
+when the content is a `TextBlock`: a string (`set_content("Paris")`,
+`set_content_text`, the `content("Paris")` builder) or a `TextBlock` the
+application built. Content that is not a `TextBlock` clears it. A
+`TextSearch.Text` the application set itself (`set_text_search_text`, the
+`text_search_text` builder, or `TextSearch::set_text`) is kept: the bindings
+only replace a value that is empty or still the text of the previous content.
+
+```rust
+let item = ComboBoxItem::new()?;
+item.set_content("Paris")?;
+assert_eq!(item.text_search_text()?.as_deref(), Some("Paris"));
+
+// Content that is not text: name the item for search and the editable box.
+let rich = ComboBoxItem::el()
+    .text_search_text("Lyon")
+    .content(
+        StackPanel::el()
+            .child(TextBlock::el().text("69"))
+            .child(TextBlock::el().text("Lyon")),
+    );
+```
+
+The text is copied when the content is set. Reactive content text, such as
+`content(move || name.get())`, is not followed: give the item the same
+closure as `text_search_text(..)` too. `TextSearch.TextBinding` stays a gap,
+since bindings are not projected.
+
+The Rust core reads `TextSearch.Text` the same way: an item's text is its
+`TextSearch.Text` when that is not empty, otherwise the text of its content.
+
 ## Tabs and trees
 
 | Projected interface | Base | Members it declares |

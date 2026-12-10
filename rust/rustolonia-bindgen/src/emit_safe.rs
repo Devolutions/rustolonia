@@ -1007,14 +1007,40 @@ fn emit_type(
         .iter()
         .flat_map(|owner| owner.methods.iter().map(|method| to_snake(&method.name)))
         .collect();
+    // Item containers derive their `TextSearch.Text` from text content; see
+    // `rustolonia::callbacks::set_item_content`.
+    let is_item_container = has_text_block
+        && lineage(ir, ty)
+            .iter()
+            .any(|candidate| candidate.name == "IAvnListBoxItem")
+        && ir.attached_properties.iter().any(|property| {
+            property.owner_name == "TextSearch"
+                && property.name == "Text"
+                && property.kind == "StringUtf16"
+        });
     for owner in lineage(ir, ty) {
         for property in &owner.properties {
-            out.push_str(&emit_property(
-                property,
-                &reserved_methods,
-                flags_enums,
-                regular_enums,
-            ));
+            let mut emitted =
+                emit_property(property, &reserved_methods, flags_enums, regular_enums);
+            if is_item_container
+                && property.name == "Content"
+                && property.can_write
+                && property.kind == "ComInterface"
+                && property.interface_name.as_deref().map(simple_name) == Some("IAvnControl")
+            {
+                const DIRECT: &str = "        let value = value.into_content_control()?;\n\
+                                      \x20       Ok(self.raw.set_content(value.as_ref())?)\n";
+                assert!(
+                    emitted.contains(DIRECT),
+                    "{}.Content setter no longer has the expected shape",
+                    ty.name
+                );
+                emitted = emitted.replace(
+                    DIRECT,
+                    "        crate::callbacks::set_item_content(self, value)\n",
+                );
+            }
+            out.push_str(&emitted);
             if has_text_block
                 && property.can_write
                 && property.kind == "ComInterface"
@@ -2775,6 +2801,37 @@ mod tests {
         };
         assert!(builder("TextBox").contains("c.subscribe_text_changing(move |_| cb())"));
         assert!(builder("AutoCompleteBox").contains("c.subscribe_text_changed(move |_| cb())"));
+    }
+
+    #[test]
+    fn item_containers_derive_text_search_text_from_text_content() {
+        let ir: ProjectionIr =
+            serde_json::from_str(include_str!("../../projection.ir.json")).unwrap();
+        let generated = emit_safe_module(&ir);
+        let methods = |name: &str| {
+            generated
+                .split(&format!("\nimpl {name} {{"))
+                .nth(1)
+                .unwrap()
+                .split("\n}\n")
+                .next()
+                .unwrap()
+                .to_string()
+        };
+        const HOOK: &str = "crate::callbacks::set_item_content(self, value)";
+        for container in ["ListBoxItem", "ComboBoxItem"] {
+            let methods = methods(container);
+            assert!(methods.contains(HOOK), "{container}");
+            assert!(
+                methods.contains("pub fn set_text_search_text("),
+                "{container}"
+            );
+        }
+        // Other content controls set their content directly.
+        for control in ["Button", "ContentControl", "TabItem"] {
+            assert!(!methods(control).contains(HOOK), "{control}");
+        }
+        assert!(generated.contains("pub struct TextSearch;"));
     }
 
     #[test]
