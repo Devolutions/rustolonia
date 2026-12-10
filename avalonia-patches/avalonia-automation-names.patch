@@ -1,0 +1,103 @@
+diff --git a/src/Avalonia.Controls/Automation/Peers/AutomationContentText.cs b/src/Avalonia.Controls/Automation/Peers/AutomationContentText.cs
+new file mode 100644
+index 0000000000..353e6e5750
+--- /dev/null
++++ b/src/Avalonia.Controls/Automation/Peers/AutomationContentText.cs
+@@ -0,0 +1,43 @@
++using Avalonia.Controls;
++using Avalonia.Controls.Primitives;
++using Avalonia.LogicalTree;
++
++namespace Avalonia.Automation.Peers
++{
++    /// <summary>
++    /// The text a content or header value shows, for an automation name.
++    /// </summary>
++    internal static class AutomationContentText
++    {
++        /// <summary>
++        /// Gets the text of <paramref name="value"/>: the string itself, or for a control the first
++        /// text it shows (a control's ToString is its type name). Any other value gives null.
++        /// </summary>
++        /// <param name="value">A Content or Header value.</param>
++        /// <param name="removeAccessKeyMarker">Whether to remove the <c>_</c> access key marker.</param>
++        public static string? Get(object? value, bool removeAccessKeyMarker)
++        {
++            var text = value switch
++            {
++                string s => s,
++                Control control => GetFirstText(control),
++                _ => null,
++            };
++
++            return removeAccessKeyMarker ? AccessText.RemoveAccessKeyMarker(text) : text;
++        }
++
++        private static string? GetFirstText(Control control)
++        {
++            foreach (var logical in control.GetSelfAndLogicalDescendants())
++            {
++                if (logical is TextBlock { Text: { } text } && !string.IsNullOrWhiteSpace(text))
++                {
++                    return text;
++                }
++            }
++
++            return null;
++        }
++    }
++}
+diff --git a/src/Avalonia.Controls/Automation/Peers/ComboBoxAutomationPeer.cs b/src/Avalonia.Controls/Automation/Peers/ComboBoxAutomationPeer.cs
+index 66600dadfb..8c1b10d4a0 100644
+--- a/src/Avalonia.Controls/Automation/Peers/ComboBoxAutomationPeer.cs
++++ b/src/Avalonia.Controls/Automation/Peers/ComboBoxAutomationPeer.cs
+@@ -150,7 +150,11 @@ public object? Item
+ 
+                     if (result is null)
+                     {
+-                        result = c.GetValue(ContentControl.ContentProperty)?.ToString();
++                        // A control's ToString is its type name, so use the first text it shows instead.
++                        var content = c.GetValue(ContentControl.ContentProperty);
++                        result = content is Control ?
++                            AutomationContentText.Get(content, removeAccessKeyMarker: false) :
++                            content?.ToString();
+                     }
+ 
+                     return result;
+diff --git a/src/Avalonia.Controls/Automation/Peers/LabelAutomationPeer.cs b/src/Avalonia.Controls/Automation/Peers/LabelAutomationPeer.cs
+index 86cd0d5b14..e80c05f1ff 100644
+--- a/src/Avalonia.Controls/Automation/Peers/LabelAutomationPeer.cs
++++ b/src/Avalonia.Controls/Automation/Peers/LabelAutomationPeer.cs
+@@ -21,14 +21,14 @@ override protected AutomationControlType GetAutomationControlTypeCore()
+ 
+         override protected string? GetNameCore()
+         {
+-            var content = ((Label)Owner).Content as string;
++            var content = AutomationContentText.Get(((Label)Owner).Content, removeAccessKeyMarker: true);
+ 
+             if (string.IsNullOrEmpty(content))
+             {
+                 return base.GetNameCore();
+             }
+ 
+-            return AccessText.RemoveAccessKeyMarker(content) ?? string.Empty;
++            return content;
+         }
+     }
+ }
+diff --git a/src/Avalonia.Controls/Automation/Peers/MenuItemAutomationPeer.cs b/src/Avalonia.Controls/Automation/Peers/MenuItemAutomationPeer.cs
+index 1316355a71..3e4761b9b9 100644
+--- a/src/Avalonia.Controls/Automation/Peers/MenuItemAutomationPeer.cs
++++ b/src/Avalonia.Controls/Automation/Peers/MenuItemAutomationPeer.cs
+@@ -133,9 +133,9 @@ protected override AutomationControlType GetAutomationControlTypeCore()
+         {
+             var result = base.GetNameCore();
+ 
+-            if (result is null && Owner.Header is string header)
++            if (result is null)
+             {
+-                result = AccessText.RemoveAccessKeyMarker(header);
++                result = AutomationContentText.Get(Owner.Header, removeAccessKeyMarker: true);
+             }
+ 
+             return result;

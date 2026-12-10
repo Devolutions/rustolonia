@@ -122,3 +122,43 @@ fn editable_combo_box_text_and_selection_follow_each_other() {
     assert_eq!(with_ui(|ui| ui.get_string(combo, p::TEXT)), "One");
     assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), 0);
 }
+
+/// Control items stand for their `TextSearch.Text`, else the text of their
+/// content, as Avalonia's `TextSearch.GetEffectiveText` reads them: the
+/// editable combo box's text follows the selected item, typing an item's
+/// text selects it, and type-ahead search matches by prefix.
+#[test]
+fn control_items_use_text_search_text_then_their_content_text() {
+    let w = load(
+        r#"<ComboBox Name="C" IsEditable="True" IsTextSearchEnabled="True">
+            <ComboBoxItem><TextBlock Text="Alpha"/></ComboBoxItem>
+            <ComboBoxItem TextSearch.Text="Bravo">
+                <StackPanel><TextBlock Text="[icon]"/><TextBlock Text="Second item"/></StackPanel>
+            </ComboBoxItem>
+            <ComboBoxItem TextSearch.Text="Charlie"><TextBlock Text="Third item"/></ComboBoxItem>
+        </ComboBox>"#,
+    );
+    let combo = named(w, "C");
+    settle(w);
+
+    with_ui(|ui| ui.set(combo, p::SELECTED_INDEX, Value::Int(0)));
+    assert_eq!(with_ui(|ui| ui.get_string(combo, p::TEXT)), "Alpha");
+    with_ui(|ui| ui.set(combo, p::SELECTED_INDEX, Value::Int(2)));
+    assert_eq!(
+        with_ui(|ui| ui.get_string(combo, p::TEXT)),
+        "Charlie",
+        "TextSearch.Text wins over the content text"
+    );
+
+    with_ui(|ui| ui.set(combo, p::TEXT, Value::str("bravo")));
+    assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), 1);
+
+    assert!(with_ui(|ui| items::text_search(ui, combo, "ch")));
+    assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), 2);
+    assert!(with_ui(|ui| items::text_search(ui, combo, "al")));
+    assert_eq!(with_ui(|ui| ui.get_i64(combo, p::SELECTED_INDEX)), 0);
+    assert!(
+        !with_ui(|ui| items::text_search(ui, combo, "second")),
+        "an item with TextSearch.Text is not found by its content text"
+    );
+}

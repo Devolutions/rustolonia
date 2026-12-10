@@ -21,6 +21,7 @@ the upstream `12.2.1` tag (`f82550b9cd828c89a362de308cf57e433b6f147f`) by
 | `avalonia-browser-webgl-switch.patch` | Adds the `Avalonia.Browser.IsWebGlSupported` feature switch (on by default) around the WebGL render target. The NetWasm host turns it off, so the target and its `eglGetProcAddress` import, which NetWasm cannot link, are left out of the build. |
 | `avalonia-browser-thread-detection.patch` | Falls back to starting a thread when the browser backend cannot look up `Thread.IsThreadStartSupported` by reflection. NetWasm deploys no reflection metadata, so the lookup throws `PlatformNotSupportedException`. |
 | `avalonia-netwasm-layout-loop.patch` | Evaluates `LayoutManager.ExecuteLayoutPass`'s loop exit condition into a local before breaking. At `O0`, NetWasm 0.15 sends a `break` on a short-circuit (`\|\|`) condition, in a loop inside `try`/`finally`, back to the start of the loop, so the first layout pass never ended ([zion-sati/NetWasm#272](https://github.com/zion-sati/NetWasm/issues/272)). |
+| `avalonia-automation-names.patch` | Names a `ComboBox`'s unrealized selected item, a `MenuItem` and a `Label` after the first text their control content or header shows, instead of the control's type name or nothing. Rust passes text content as a `TextBlock` or `AccessText`, so a screen reader read the selected item of a Rust `ComboBox` as `Avalonia.Controls.TextBlock` and found Rust menu items and labels unnamed. |
 
 ## Usage
 
@@ -69,4 +70,5 @@ Rustolonia's compatibility work.
 | Default macOS application-menu holder uses `Application.Name` | candidate upstream fix; covered by Rustolonia's standalone and bundled native multi-window naming regression |
 | Grid row/column definition changes invalidate cached cells | candidate upstream fix; covered by managed layout and native AXAML regressions |
 | Accessory macOS startup does not activate the Dock or application | candidate upstream fix; covered by Rustolonia's bundled background-launch regression |
+| Automation names from control content (`ComboBox` selection, `MenuItem`, `Label`) | candidate upstream fix; upstream `ContentControlAutomationPeer` already names a control content by its first text; covered by `Avalonia.Host.Tests` |
 | `InternalsVisibleTo` for `Avalonia.Host` (+ tests) in `Avalonia.Controls.csproj` | rustolonia-specific; preferred fix is a public `CustomPopupPlacement` factory, after which this line disappears |

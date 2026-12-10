@@ -576,6 +576,8 @@ typedef struct IAvnTextBoxTextChangingHandler IAvnTextBoxTextChangingHandler;
 typedef struct IAvnTextBoxTextChangingHandlerVtbl IAvnTextBoxTextChangingHandlerVtbl;
 typedef struct IAvnTextElement IAvnTextElement;
 typedef struct IAvnTextElementVtbl IAvnTextElementVtbl;
+typedef struct IAvnTextSearchStatics IAvnTextSearchStatics;
+typedef struct IAvnTextSearchStaticsVtbl IAvnTextSearchStaticsVtbl;
 typedef struct IAvnThemeVariantScope IAvnThemeVariantScope;
 typedef struct IAvnThemeVariantScopeVtbl IAvnThemeVariantScopeVtbl;
 typedef struct IAvnThumb IAvnThumb;
@@ -22085,6 +22087,22 @@ struct IAvnScrollViewerStaticsVtbl {
 struct IAvnScrollViewerStatics { const IAvnScrollViewerStaticsVtbl* vtbl; };
 #define I_AVN_SCROLL_VIEWER_STATICS_VTABLE_SLOTS 5
 
+static const AvnGuid I_AVN_TEXT_SEARCH_STATICS_IID = {
+    0xDA63975A,
+    0x3394,
+    0x5A6C,
+    { 0x88, 0xDE, 0x4A, 0xA1, 0x26, 0xC3, 0x61, 0x3C }
+};
+struct IAvnTextSearchStaticsVtbl {
+    AvnHResult (AVN_CALL *query_interface)(IAvnTextSearchStatics* self, const AvnGuid* iid, void** result); /* slot 0 */
+    uint32_t (AVN_CALL *add_ref)(IAvnTextSearchStatics* self); /* slot 1 */
+    uint32_t (AVN_CALL *release)(IAvnTextSearchStatics* self); /* slot 2 */
+    AvnHResult (AVN_CALL *get_text)(IAvnTextSearchStatics* self, IAvnControl* target, uint16_t** value); /* slot 3 */
+    AvnHResult (AVN_CALL *set_text)(IAvnTextSearchStatics* self, IAvnControl* target, const uint16_t* value); /* slot 4 */
+};
+struct IAvnTextSearchStatics { const IAvnTextSearchStaticsVtbl* vtbl; };
+#define I_AVN_TEXT_SEARCH_STATICS_VTABLE_SLOTS 5
+
 static const AvnGuid I_AVN_TOOL_TIP_STATICS_IID = {
     0x5C660EB0,
     0xDE37,
@@ -22238,12 +22256,13 @@ struct IAvnControlFactoryVtbl {
     AvnHResult (AVN_CALL *get_grid_statics)(IAvnControlFactory* self, IAvnGridStatics** value); /* slot 111 */
     AvnHResult (AVN_CALL *get_relative_panel_statics)(IAvnControlFactory* self, IAvnRelativePanelStatics** value); /* slot 112 */
     AvnHResult (AVN_CALL *get_scroll_viewer_statics)(IAvnControlFactory* self, IAvnScrollViewerStatics** value); /* slot 113 */
-    AvnHResult (AVN_CALL *get_tool_tip_statics)(IAvnControlFactory* self, IAvnToolTipStatics** value); /* slot 114 */
-    AvnHResult (AVN_CALL *create_solid_color_brush)(IAvnControlFactory* self, AvnColor color, double opacity, IAvnBrush** value); /* slot 115 */
-    AvnHResult (AVN_CALL *create_linear_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint start_point, AvnRelativePoint end_point, IAvnLinearGradientBrush** value); /* slot 116 */
-    AvnHResult (AVN_CALL *create_radial_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint center, AvnRelativePoint gradient_origin, AvnRelativeScalar radius_x, AvnRelativeScalar radius_y, IAvnRadialGradientBrush** value); /* slot 117 */
+    AvnHResult (AVN_CALL *get_text_search_statics)(IAvnControlFactory* self, IAvnTextSearchStatics** value); /* slot 114 */
+    AvnHResult (AVN_CALL *get_tool_tip_statics)(IAvnControlFactory* self, IAvnToolTipStatics** value); /* slot 115 */
+    AvnHResult (AVN_CALL *create_solid_color_brush)(IAvnControlFactory* self, AvnColor color, double opacity, IAvnBrush** value); /* slot 116 */
+    AvnHResult (AVN_CALL *create_linear_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint start_point, AvnRelativePoint end_point, IAvnLinearGradientBrush** value); /* slot 117 */
+    AvnHResult (AVN_CALL *create_radial_gradient_brush)(IAvnControlFactory* self, double opacity, int32_t spread_method, int32_t stop_count, AvnGradientStopBuffer stops, AvnRelativePoint center, AvnRelativePoint gradient_origin, AvnRelativeScalar radius_x, AvnRelativeScalar radius_y, IAvnRadialGradientBrush** value); /* slot 118 */
 };
 struct IAvnControlFactory { const IAvnControlFactoryVtbl* vtbl; };
-#define I_AVN_CONTROL_FACTORY_VTABLE_SLOTS 118
+#define I_AVN_CONTROL_FACTORY_VTABLE_SLOTS 119
 
 #endif /* AVALONIA_RUST_ABI_H */

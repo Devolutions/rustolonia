@@ -5,7 +5,7 @@
 use crate::reactive::UiCallbackHandle;
 use crate::runtime::{report_ui_error, AsControl, IntoEventResult};
 use crate::{
-    Control, Error, NotificationType, PopupAnchor, PopupGravity,
+    AccessText, Control, Error, NotificationType, PopupAnchor, PopupGravity,
     PopupPositionerConstraintAdjustment, Rect, Result, Size, TextBlock, Variant, Vector,
 };
 use rustolonia_sys as sys;
@@ -16,6 +16,17 @@ use std::time::Duration;
 /// (`&icon`), owned `Option<Control>`, or bare `None` to clear content.
 pub trait IntoContent {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>>;
+
+    /// Content of a control whose template recognizes access keys (buttons,
+    /// labels, menu items, tab headers): text becomes an `AccessText`, so
+    /// `"_File"` shows `File` with `F` as its access key, as Avalonia's
+    /// presenters do with string content. Other content is unchanged.
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>>
+    where
+        Self: Sized,
+    {
+        self.into_content_control()
+    }
 }
 
 impl IntoContent for &str {
@@ -24,17 +35,31 @@ impl IntoContent for &str {
         tb.set_text(self)?;
         Ok(Some(tb.as_control()?))
     }
+
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
+        let text = AccessText::new()?;
+        text.set_text(self)?;
+        Ok(Some(text.as_control()?))
+    }
 }
 
 impl IntoContent for String {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
         self.as_str().into_content_control()
     }
+
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
+        self.as_str().into_access_key_content_control()
+    }
 }
 
 impl IntoContent for &String {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
         self.as_str().into_content_control()
+    }
+
+    fn into_access_key_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
+        self.as_str().into_access_key_content_control()
     }
 }
 
@@ -48,6 +73,50 @@ impl IntoContent for Option<Control> {
     fn into_content_control(self) -> Result<Option<sys::ComPtr<sys::IAvnControl>>> {
         self.map(|c| c.as_control()).transpose()
     }
+}
+
+/// The text of a content control when it is a `TextBlock`, which is how text
+/// content crosses the ABI.
+fn text_block_text(content: Option<&sys::ComPtr<sys::IAvnControl>>) -> Result<Option<String>> {
+    let Some(content) = content else {
+        return Ok(None);
+    };
+    match (Control {
+        raw: content.clone(),
+    })
+    .cast::<TextBlock>()
+    {
+        Some(text_block) => Ok(Some(text_block.text()?.unwrap_or_default())),
+        None => Ok(None),
+    }
+}
+
+/// `set_content` of an item container: `ListBoxItem` and its descendants
+/// (`ComboBoxItem`, `TableViewRow`).
+///
+/// Text content crosses the ABI as a `TextBlock`, and Avalonia takes an item's
+/// text from `TextSearch.Text`, falling back to `Content.ToString()`: without
+/// `TextSearch.Text`, an editable `ComboBox` shows `Avalonia.Controls.TextBlock`
+/// for the selected item and type-ahead search matches that name. So when the
+/// content is a `TextBlock`, its text also becomes the item's
+/// `TextSearch.Text`.
+///
+/// A `TextSearch.Text` the application set itself is kept: the value is only
+/// replaced while it is empty or still the text of the previous content.
+pub(crate) fn set_item_content(item: &crate::ListBoxItem, value: impl IntoContent) -> Result<()> {
+    let content = value.into_content_control()?;
+    let previous = text_block_text(item.raw.get_content()?.as_ref())?;
+    let current = item.text_search_text()?.unwrap_or_default();
+    item.raw.set_content(content.as_ref())?;
+    let derived = current.is_empty() || previous.as_deref() == Some(current.as_str());
+    if !derived {
+        return Ok(());
+    }
+    let text = text_block_text(content.as_ref())?.unwrap_or_default();
+    if text != current {
+        item.set_text_search_text(text)?;
+    }
+    Ok(())
 }
 
 /// Safe predicate wrapper for `AutoCompleteBox::item_filter`.

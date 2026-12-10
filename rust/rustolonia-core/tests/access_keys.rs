@@ -169,3 +169,60 @@ fn label_access_key_focuses_its_target() {
     assert!(key(w, letter('N'), modifiers::ALT));
     assert_eq!(with_ui(|ui| ui.focus), Some(t));
 }
+
+/// Text from Rust arrives as an `AccessText` element for content and headers
+/// that recognize access keys; it works as string content does.
+#[test]
+fn access_text_elements_as_content_and_headers() {
+    let w = load(
+        r#"<StackPanel>
+             <Menu><MenuItem Name="File"><MenuItem.Header><AccessText Text="_File"/></MenuItem.Header>
+               <MenuItem Name="Exit" Header="E_xit"/></MenuItem></Menu>
+             <Button Name="B"><AccessText Text="_Apply"/></Button>
+             <Label Name="L"><AccessText Text="_Name"/></Label>
+             <TextBox Name="T"/>
+             <TabControl><TabItem Name="Tab"><TabItem.Header><AccessText Text="_General"/></TabItem.Header></TabItem></TabControl>
+           </StackPanel>"#,
+    );
+    settle(w);
+    let (file, l, t) = (named(w, "File"), named(w, "L"), named(w, "T"));
+    let apply = counter(named(w, "B"), "Click");
+    assert!(key(w, letter('A'), modifiers::ALT));
+    assert_eq!(apply.get(), 1);
+    with_ui(|ui| ui.set(l, p::TARGET, Value::Node(t)));
+    assert!(key(w, letter('N'), modifiers::ALT));
+    assert_eq!(with_ui(|ui| ui.focus), Some(t));
+    assert!(key(w, letter('F'), modifiers::ALT));
+    assert!(with_ui(|ui| ui.get_bool(file, p::IS_SUB_MENU_OPEN)));
+}
+
+/// Menu item and label names drop the `_` marker, as Avalonia's peers do,
+/// whether the text is a string or an `AccessText` element. (Avalonia's
+/// button peer reads the presented text as it is, marker included.)
+#[test]
+fn accessible_names_drop_the_access_key_marker() {
+    use rustolonia_core::a11y;
+    let w = load(
+        r#"<StackPanel>
+             <Menu><MenuItem Name="File" Header="_File"/>
+               <MenuItem Name="Edit"><MenuItem.Header><AccessText Text="_Edit"/></MenuItem.Header></MenuItem></Menu>
+             <Label Name="L1" Content="_User"/>
+             <Label Name="L2"><AccessText Text="_Password"/></Label>
+           </StackPanel>"#,
+    );
+    settle(w);
+    let update = with_ui(|ui| a11y::build(ui, w, 1.0));
+    let node = |name: &str| {
+        let id = named(w, name);
+        update
+            .nodes
+            .iter()
+            .find(|(n, _)| *n == a11y::ak_id(id))
+            .map(|(_, n)| n.clone())
+            .unwrap_or_else(|| panic!("{name} in the tree"))
+    };
+    assert_eq!(node("File").label(), Some("File"));
+    assert_eq!(node("Edit").label(), Some("Edit"));
+    assert_eq!(node("L1").value(), Some("User"));
+    assert_eq!(node("L2").value(), Some("Password"));
+}

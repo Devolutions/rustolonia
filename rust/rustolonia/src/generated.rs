@@ -5822,6 +5822,12 @@ impl AutoCompleteBox {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -6774,6 +6780,12 @@ impl crate::view::El<AutoCompleteBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -7764,6 +7776,12 @@ impl Border {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -8476,6 +8494,12 @@ impl crate::view::El<Border> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -9414,7 +9438,7 @@ impl Button {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -9596,6 +9620,12 @@ impl Button {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -10288,7 +10318,7 @@ impl crate::view::El<Button> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -10458,6 +10488,12 @@ impl crate::view::El<Button> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -11559,6 +11595,12 @@ impl ButtonSpinner {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -12425,6 +12467,12 @@ impl crate::view::El<ButtonSpinner> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -13599,6 +13647,12 @@ impl Calendar {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -14449,6 +14503,12 @@ impl crate::view::El<Calendar> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -15666,6 +15726,12 @@ impl CalendarDatePicker {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -16562,6 +16628,12 @@ impl crate::view::El<CalendarDatePicker> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -17542,6 +17614,12 @@ impl Canvas {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -18228,6 +18306,12 @@ impl crate::view::El<Canvas> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -19346,6 +19430,12 @@ impl Carousel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -20254,6 +20344,12 @@ impl crate::view::El<Carousel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -21192,7 +21288,7 @@ impl CheckBox {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -21400,6 +21496,12 @@ impl CheckBox {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -22150,7 +22252,7 @@ impl crate::view::El<CheckBox> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -22351,6 +22453,12 @@ impl crate::view::El<CheckBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -23537,6 +23645,12 @@ impl ComboBox {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -24500,6 +24614,12 @@ impl crate::view::El<ComboBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
         })
     }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
+        })
+    }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -25436,8 +25556,7 @@ impl ComboBoxItem {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
-        Ok(self.raw.set_content(value.as_ref())?)
+        crate::callbacks::set_item_content(self, value)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
         self.set_content(value.as_ref())
@@ -25561,6 +25680,12 @@ impl ComboBoxItem {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -26407,6 +26532,12 @@ impl crate::view::El<ComboBoxItem> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -27577,6 +27708,12 @@ impl CommandBar {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -28426,6 +28563,12 @@ impl crate::view::El<CommandBar> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -29580,6 +29723,12 @@ impl CommandBarButton {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -30512,6 +30661,12 @@ impl crate::view::El<CommandBarButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -31550,6 +31705,12 @@ impl CommandBarSeparator {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -32351,6 +32512,12 @@ impl crate::view::El<CommandBarSeparator> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -33528,6 +33695,12 @@ impl CommandBarToggleButton {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -34520,6 +34693,12 @@ impl crate::view::El<CommandBarToggleButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -35580,6 +35759,12 @@ impl ContentControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -36358,6 +36543,12 @@ impl crate::view::El<ContentControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -37604,6 +37795,12 @@ impl ContextMenu {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -38610,6 +38807,12 @@ impl crate::view::El<ContextMenu> {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
         })
     }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
+        })
+    }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -39542,6 +39745,12 @@ impl Control {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -40148,6 +40357,12 @@ impl crate::view::El<Control> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -41260,6 +41475,12 @@ impl DatePicker {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -42087,6 +42308,12 @@ impl crate::view::El<DatePicker> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -43031,6 +43258,12 @@ impl Decorator {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -43678,6 +43911,12 @@ impl crate::view::El<Decorator> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -44643,6 +44882,12 @@ impl DockPanel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -45347,6 +45592,12 @@ impl crate::view::El<DockPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -50553,7 +50804,7 @@ impl DropDownButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -50735,6 +50986,12 @@ impl DropDownButton {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -51456,7 +51713,7 @@ impl crate::view::El<DropDownButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -51626,6 +51883,12 @@ impl crate::view::El<DropDownButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -52789,6 +53052,12 @@ impl Expander {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -53684,6 +53953,12 @@ impl crate::view::El<Expander> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -54671,6 +54946,12 @@ impl FlexPanel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -55399,6 +55680,12 @@ impl crate::view::El<FlexPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -56846,6 +57133,12 @@ impl Grid {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -57568,6 +57861,12 @@ impl crate::view::El<Grid> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -58684,6 +58983,12 @@ impl GridSplitter {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -59515,6 +59820,12 @@ impl crate::view::El<GridSplitter> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -60450,7 +60761,7 @@ impl GroupBox {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -60480,7 +60791,7 @@ impl GroupBox {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -60587,6 +60898,12 @@ impl GroupBox {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -61308,7 +61625,7 @@ impl crate::view::El<GroupBox> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -61332,7 +61649,7 @@ impl crate::view::El<GroupBox> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -61436,6 +61753,12 @@ impl crate::view::El<GroupBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -62374,7 +62697,7 @@ impl HyperlinkButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -62567,6 +62890,12 @@ impl HyperlinkButton {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -63288,7 +63617,7 @@ impl crate::view::El<HyperlinkButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -63473,6 +63802,12 @@ impl crate::view::El<HyperlinkButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -64495,6 +64830,12 @@ impl IconElement {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -65582,6 +65923,12 @@ impl Image {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -66241,6 +66588,12 @@ impl crate::view::El<Image> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -67296,6 +67649,12 @@ impl ItemsControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -68072,6 +68431,12 @@ impl crate::view::El<ItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -69010,7 +69375,7 @@ impl Label {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -69138,6 +69503,12 @@ impl Label {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -69830,7 +70201,7 @@ impl crate::view::El<Label> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -69952,6 +70323,12 @@ impl crate::view::El<Label> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -70903,6 +71280,12 @@ impl LayoutTransformControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -71585,6 +71968,12 @@ impl crate::view::El<LayoutTransformControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -72700,6 +73089,12 @@ impl ListBox {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -73599,6 +73994,12 @@ impl crate::view::El<ListBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -74537,8 +74938,7 @@ impl ListBoxItem {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
-        Ok(self.raw.set_content(value.as_ref())?)
+        crate::callbacks::set_item_content(self, value)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
         self.set_content(value.as_ref())
@@ -74662,6 +75062,12 @@ impl ListBoxItem {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -75479,6 +75885,12 @@ impl crate::view::El<ListBoxItem> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -76817,6 +77229,12 @@ impl MaskedTextBox {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -77874,6 +78292,12 @@ impl crate::view::El<MaskedTextBox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -79020,6 +79444,12 @@ impl Menu {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -79954,6 +80384,12 @@ impl crate::view::El<Menu> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -81092,6 +81528,12 @@ impl MenuBase {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -82711,7 +83153,7 @@ impl MenuItem {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -82923,6 +83365,12 @@ impl MenuItem {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -83754,7 +84202,7 @@ impl crate::view::El<MenuItem> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -83945,6 +84393,12 @@ impl crate::view::El<MenuItem> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -85036,6 +85490,12 @@ impl NotificationCard {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -85864,6 +86324,12 @@ impl crate::view::El<NotificationCard> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -86916,6 +87382,12 @@ impl WindowNotificationManager {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -87682,6 +88154,12 @@ impl crate::view::El<WindowNotificationManager> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -88867,6 +89345,12 @@ impl NumericUpDown {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -89751,6 +90235,12 @@ impl crate::view::El<NumericUpDown> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -90695,6 +91185,12 @@ impl Panel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -91352,6 +91848,12 @@ impl crate::view::El<Panel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -92389,6 +92891,12 @@ impl PathIcon {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -93178,6 +93686,12 @@ impl crate::view::El<PathIcon> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -94250,6 +94764,12 @@ impl PipsPager {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -95059,6 +95579,12 @@ impl crate::view::El<PipsPager> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -96124,6 +96650,12 @@ impl AccessText {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -96914,6 +97446,12 @@ impl crate::view::El<AccessText> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -97964,7 +98502,7 @@ impl HeaderedContentControl {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -97994,7 +98532,7 @@ impl HeaderedContentControl {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -98101,6 +98639,12 @@ impl HeaderedContentControl {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -98793,7 +99337,7 @@ impl crate::view::El<HeaderedContentControl> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -98817,7 +99361,7 @@ impl crate::view::El<HeaderedContentControl> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -98921,6 +99465,12 @@ impl crate::view::El<HeaderedContentControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -99995,6 +100545,12 @@ impl HeaderedItemsControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -100812,6 +101368,12 @@ impl crate::view::El<HeaderedItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -101935,6 +102497,12 @@ impl HeaderedSelectingItemsControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -102840,6 +103408,12 @@ impl crate::view::El<HeaderedSelectingItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -103912,6 +104486,12 @@ impl Popup {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -104682,6 +105262,12 @@ impl crate::view::El<Popup> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -105988,6 +106574,12 @@ impl RangeBase {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -107219,6 +107811,12 @@ impl SelectingItemsControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -108083,6 +108681,12 @@ impl crate::view::El<SelectingItemsControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -109113,6 +109717,12 @@ impl TemplatedControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -109838,6 +110448,12 @@ impl crate::view::El<TemplatedControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -110925,6 +111541,12 @@ impl Thumb {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -111697,6 +112319,12 @@ impl crate::view::El<Thumb> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -112632,7 +113260,7 @@ impl ToggleButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -112840,6 +113468,12 @@ impl ToggleButton {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -113561,7 +114195,7 @@ impl crate::view::El<ToggleButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -113762,6 +114396,12 @@ impl crate::view::El<ToggleButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -114726,6 +115366,12 @@ impl UniformGrid {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -115442,6 +116088,12 @@ impl crate::view::El<UniformGrid> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -116535,6 +117187,12 @@ impl ProgressBar {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -117388,6 +118046,12 @@ impl crate::view::El<ProgressBar> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -118323,7 +118987,7 @@ impl RadioButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -118538,6 +119202,12 @@ impl RadioButton {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -119288,7 +119958,7 @@ impl crate::view::El<RadioButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -119495,6 +120165,12 @@ impl crate::view::El<RadioButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -120585,6 +121261,12 @@ impl RefreshContainer {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -121413,6 +122095,12 @@ impl crate::view::El<RefreshContainer> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -122411,6 +123099,12 @@ impl RelativePanel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -123097,6 +123791,12 @@ impl crate::view::El<RelativePanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -124226,6 +124926,12 @@ impl RepeatButton {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -125128,6 +125834,12 @@ impl crate::view::El<RepeatButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -126320,6 +127032,12 @@ impl ScrollViewer {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -127214,6 +127932,12 @@ impl crate::view::El<ScrollViewer> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -128322,6 +129046,12 @@ impl SelectableTextBlock {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -129136,6 +129866,12 @@ impl crate::view::El<SelectableTextBlock> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -130166,6 +130902,12 @@ impl Separator {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -130920,6 +131662,12 @@ impl crate::view::El<Separator> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -131913,6 +132661,12 @@ impl Arc {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -132643,6 +133397,12 @@ impl crate::view::El<Arc> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -133628,6 +134388,12 @@ impl Ellipse {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -134346,6 +135112,12 @@ impl crate::view::El<Ellipse> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -135343,6 +136115,12 @@ impl Line {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -136073,6 +136851,12 @@ impl crate::view::El<Line> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -137065,6 +137849,12 @@ impl Path {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -137789,6 +138579,12 @@ impl crate::view::El<Path> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -138788,6 +139584,12 @@ impl Polygon {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -139518,6 +140320,12 @@ impl crate::view::El<Polygon> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -140517,6 +141325,12 @@ impl Polyline {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -141247,6 +142061,12 @@ impl crate::view::El<Polyline> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -142240,6 +143060,12 @@ impl Rectangle {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -142970,6 +143796,12 @@ impl crate::view::El<Rectangle> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -143963,6 +144795,12 @@ impl Sector {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -144693,6 +145531,12 @@ impl crate::view::El<Sector> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -145670,6 +146514,12 @@ impl Shape {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -146869,6 +147719,12 @@ impl Slider {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -147737,6 +148593,12 @@ impl crate::view::El<Slider> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -148812,6 +149674,12 @@ impl Spinner {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -149904,7 +150772,7 @@ impl SplitButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -150070,6 +150938,12 @@ impl SplitButton {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -150762,7 +151636,7 @@ impl crate::view::El<SplitButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -150908,6 +151782,12 @@ impl crate::view::El<SplitButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -152094,6 +152974,12 @@ impl SplitView {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -152990,6 +153876,12 @@ impl crate::view::El<SplitView> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -153953,6 +154845,12 @@ impl StackPanel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -154663,6 +155561,12 @@ impl crate::view::El<StackPanel> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -155809,6 +156713,12 @@ impl TabControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -156732,6 +157642,12 @@ impl crate::view::El<TabControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -157700,7 +158616,7 @@ impl TabItem {
         Ok(self.raw.get_header()?.map(|raw| Control { raw }))
     }
     pub fn set_header(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_header(value.as_ref())?)
     }
     pub fn set_header_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -157833,6 +158749,12 @@ impl TabItem {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -158578,7 +159500,7 @@ impl crate::view::El<TabItem> {
     }
     pub fn header<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_header(built)
         })
     }
@@ -158709,6 +159631,12 @@ impl crate::view::El<TabItem> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -159834,6 +160762,12 @@ impl TableView {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -160768,6 +161702,12 @@ impl crate::view::El<TableView> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -161828,6 +162768,12 @@ impl TableViewCell {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -162635,6 +163581,12 @@ impl crate::view::El<TableViewCell> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -163958,8 +164910,7 @@ impl TableViewRow {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
-        Ok(self.raw.set_content(value.as_ref())?)
+        crate::callbacks::set_item_content(self, value)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
         self.set_content(value.as_ref())
@@ -164083,6 +165034,12 @@ impl TableViewRow {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -164929,6 +165886,12 @@ impl crate::view::El<TableViewRow> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -165990,6 +166953,12 @@ impl TextBlock {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -166745,6 +167714,12 @@ impl crate::view::El<TextBlock> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -168054,6 +169029,12 @@ impl TextBox {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -169048,6 +170029,12 @@ impl crate::view::El<TextBox> {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
         })
     }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
+        })
+    }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -170000,6 +170987,12 @@ impl ThemeVariantScope {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -170682,6 +171675,12 @@ impl crate::view::El<ThemeVariantScope> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -171767,6 +172766,12 @@ impl TimePicker {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -172570,6 +173575,12 @@ impl crate::view::El<TimePicker> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -173505,7 +174516,7 @@ impl ToggleSplitButton {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -173693,6 +174704,12 @@ impl ToggleSplitButton {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -174414,7 +175431,7 @@ impl crate::view::El<ToggleSplitButton> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -174582,6 +175599,12 @@ impl crate::view::El<ToggleSplitButton> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -175520,7 +176543,7 @@ impl ToggleSwitch {
         Ok(self.raw.get_content()?.map(|raw| Control { raw }))
     }
     pub fn set_content(&self, value: impl crate::IntoContent) -> Result<()> {
-        let value = value.into_content_control()?;
+        let value = value.into_access_key_content_control()?;
         Ok(self.raw.set_content(value.as_ref())?)
     }
     pub fn set_content_text(&self, value: impl AsRef<str>) -> Result<()> {
@@ -175754,6 +176777,12 @@ impl ToggleSwitch {
     }
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
+    }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
     }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
@@ -176504,7 +177533,7 @@ impl crate::view::El<ToggleSwitch> {
     }
     pub fn content<M>(self, value: impl crate::view::IntoContentEl<M> + 'static) -> Self {
         self.with_op(move |scope, control| {
-            let built = value.into_content_el().map(|el| el.build(scope)).transpose()?;
+            let built = value.into_content_el().map(|el| el.build_content(scope, true)).transpose()?;
             control.set_content(built)
         })
     }
@@ -176729,6 +177758,12 @@ impl crate::view::El<ToggleSwitch> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -177871,6 +178906,12 @@ impl ToolTip {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -178678,6 +179719,12 @@ impl crate::view::El<ToolTip> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -179762,6 +180809,12 @@ impl TransitioningContentControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -180584,6 +181637,12 @@ impl crate::view::El<TransitioningContentControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -181856,6 +182915,12 @@ impl TreeView {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -182692,6 +183757,12 @@ impl crate::view::El<TreeView> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -183811,6 +184882,12 @@ impl TreeViewItem {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -184695,6 +185772,12 @@ impl crate::view::El<TreeViewItem> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -185755,6 +186838,12 @@ impl UserControl {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -186562,6 +187651,12 @@ impl crate::view::El<UserControl> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -187517,6 +188612,12 @@ impl Viewbox {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -188170,6 +189271,12 @@ impl crate::view::El<Viewbox> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -189483,6 +190590,12 @@ impl Window {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -190440,6 +191553,12 @@ impl crate::view::El<Window> {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
+        })
+    }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
         })
     }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
@@ -191414,6 +192533,12 @@ impl WrapPanel {
     pub fn set_grid_is_shared_size_scope(&self, value: bool) -> Result<()> {
         Grid::set_is_shared_size_scope(self, value)
     }
+    pub fn text_search_text(&self) -> Result<Option<String>> {
+        TextSearch::text(self)
+    }
+    pub fn set_text_search_text(&self, value: impl AsRef<str>) -> Result<()> {
+        TextSearch::set_text(self, value)
+    }
     pub fn relative_panel_align_left_with_panel(&self) -> Result<bool> {
         RelativePanel::align_left_with_panel(self)
     }
@@ -192138,6 +193263,12 @@ impl crate::view::El<WrapPanel> {
             crate::view::apply_prop(control, binding, |c, v| c.set_grid_is_shared_size_scope(v))
         })
     }
+    pub fn text_search_text<M>(self, value: impl crate::view::IntoProp<String, M> + 'static) -> Self {
+        let binding = value.into_prop();
+        self.with_op(move |_, control| {
+            crate::view::apply_prop(control, binding, |c, v| c.set_text_search_text(v))
+        })
+    }
     pub fn relative_panel_align_left_with_panel<M>(self, value: impl crate::view::IntoProp<bool, M> + 'static) -> Self {
         let binding = value.into_prop();
         self.with_op(move |_, control| {
@@ -192557,5 +193688,22 @@ impl AutomationProperties {
     pub fn set_is_offscreen_behavior(target: &impl AsControl, value: IsOffscreenBehavior) -> Result<()> {
         let target = target.as_control()?;
         with_factory(|factory| factory.get_automation_properties_statics()?.set_is_offscreen_behavior(&target, value as i32))
+    }
+}
+
+/// Static owner for `TextSearch` attached properties.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextSearch;
+
+impl TextSearch {
+    pub fn text(target: &impl AsControl) -> Result<Option<String>> {
+        let target = target.as_control()?;
+        let value = with_factory(|factory| factory.get_text_search_statics()?.get_text(&target))?;
+        unsafe { Ok(sys::take_utf16(value)) }
+    }
+    pub fn set_text(target: &impl AsControl, value: impl AsRef<str>) -> Result<()> {
+        let target = target.as_control()?;
+        let value: Vec<u16> = value.as_ref().encode_utf16().chain(Some(0)).collect();
+        with_factory(|factory| factory.get_text_search_statics()?.set_text(&target, &value))
     }
 }

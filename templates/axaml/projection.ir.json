@@ -12374,6 +12374,16 @@
       "isNullable": false
     },
     {
+      "ownerName": "TextSearch",
+      "ownerManagedFullName": "Avalonia.Controls.Primitives.TextSearch",
+      "staticsInterfaceName": "Avalonia.Host.Com.IAvnTextSearchStatics",
+      "staticsInterfaceIid": "DA63975A-3394-5A6C-88DE-4AA126C3613C",
+      "name": "Text",
+      "kind": "StringUtf16",
+      "managedTypeName": "System.String",
+      "isNullable": true
+    },
+    {
       "ownerName": "RelativePanel",
       "ownerManagedFullName": "Avalonia.Controls.RelativePanel",
       "staticsInterfaceName": "Avalonia.Host.Com.IAvnRelativePanelStatics",

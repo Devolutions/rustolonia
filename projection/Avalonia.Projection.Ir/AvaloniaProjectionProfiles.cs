@@ -1991,6 +1991,11 @@ public static class AvaloniaProjectionProfiles
             ["Avalonia.Controls.Canvas"] = ["Left", "Top", "Right", "Bottom"],
             ["Avalonia.Controls.DockPanel"] = ["Dock"],
             ["Avalonia.Controls.ScrollViewer"] = ["HorizontalScrollBarVisibility"],
+            // TextSearch.Text is the text an item container stands for: SelectingItemsControl's
+            // type-ahead search and an editable ComboBox's text box read it before falling back
+            // to Content.ToString(), which for projected text content is the TextBlock's type
+            // name. TextBinding stays a gap: bindings are not projected.
+            ["Avalonia.Controls.Primitives.TextSearch"] = ["Text"],
             ["Avalonia.Controls.ToolTip"] =
             [
                 "Tip", "IsOpen", "Placement", "HorizontalOffset", "VerticalOffset",

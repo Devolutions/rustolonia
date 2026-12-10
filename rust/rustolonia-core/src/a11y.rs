@@ -122,13 +122,10 @@ fn name_of(ui: &Ui, id: NodeId, role: Role) -> Option<String> {
             return None
         }
         Role::Window => ui.get_string(id, prop("Title")),
-        Role::Group | Role::TreeItem | Role::Tab | Role::MenuItem => {
-            match ui.get(id, prop("Header")) {
-                Value::Null => controls::items::text_of(ui, id),
-                Value::Node(n) => controls::items::text_of(ui, n),
-                v => v.display_string(),
-            }
-        }
+        Role::Group | Role::TreeItem | Role::Tab => header_text(ui, id),
+        // Avalonia names a menu item after its header without the `_`
+        // access key marker.
+        Role::MenuItem => controls::menu::strip_access_key(&header_text(ui, id)),
         _ => match ui.get(id, p::CONTENT) {
             Value::Null => controls::items::text_of(ui, id),
             Value::Node(n) => controls::items::text_of(ui, n),
@@ -137,6 +134,26 @@ fn name_of(ui: &Ui, id: NodeId, role: Role) -> Option<String> {
     };
     let text = text.trim().to_string();
     (!text.is_empty()).then_some(text)
+}
+
+fn header_text(ui: &Ui, id: NodeId) -> String {
+    match ui.get(id, prop("Header")) {
+        Value::Null => controls::items::text_of(ui, id),
+        Value::Node(n) => controls::items::text_of(ui, n),
+        v => v.display_string(),
+    }
+}
+
+/// A `Label` control's text: its content's, without the `_` access key
+/// marker, as Avalonia's `LabelAutomationPeer` reads it. Its template's text
+/// block belongs to it and is not described on its own.
+fn label_text(ui: &Ui, id: NodeId) -> String {
+    let text = match ui.get(id, p::CONTENT) {
+        Value::Null => String::new(),
+        Value::Node(n) => controls::items::text_of(ui, n),
+        v => v.display_string(),
+    };
+    controls::menu::strip_access_key(text.trim())
 }
 
 fn describe(ui: &Ui, id: NodeId, role: Role) -> Node {
@@ -178,6 +195,7 @@ fn describe(ui: &Ui, id: NodeId, role: Role) -> Node {
         node.add_action(Action::Focus);
     }
     match role {
+        Role::Label if ui.kind(id) == Kind::Label => node.set_value(label_text(ui, id)),
         Role::Label => node.set_value(crate::layout::display_text(ui, id)),
         Role::TextInput | Role::MultilineTextInput | Role::PasswordInput => {
             node.set_value(crate::layout::display_text(ui, id));

@@ -655,6 +655,24 @@ public class ClrTypeExtractorTests
     }
 
     [Fact]
+    public void Projects_text_search_text_as_a_nullable_string_attached_property()
+    {
+        var ir = ClrTypeExtractor.Extract(
+            KernelTypes.Append(typeof(TextSearch)),
+            AvaloniaProjectionProfiles.ObjectModelKernel);
+
+        // The item text an editable ComboBox and type-ahead search read; its binding stays a gap.
+        var text = Assert.Single(ir.AttachedProperties, property => property.OwnerName == nameof(TextSearch));
+        Assert.Equal("Text", text.Name);
+        Assert.Equal("Avalonia.Controls.Primitives.TextSearch", text.OwnerManagedFullName);
+        Assert.Equal("Avalonia.Host.Com.IAvnTextSearchStatics", text.StaticsInterfaceName);
+        Assert.Equal(MarshallingKind.StringUtf16, text.Kind);
+        Assert.Equal("System.String", text.ManagedTypeName);
+        Assert.True(text.IsNullable);
+        Assert.Null(text.StringConverterTypeName);
+    }
+
+    [Fact]
     public void Projects_tool_tip_attached_properties_with_a_string_tip()
     {
         var ir = ClrTypeExtractor.Extract(KernelTypes, AvaloniaProjectionProfiles.ObjectModelKernel);
