@@ -126,7 +126,13 @@ jobs:
         working-directory: rust
         # Verify against the matching unpublished sys/macros sources, not a released
         # crate with the same version but an older API.
-        run: cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
+        # rustolonia-nskia-sys verifies without a libnskia: an empty checksum list
+        # stands for a version whose release has none, even once a release pins
+        # nskia-checksums.txt, and nothing is downloaded (.cargo/config.toml).
+        run: |
+          : > "$RUNNER_TEMP/no-nskia-checksums.txt"
+          export RUSTOLONIA_NSKIA_CHECKSUMS="$RUNNER_TEMP/no-nskia-checksums.txt"
+          cargo package --locked -p rustolonia-sys -p rustolonia-macros -p rustolonia-bindgen -p rustolonia-nskia-sys -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host -p rustolonia --config 'patch.crates-io.rustolonia-sys.path="rustolonia-sys"' --config 'patch.crates-io.rustolonia-macros.path="rustolonia-macros"'
 
   # The opt-in Rust core (`rustolonia/rust-core`): rustolonia-core and the
   # in-process rustolonia-host. Applications run on it here with only the Rust
@@ -181,13 +187,18 @@ jobs:
         working-directory: rust
         run: cargo test --locked -p rustolonia-core -p rustolonia-theme -p rustolonia-theme-fluent -p rustolonia-theme-simple -p rustolonia-host
 
-      # Without a libnskia (this version's release has none yet), the feature
-      # compiles to tiny-skia.
+      # Without a libnskia, the feature compiles to tiny-skia. An empty checksum
+      # list stands for a version whose release has none, so this holds after a
+      # release pins nskia-checksums.txt too (nothing is downloaded here).
       - name: Check the Skia features without libnskia (tiny-skia)
         if: runner.os == 'Windows'
         working-directory: rust
         run: |
+          $checksums = Join-Path $env:RUNNER_TEMP 'no-nskia-checksums.txt'
+          New-Item -ItemType File -Force -Path $checksums | Out-Null
+          $env:RUSTOLONIA_NSKIA_CHECKSUMS = $checksums
           cargo check --locked -p rustolonia-core --features skia --all-targets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked -p rustolonia-core --features skia --test renderers
 
       - uses: actions/download-artifact@v4
