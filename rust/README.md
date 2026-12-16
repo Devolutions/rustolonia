@@ -167,8 +167,8 @@ AXAML is compiled during the managed build for NativeAOT applications.
 `AvaloniaRuntimeXamlLoader` uses `System.Reflection.Emit`; preserving Avalonia
 metadata with trimming or runtime directives does not make runtime AXAML
 available when NativeAOT disables dynamic code. The
-[managed development host](MANAGED_HOST.md) runs under the JIT and could
-offer runtime AXAML without changing the release path.
+[managed development host](MANAGED_HOST.md) runs under the JIT and uses it
+for AXAML hot reload, without changing the release path.
 
 ## Regenerate bindings
 

@@ -15,7 +15,8 @@ no NativeAOT compilation; see rust/MANAGED_HOST.md.
 
 With -Manifest, the host is composed with the application's compiled
 presentation and view registry, the way build-app.ps1 composes the packaged
-host. Without it, the host is the code-first host.
+host, and reloads the presentation's AXAML views while the application runs.
+Without it, the host is the code-first host.
 
 The script ends by printing the RUSTOLONIA_HOST_LIB value that points an
 application at the managed host.

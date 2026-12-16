@@ -61,9 +61,10 @@ pwsh ./rust/build-managed-host.ps1 -Manifest ../my-app/avalonia-app.json
 The host is then in `<app>/.avalonia/managed-host`. Regenerate the view-model
 sources first if the IR changed (`build-app.ps1` does this when it packages).
 
-Then iterate:
+Then iterate. A saved view's AXAML reloads in the running application with no
+rebuild (see [AXAML hot reload](#axaml-hot-reload)). For anything else:
 
-1. Change host C#, or the application's AXAML or presentation code.
+1. Change host C#, or the application's presentation code.
 2. Run `build-managed-host.ps1` again with the same arguments. Add `-HostOnly`
    when only `host/` changed, to skip the referenced Avalonia projects.
 3. Run the application again. Nothing on the Rust side needs rebuilding unless
@@ -112,9 +113,51 @@ copy the build output directory next to the executable, or set the variable.
 - **One runtime.** A process can host one .NET runtime. Do not load the
   managed host into a process that already runs .NET.
 
+## AXAML hot reload
+
+A managed host built with a presentation project (`-Manifest`, or
+`-PresentationProject` and `-ViewRegistryFile`) reloads AXAML while the
+application runs, with no rebuild. It watches the `.axaml` files under each
+presentation project's directory (except `bin` and `obj`). When one with an
+`x:Class` is saved, it loads the file again, with Avalonia's runtime XAML
+loader, into every open instance of that class. It reports each reload, or the
+error with its line and position, on standard error:
+
+```text
+[axaml hot reload] watching D:\src\my-app\managed
+[axaml hot reload] Views/MainWindow.axaml: reloaded into 1 MyApp.Views.MainWindow
+[axaml hot reload] Views/MainWindow.axaml: XamlTransformException: Unable to resolve type NoSuchControl from namespace https://github.com/avaloniaui Line 47, position 8.
+```
+
+The instance is loaded again rather than replaced, so these survive:
+
+- its DataContext, and so the Rust view model and its state;
+- what code-behind set up in the constructor, such as attached menus and key
+  bindings;
+- a window's size and position, and the scroll offsets of its scroll viewers.
+
+When a save fails, the view keeps its previous resources and styles, and the
+next good save reloads it.
+
+The runtime loader compiles with `System.Reflection.Emit`, which NativeAOT
+disables, so only the managed host includes the reloader and the
+`Avalonia.Markup.Xaml.Loader` reference. Set `RUSTOLONIA_AXAML_HOT_RELOAD=0`
+to turn it off for a run, or build with `-p:AvaloniaRustAxamlHotReload=false`
+to leave it out.
+
+Limits:
+
+- Only files with an `x:Class` (windows, user controls) reload. Resource
+  dictionaries, styles and `App.axaml`-level files need a rebuild.
+- Code-behind still holds the controls it found before the reload, and
+  `x:Name` fields are not assigned again. Rust that kept a control from the
+  old tree keeps the old control.
+- Changing code-behind, the view-model IR or the generated adapters still
+  needs a rebuild of the host.
+- Bindings compile as `AvaloniaUseCompiledBindingsByDefault=true` (the
+  repository and template setting).
+
 ## Next steps
 
-A JIT host can load AXAML at run time (`AvaloniaRuntimeXamlLoader` needs
-`System.Reflection.Emit`, which NativeAOT disables). That would allow AXAML
-changes without rebuilding, and .NET Hot Reload of the host through the
-debugger. Neither is wired up yet.
+.NET Hot Reload of the host's C# through a debugger is possible on a JIT host,
+but not wired up.

@@ -20,6 +20,9 @@ public sealed class HostApplication : Application
         this.AttachDeveloperTools(options =>
             options.DiagnosticLogger = DiagnosticLogger.CreateConsole());
 #endif
+#if AVN_AXAML_HOT_RELOAD
+        HotReload.AxamlHotReload.Start();
+#endif
     }
 
 #if AVN_HOST_IOS

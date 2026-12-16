@@ -96,6 +96,33 @@
   <ItemGroup Condition="'$(AvaloniaRustHostRuntime)' == 'Managed'">
     <PackageReference Include="DNNE" PrivateAssets="all" />
   </ItemGroup>
+  <!--
+    AXAML hot reload (HotReload/AxamlHotReload.cs): a managed host composed with
+    presentation projects watches their .axaml files and loads a saved one again
+    into its live views with Avalonia's runtime XAML loader. That loader emits
+    IL at run time, so NativeAOT hosts neither compile nor reference any of it.
+  -->
+  <PropertyGroup Condition="'$(AvaloniaRustHostRuntime)' == 'Managed' and '$(AvaloniaRustPresentationProjects)' != ''">
+    <AvaloniaRustAxamlHotReload Condition="'$(AvaloniaRustAxamlHotReload)' == ''">true</AvaloniaRustAxamlHotReload>
+    <_RustoloniaAxamlHotReload>$(AvaloniaRustAxamlHotReload)</_RustoloniaAxamlHotReload>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_RustoloniaAxamlHotReload)' == 'true'">
+    <DefineConstants>$(DefineConstants);AVN_AXAML_HOT_RELOAD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_RustoloniaAxamlHotReload)' != 'true'">
+    <Compile Remove="HotReload\**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_RustoloniaAxamlHotReload)' == 'true'">
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Markup\Avalonia.Markup.Xaml.Loader\Avalonia.Markup.Xaml.Loader.csproj" />
+  </ItemGroup>
+  <Target Name="AddRustoloniaAxamlProjects" BeforeTargets="GetAssemblyAttributes" Condition="'$(_RustoloniaAxamlHotReload)' == 'true'">
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>RustoloniaAxamlProject</_Parameter1>
+        <_Parameter2>%(AvaloniaRustPresentationProject.FullPath)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
   <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(NativeLib)' == 'Static' and '$(AvaloniaRustHostPlatform)' != 'iOS'">
     <RustoloniaStaticGraphicsDir Condition="'$(RustoloniaStaticGraphicsDir)' == ''">$(RUSTOLONIA_STATIC_GRAPHICS_DIR)</RustoloniaStaticGraphicsDir>
     <RustoloniaStaticGraphicsDir Condition="'$(RustoloniaStaticGraphicsDir)' == '' and ('$(AvaloniaRustHostPlatform)' == 'X11' or '$(AvaloniaRustHostPlatform)' == 'LinuxDrm')">$(RustoloniaLinuxStaticGraphicsDir)</RustoloniaStaticGraphicsDir>
