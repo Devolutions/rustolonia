@@ -42,6 +42,14 @@ Requirements:
 - a C compiler for DNNE: MSVC (Visual Studio or Build Tools, found
   automatically) on Windows, `clang` on Linux and macOS.
 
+The application starts the .NET runtime that `hostfxr` finds: `DOTNET_ROOT`,
+the registered install location (`/etc/dotnet/install_location` on Linux and
+macOS) or the default one. A .NET installed for one user, such as
+`dotnet-install.sh` into `~/.dotnet`, is none of these, and the application
+then aborts on its first call into the host without a message. The script
+detects this and prints the `DOTNET_ROOT` to export with
+`RUSTOLONIA_HOST_LIB`; `-Watch` sets it.
+
 Build the code-first host and point an application at it:
 
 ```powershell
@@ -202,11 +210,19 @@ How it fits together:
 - Changes apply only to Debug builds, so `-Watch` refuses `-Configuration
   Release`.
 
+- On Linux, `dotnet watch` takes an inotify instance for each directory it
+  watches: several hundred across the Avalonia projects, while Linux allows
+  128 per user by default. Below 1024, the script has `dotnet watch` poll for
+  changes instead (`DOTNET_USE_POLLING_FILE_WATCHER`) and says so. Raise the
+  limit to have it notified instead:
+  `sudo sysctl fs.inotify.max_user_instances=1024`.
+
 On one Windows x64 workstation, the application started in 25 to 80 seconds
 under `dotnet watch` (it loads the whole project graph). The first C# change
 then took 40 to 70 seconds to apply, while `dotnet watch` compiled the host's
 first delta. Each later change was visible in about 5 to 8 seconds, and
-presentation code-behind changes applied in under 2 seconds.
+presentation code-behind changes applied in under 2 seconds. Under WSL
+(Ubuntu 24.04, polling), the first host C# change took about 100 seconds.
 
 A changed method runs its new body the next time it is called. Code that
 already ran, such as a constructor or setup done once at startup, needs the

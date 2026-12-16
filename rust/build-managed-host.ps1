@@ -72,6 +72,27 @@ $PSNativeCommandUseErrorActionPreference = $true
 . (Join-Path $PSScriptRoot 'package-shared.ps1')
 
 $rustoloniaRoot = Split-Path -Parent $PSScriptRoot
+
+# The directory of the dotnet on PATH, when hostfxr would not find that .NET
+# without DOTNET_ROOT; $null on Windows, when DOTNET_ROOT is set, or when
+# it is the registered or default install location.
+function Get-UnregisteredDotnetRoot {
+    if ($IsWindows -or $env:DOTNET_ROOT) { return $null }
+    $dotnet = Get-Command dotnet -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $dotnet) { return $null }
+    $file = [IO.FileInfo]::new($dotnet.Source)
+    $target = $file.ResolveLinkTarget($true)
+    $root = Split-Path -Parent ($target ? $target.FullName : $file.FullName)
+    $arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+    $known = @(foreach ($registration in "/etc/dotnet/install_location_$arch", '/etc/dotnet/install_location') {
+            if (Test-Path -LiteralPath $registration -PathType Leaf) { (Get-Content -LiteralPath $registration -TotalCount 1).Trim() }
+        })
+    $known += if ($IsMacOS) { '/usr/local/share/dotnet' } else { '/usr/share/dotnet' }
+    foreach ($location in $known) {
+        if ($location -and [IO.Path]::TrimEndingDirectorySeparator($location) -eq $root) { return $null }
+    }
+    return $root
+}
 if ([string]::IsNullOrWhiteSpace($ProducerRoot)) { $ProducerRoot = Join-Path $rustoloniaRoot 'avalonia-src' }
 Initialize-LocalProducerSubmodule -RustoloniaRoot $rustoloniaRoot -ProducerRoot $ProducerRoot
 $producer = (Resolve-Path -LiteralPath $ProducerRoot).Path
@@ -97,6 +118,11 @@ elseif ([bool]$PresentationProject -ne [bool]$ViewRegistryFile) {
 }
 foreach ($path in @($PresentationProject, $ViewRegistryFile) | Where-Object { $_ }) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Not found: $path" }
+}
+# MSBuild would resolve a relative path from host/, not from here.
+if ($PresentationProject) {
+    $PresentationProject = (Resolve-Path -LiteralPath $PresentationProject).Path
+    $ViewRegistryFile = (Resolve-Path -LiteralPath $ViewRegistryFile).Path
 }
 if (-not $ArtifactsPath) {
     $name = if ($PresentationProject) { 'managed-host-app' } else { 'managed-host' }
@@ -138,6 +164,12 @@ if ($PresentationProject) {
     )
 }
 $hostProject = Join-Path $rustoloniaRoot 'host' 'Avalonia.Host.csproj'
+# The managed host starts the .NET runtime that hostfxr finds: DOTNET_ROOT,
+# the registered install location (/etc/dotnet/install_location) or the
+# platform default. A .NET installed for one user (dotnet-install.sh into
+# ~/.dotnet) is none of these, and the application then aborts on its first
+# call into the host. Point DOTNET_ROOT at the .NET this script builds with.
+$dotnetRoot = Get-UnregisteredDotnetRoot
 $hostFile = Join-Path $ArtifactsPath 'bin' 'Avalonia.Host' "$($Configuration.ToLowerInvariant())_$rid" $target.HostFileName
 
 if ($Watch) {
@@ -159,6 +191,17 @@ if ($Watch) {
     $environment.StartArguments = $quoted -join ' '
     $environment.StartWorkingDirectory = (Get-Location).Path
     $environment.RUSTOLONIA_HOST_LIB = $hostFile
+    if ($dotnetRoot) { $environment.DOTNET_ROOT = $dotnetRoot }
+    # dotnet watch takes an inotify instance for each directory it watches,
+    # several hundred across the Avalonia projects, and Linux allows 128 per
+    # user by default. Past the limit it stops, so poll instead.
+    $instances = '/proc/sys/fs/inotify/max_user_instances'
+    if ($IsLinux -and -not $env:DOTNET_USE_POLLING_FILE_WATCHER -and (Test-Path -LiteralPath $instances) -and
+        [int](Get-Content -LiteralPath $instances -TotalCount 1) -lt 1024) {
+        Write-Host "fs.inotify.max_user_instances is $(Get-Content -LiteralPath $instances -TotalCount 1): dotnet watch polls for changes."
+        Write-Host 'Raise it (sudo sysctl fs.inotify.max_user_instances=1024) to have it notified instead.'
+        $environment.DOTNET_USE_POLLING_FILE_WATCHER = '1'
+    }
     $previous = @{}
     foreach ($name in $environment.Keys) {
         $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -191,3 +234,7 @@ Write-Host ''
 Write-Host "Managed host ready. Point an application at it with:"
 if ($IsWindows) { Write-Host "  `$env:RUSTOLONIA_HOST_LIB = '$hostFile'" }
 else { Write-Host "  export RUSTOLONIA_HOST_LIB='$hostFile'" }
+if ($dotnetRoot) {
+    Write-Host "and, because the .NET runtime is not where the host looks by default:"
+    Write-Host "  export DOTNET_ROOT='$dotnetRoot'"
+}
