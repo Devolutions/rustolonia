@@ -7,6 +7,12 @@ using Avalonia.Host.Ownership;
 
 namespace Avalonia.Host;
 
+/// <summary>
+/// The host's C entry points. They are <c>public</c> and take only primitive
+/// and <c>void*</c> parameters so that DNNE, which builds the managed host's
+/// native shim (<c>AvaloniaRustHostRuntime=Managed</c>), can export them too:
+/// it only exports public methods whose parameter types it can spell in C.
+/// </summary>
 public static class Exports
 {
     private static readonly StrategyBasedComWrappers Wrappers = new();
@@ -43,7 +49,7 @@ public static class Exports
 
     [UnmanagedCallersOnly(EntryPoint = "avn_get_microcom_ownership_probe")]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(MicroComOwnershipProbe))]
-    internal static unsafe int GetMicroComOwnershipProbe(nint* probe)
+    public static unsafe int GetMicroComOwnershipProbe(nint* probe)
     {
         if (probe is null)
             return HResults.E_POINTER;
@@ -67,15 +73,14 @@ public static class Exports
     /// safe to call before anything else.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "avn_get_host_info")]
-    internal static unsafe int GetHostInfo(HostInfoNative* info) => HostInfo.Fill(info);
+    public static unsafe int GetHostInfo(void* info) => HostInfo.Fill((HostInfoNative*)info);
 
     [UnmanagedCallersOnly(EntryPoint = "avn_get_projection_diagnostics")]
-    internal static unsafe int GetProjectionDiagnostics(
-        ProjectionDiagnosticNativeSnapshot* snapshot)
+    public static unsafe int GetProjectionDiagnostics(void* snapshot)
     {
         if (snapshot is null)
             return HResults.E_POINTER;
-        *snapshot = ProjectionDiagnostics.CaptureNative();
+        *(ProjectionDiagnosticNativeSnapshot*)snapshot = ProjectionDiagnostics.CaptureNative();
         return HResults.S_OK;
     }
 

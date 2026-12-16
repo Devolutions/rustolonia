@@ -19,7 +19,7 @@ internal unsafe struct HostExportsTable
     public delegate* unmanaged<void*, void> Free;
     public delegate* unmanaged<int, char*> AllocUtf16;
     public delegate* unmanaged<nint*, int> GetLastError;
-    public delegate* unmanaged<HostInfoNative*, int> GetHostInfo;
+    public delegate* unmanaged<void*, int> GetHostInfo;
 
     internal static HostExportsTable Create() => new()
     {

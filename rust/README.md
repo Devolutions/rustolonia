@@ -120,6 +120,15 @@ $env:RUSTOLONIA_HOST_LIB = (Resolve-Path `
 cargo run --manifest-path .\rust\Cargo.toml -p rustolonia --example hello_world
 ```
 
+While changing the host's C# or an application's AXAML, build the managed host
+instead: it loads the same project into the installed .NET runtime, so a
+rebuild is an incremental `dotnet build` with no NativeAOT step. See
+[MANAGED_HOST.md](MANAGED_HOST.md).
+
+```powershell
+pwsh ./rust/build-managed-host.ps1
+```
+
 The examples progress from a basic window (`hello_world`) through a port of
 `AppWithoutLifetime` and the Button, Slider, TextBox, ToggleSwitch, ComboBox,
 ListBox, RadioButton, and Expander portion of `WinUIEmbedSample`
@@ -157,8 +166,9 @@ see
 AXAML is compiled during the managed build for NativeAOT applications.
 `AvaloniaRuntimeXamlLoader` uses `System.Reflection.Emit`; preserving Avalonia
 metadata with trimming or runtime directives does not make runtime AXAML
-available when NativeAOT disables dynamic code. A future JIT-only development
-host may offer runtime AXAML without changing the release path.
+available when NativeAOT disables dynamic code. The
+[managed development host](MANAGED_HOST.md) runs under the JIT and could
+offer runtime AXAML without changing the release path.
 
 ## Regenerate bindings
 

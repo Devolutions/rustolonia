@@ -196,6 +196,11 @@ host) or `package.ps1` (below): it is the fast inner
 regenerate/compile loop, and delegates to those for anything that needs a
 real NativeAOT publish.
 
+To run applications against host or AXAML changes without a NativeAOT
+publish, `build-managed-host.ps1` builds the host as a JIT-compiled assembly
+behind a native library with the NativeAOT host's name and exports; see
+[MANAGED_HOST.md](MANAGED_HOST.md).
+
 ## Host discovery
 
 `rustolonia::App::load_from_env()` (used by every example and the template)

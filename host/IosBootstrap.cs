@@ -35,7 +35,7 @@ internal static unsafe class IosBootstrap
             Free = (nint)(delegate* unmanaged<void*, void>)&Exports.Free,
             AllocUtf16 = (nint)(delegate* unmanaged<int, char*>)&Exports.AllocUtf16,
             GetLastError = (nint)(delegate* unmanaged<nint*, int>)&Exports.GetLastError,
-            GetHostInfo = (nint)(delegate* unmanaged<HostInfoNative*, int>)&Exports.GetHostInfo,
+            GetHostInfo = (nint)(delegate* unmanaged<void*, int>)&Exports.GetHostInfo,
         };
         var result = StartRust(ref exports);
         if (result < 0)

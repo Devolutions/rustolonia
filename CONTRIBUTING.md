@@ -97,6 +97,12 @@ pwsh .\rust\build.ps1
 pwsh .\rust\tests\test-build-app.ps1 -RunNativeSmoke
 ```
 
+For a faster loop on host or AXAML changes, `rust/build-managed-host.ps1`
+builds the host as a JIT-compiled assembly that Rust loads like the NativeAOT
+library; point `RUSTOLONIA_HOST_LIB` at its output. It is a development aid
+only: validate with the NativeAOT host. See
+[rust/MANAGED_HOST.md](rust/MANAGED_HOST.md).
+
 Native execution needs a matching OS/architecture and a desktop display. On a
 headless Linux runner, use Xvfb for the consumer smoke flow. Cross-compilation
 alone does not establish native runtime coverage.
