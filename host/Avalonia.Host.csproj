@@ -96,6 +96,10 @@
   <ItemGroup Condition="'$(AvaloniaRustHostRuntime)' == 'Managed'">
     <PackageReference Include="DNNE" PrivateAssets="all" />
   </ItemGroup>
+  <!-- Managed\: code only the managed host runs, such as its startup hooks (.NET Hot Reload). -->
+  <ItemGroup Condition="'$(AvaloniaRustHostRuntime)' != 'Managed'">
+    <Compile Remove="Managed\**" />
+  </ItemGroup>
   <!--
     AXAML hot reload (HotReload/AxamlHotReload.cs): a managed host composed with
     presentation projects watches their .axaml files and loads a saved one again

@@ -62,7 +62,8 @@ The host is then in `<app>/.avalonia/managed-host`. Regenerate the view-model
 sources first if the IR changed (`build-app.ps1` does this when it packages).
 
 Then iterate. A saved view's AXAML reloads in the running application with no
-rebuild (see [AXAML hot reload](#axaml-hot-reload)). For anything else:
+rebuild (see [AXAML hot reload](#axaml-hot-reload)), and with `-Watch` so does
+most C# (see [.NET Hot Reload](#net-hot-reload)). Otherwise:
 
 1. Change host C#, or the application's presentation code.
 2. Run `build-managed-host.ps1` again with the same arguments. Add `-HostOnly`
@@ -83,6 +84,7 @@ Other switches:
 | `-DeveloperTools` | Include Avalonia's developer tools (F12), as `build-app.ps1 -DeveloperTools`. |
 | `-PresentationProject`, `-ViewRegistryFile` | Compose a presentation without a manifest. |
 | `-ArtifactsPath` | Build somewhere else. |
+| `-Watch -Program <exe>` | Run the application under `dotnet watch` with .NET Hot Reload; see below. |
 
 The host is ordinary JIT code, so a .NET debugger attached to the application's
 process steps through the host and the presentation with full symbols. In
@@ -157,7 +159,55 @@ Limits:
 - Bindings compile as `AvaloniaUseCompiledBindingsByDefault=true` (the
   repository and template setting).
 
-## Next steps
+## .NET Hot Reload
 
-.NET Hot Reload of the host's C# through a debugger is possible on a JIT host,
-but not wired up.
+With `-Watch`, the script runs the application under `dotnet watch` instead of
+building once. Each C# change to the host or to the presentation projects is
+applied to the running application, which keeps its state, Rust side included.
+Build the application first, then:
+
+```powershell
+pwsh ./rust/build-managed-host.ps1 -Watch -Manifest ..\my-app\avalonia-app.json `
+    -Program ..\my-app\target\debug\my-app.exe
+```
+
+`-ProgramArguments` passes arguments to the application. `dotnet watch` builds
+the host, starts the application with `RUSTOLONIA_HOST_LIB` pointing at it, and
+reports each change:
+
+```text
+dotnet watch ⌚ File updated: .\managed\Views\MainWindow.axaml.cs
+dotnet watch 🔥 C# and Razor changes applied in 1521ms.
+```
+
+A change Hot Reload cannot apply (a "rude edit", such as removing a method or
+changing a base class) makes `dotnet watch` rebuild the host and restart
+the application. AXAML saves are left to the host's
+[AXAML hot reload](#axaml-hot-reload): `dotnet watch` reports "No managed code
+changes to apply" and keeps the application running. Stop with Ctrl+C.
+
+How it fits together:
+
+- `dotnet watch` runs the project's `dotnet run` command. The host is a
+  library, so the script sets `StartAction=Program` and `StartProgram`, the
+  properties a library uses to name the program it runs (Visual Studio uses
+  them too). MSBuild reads environment variables as properties, which is how
+  the script passes the host's build properties to `dotnet watch`.
+- `dotnet watch` delivers changes through an agent it names in
+  `DOTNET_STARTUP_HOOKS`, and sets `DOTNET_MODIFIABLE_ASSEMBLIES=debug`. The
+  runtime runs startup hooks only before an application's `Main`, which the
+  managed host, a component DNNE loads, does not have. The managed host runs
+  them itself as soon as it is loaded (`host/Managed/StartupHooks.cs`), and
+  the agent connects back to `dotnet watch`.
+- Changes apply only to Debug builds, so `-Watch` refuses `-Configuration
+  Release`.
+
+On one Windows x64 workstation, the application started in 25 to 80 seconds
+under `dotnet watch` (it loads the whole project graph). The first C# change
+then took 40 to 70 seconds to apply, while `dotnet watch` compiled the host's
+first delta. Each later change was visible in about 5 to 8 seconds, and
+presentation code-behind changes applied in under 2 seconds.
+
+A changed method runs its new body the next time it is called. Code that
+already ran, such as a constructor or setup done once at startup, needs the
+application or view to run it again.
