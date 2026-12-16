@@ -15,8 +15,15 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <PublishAot>true</PublishAot>
-    <NativeLib Condition="'$(AvaloniaRustHostPlatform)' != 'iOS'">Shared</NativeLib>
+    <!--
+      AvaloniaRustHostRuntime selects how the host is compiled:
+        NativeAot (default) - a NativeAOT shared or static library.
+        Managed             - a JIT-compiled assembly behind a DNNE native
+                              shim with the same exports, for the inner dev loop.
+    -->
+    <AvaloniaRustHostRuntime Condition="'$(AvaloniaRustHostRuntime)' == ''">NativeAot</AvaloniaRustHostRuntime>
+    <PublishAot Condition="'$(AvaloniaRustHostRuntime)' != 'Managed'">true</PublishAot>
+    <NativeLib Condition="'$(AvaloniaRustHostRuntime)' != 'Managed' and '$(AvaloniaRustHostPlatform)' != 'iOS'">Shared</NativeLib>
     <AvaloniaRustInvariantGlobalization Condition="'$(AvaloniaRustInvariantGlobalization)' == '' and ('$(AvaloniaRustHostPlatform)' == 'iOS' or ('$(NativeLib)' == 'Static' and $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('linux-musl-'))))">true</AvaloniaRustInvariantGlobalization>
     <AvaloniaRustInvariantGlobalization Condition="'$(AvaloniaRustInvariantGlobalization)' == ''">false</AvaloniaRustInvariantGlobalization>
     <InvariantGlobalization>$(AvaloniaRustInvariantGlobalization)</InvariantGlobalization>
@@ -55,6 +62,70 @@
     </PropertyGroup>
     <Copy SourceFiles="$(_RustoloniaHostSource)" DestinationFiles="$(_RustoloniaHostFile)" />
     <Delete Files="$(_RustoloniaHostSource)" />
+  </Target>
+  <!--
+    Managed host (AvaloniaRustHostRuntime=Managed): the host stays a JIT-compiled
+    assembly, and DNNE compiles a small native library, named like the NativeAOT
+    host, that exports the same avn_* entry points. Its first call starts the
+    .NET runtime through hostfxr with Avalonia.Host.runtimeconfig.json and
+    forwards each export to the matching [UnmanagedCallersOnly] method, so
+    rustolonia-sys loads it exactly like the NativeAOT library. The build output
+    directory is the host: point RUSTOLONIA_HOST_LIB at the library in it.
+    See rust/MANAGED_HOST.md.
+  -->
+  <PropertyGroup Condition="'$(AvaloniaRustHostRuntime)' == 'Managed'">
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!--
+      Nothing is trimmed or AOT-compiled, and analyzers (the ILLink one above
+      all) are most of the host's compile time, so the managed host leaves
+      them to NativeAOT builds, which still run every one. Source generators
+      still run.
+    -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <RunAnalyzersDuringBuild Condition="'$(RunAnalyzersDuringBuild)' == ''">false</RunAnalyzersDuringBuild>
+    <!-- DNNE adds the platform extension but not the Unix lib prefix. -->
+    <DnneNativeBinaryName Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(RustoloniaHostBaseName)</DnneNativeBinaryName>
+    <DnneNativeBinaryName Condition="!$([MSBuild]::IsOSPlatform('Windows'))">lib$(RustoloniaHostBaseName)</DnneNativeBinaryName>
+    <!-- The shim is the artifact, not an intermediate: copy it beside the assembly. -->
+    <DnneAddGeneratedBinaryToProject>true</DnneAddGeneratedBinaryToProject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AvaloniaRustHostRuntime)' == 'Managed'">
+    <PackageReference Include="DNNE" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- Managed\: code only the managed host runs, such as its startup hooks (.NET Hot Reload). -->
+  <ItemGroup Condition="'$(AvaloniaRustHostRuntime)' != 'Managed'">
+    <Compile Remove="Managed\**" />
+  </ItemGroup>
+  <!--
+    AXAML hot reload (HotReload/AxamlHotReload.cs): a managed host composed with
+    presentation projects watches their .axaml files and loads a saved one again
+    into its live views with Avalonia's runtime XAML loader. That loader emits
+    IL at run time, so NativeAOT hosts neither compile nor reference any of it.
+  -->
+  <PropertyGroup Condition="'$(AvaloniaRustHostRuntime)' == 'Managed' and '$(AvaloniaRustPresentationProjects)' != ''">
+    <AvaloniaRustAxamlHotReload Condition="'$(AvaloniaRustAxamlHotReload)' == ''">true</AvaloniaRustAxamlHotReload>
+    <_RustoloniaAxamlHotReload>$(AvaloniaRustAxamlHotReload)</_RustoloniaAxamlHotReload>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(_RustoloniaAxamlHotReload)' == 'true'">
+    <DefineConstants>$(DefineConstants);AVN_AXAML_HOT_RELOAD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_RustoloniaAxamlHotReload)' != 'true'">
+    <Compile Remove="HotReload\**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_RustoloniaAxamlHotReload)' == 'true'">
+    <ProjectReference Include="$(AvaloniaProducerRoot)\src\Markup\Avalonia.Markup.Xaml.Loader\Avalonia.Markup.Xaml.Loader.csproj" />
+  </ItemGroup>
+  <Target Name="AddRustoloniaAxamlProjects" BeforeTargets="GetAssemblyAttributes" Condition="'$(_RustoloniaAxamlHotReload)' == 'true'">
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>RustoloniaAxamlProject</_Parameter1>
+        <_Parameter2>%(AvaloniaRustPresentationProject.FullPath)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
   </Target>
   <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(NativeLib)' == 'Static' and '$(AvaloniaRustHostPlatform)' != 'iOS'">
     <RustoloniaStaticGraphicsDir Condition="'$(RustoloniaStaticGraphicsDir)' == ''">$(RUSTOLONIA_STATIC_GRAPHICS_DIR)</RustoloniaStaticGraphicsDir>

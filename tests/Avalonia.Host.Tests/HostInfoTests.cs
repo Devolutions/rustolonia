@@ -13,7 +13,7 @@ public unsafe class HostInfoTests
     public void Export_reports_version_and_abi_fingerprint()
     {
         var info = new HostInfoNative { StructSize = (uint)sizeof(HostInfoNative) };
-        delegate* unmanaged<HostInfoNative*, int> getHostInfo = &Exports.GetHostInfo;
+        delegate* unmanaged<void*, int> getHostInfo = &Exports.GetHostInfo;
 
         Assert.Equal(HResults.S_OK, getHostInfo(&info));
         Assert.Equal((uint)sizeof(HostInfoNative), info.StructSize);
@@ -25,7 +25,7 @@ public unsafe class HostInfoTests
     [Fact]
     public void Export_rejects_null_and_undersized_structs()
     {
-        delegate* unmanaged<HostInfoNative*, int> getHostInfo = &Exports.GetHostInfo;
+        delegate* unmanaged<void*, int> getHostInfo = &Exports.GetHostInfo;
         Assert.Equal(HResults.E_POINTER, getHostInfo(null));
 
         var info = new HostInfoNative { StructSize = 4 };
