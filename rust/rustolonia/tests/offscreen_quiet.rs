@@ -9,7 +9,7 @@
 
 use rustolonia::offscreen::{OffscreenRect, PointerButton};
 use rustolonia::{color, App, Border, Button, StackPanel, TextBox};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const WIDTH: u32 = 320;
 const HEIGHT: u32 = 120;
@@ -116,11 +116,35 @@ fn run(app: App) {
             "the hover kept changing"
         );
     }
+    // A click animates (the Fluent theme eases a pressed button's scale back
+    // over about a tenth of a second), so the view settles some renders later:
+    // the damage stays on the button, and then renders stay quiet.
     view.pointer_button(40.0, 16.0, PointerButton::Left, true)
         .unwrap();
     view.pointer_button(40.0, 16.0, PointerButton::Left, false)
         .unwrap();
     view.pointer_leave().unwrap();
-    view.render(&mut frame, STRIDE).unwrap();
-    assert!(view.render(&mut frame, STRIDE).unwrap().is_empty());
+    let start = Instant::now();
+    let mut quiet_since = None;
+    loop {
+        let damage = view.render(&mut frame, STRIDE).unwrap();
+        assert!(
+            damage
+                .iter()
+                .all(|r| r.x + r.width <= 96 && r.y + r.height <= 48),
+            "click damage {damage:?} reaches past the button"
+        );
+        if !damage.is_empty() {
+            quiet_since = None;
+        } else if quiet_since.get_or_insert_with(Instant::now).elapsed()
+            >= Duration::from_millis(300)
+        {
+            break;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(3),
+            "the click kept changing: {damage:?}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
