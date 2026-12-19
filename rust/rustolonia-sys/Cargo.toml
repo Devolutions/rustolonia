@@ -53,14 +53,14 @@ dirs = "6"
 flate2 = "1"
 sha2 = "0.10"
 tar = { version = "0.4", default-features = false }
-ureq = { version = "2.12", default-features = false, features = ["tls"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 
 # build_support/host.rs is also compiled into the unit tests.
 [dev-dependencies]
 flate2 = "1"
 sha2 = "0.10"
 tar = { version = "0.4", default-features = false }
-ureq = { version = "2.12", default-features = false, features = ["tls"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 
 [package.metadata.docs.rs]
 # docs.rs builds never download the host (build.rs also checks DOCS_RS).

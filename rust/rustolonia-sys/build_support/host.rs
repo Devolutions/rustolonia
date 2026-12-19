@@ -622,13 +622,13 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
         };
         return fs::read(path).map_err(|error| format!("cannot read {url}: {error}"));
     }
-    let agent = ureq::AgentBuilder::new().try_proxy_from_env(true).build();
-    let response = agent
-        .get(url)
+    // ureq takes the proxy from the environment (HTTPS_PROXY, NO_PROXY, ...).
+    let response = ureq::get(url)
         .call()
         .map_err(|error| format!("failed to download {url}: {error}"))?;
     let mut bytes = Vec::new();
     response
+        .into_body()
         .into_reader()
         .take(512 * 1024 * 1024)
         .read_to_end(&mut bytes)

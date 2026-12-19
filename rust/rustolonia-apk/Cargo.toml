@@ -14,10 +14,10 @@ name = "cargo-rustolonia-apk"
 path = "src/main.rs"
 
 [dependencies]
+aws-lc-rs = "1.16"
 dirs = "6"
 flate2 = "1"
-ring = "0.17"
 serde_json = "1"
 sha2 = "0.10"
 # Same client and features as rustolonia-sys's host download.
-ureq = { version = "2.12", default-features = false, features = ["tls"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
