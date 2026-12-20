@@ -20,7 +20,7 @@ fetch_musl_source() (
         temporary="$archive.partial.$$"
         trap 'rm -f "$temporary"' EXIT
         echo "Downloading pinned musl source $name" >&2
-        curl --fail --silent --show-error --location --retry 2 \
+        curl --fail --silent --show-error --location --connect-timeout 15 --retry 2 --retry-all-errors \
             "https://distfiles.alpinelinux.org/distfiles/v3.24/$name" --output "$temporary"
         actual=$(sha512sum "$temporary" | cut -d ' ' -f 1)
         if [ "$actual" != "$expected" ]; then
