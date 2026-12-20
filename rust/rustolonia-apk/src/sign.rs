@@ -3,8 +3,8 @@
 //! written. Keys are PKCS#8 DER; certificates are X.509 DER.
 
 use crate::zip;
-use ring::rand::SystemRandom;
-use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+use aws_lc_rs::rand::SystemRandom;
+use aws_lc_rs::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::path::Path;
@@ -39,9 +39,8 @@ pub struct Signer {
 
 impl Signer {
     pub fn new(pkcs8: &[u8], certificate: Vec<u8>) -> Result<Self, SignError> {
-        let key =
-            EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8, &SystemRandom::new())
-                .map_err(|e| SignError(format!("the key is not a PKCS#8 ECDSA P-256 key: {e}")))?;
+        let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8)
+            .map_err(|e| SignError(format!("the key is not a PKCS#8 ECDSA P-256 key: {e}")))?;
         Ok(Self { key, certificate })
     }
 
@@ -56,9 +55,8 @@ impl Signer {
             let rng = SystemRandom::new();
             let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng)
                 .map_err(|e| SignError(format!("key generation failed: {e}")))?;
-            let key =
-                EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
-                    .map_err(|e| SignError(e.to_string()))?;
+            let key = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref())
+                .map_err(|e| SignError(e.to_string()))?;
             let certificate = self_signed_certificate(&key, "Rustolonia Android Debug")?;
             std::fs::create_dir_all(dir)
                 .and_then(|_| std::fs::write(&key_path, pkcs8.as_ref()))
@@ -230,7 +228,7 @@ fn self_signed_certificate(key: &EcdsaKeyPair, common_name: &str) -> Result<Vec<
     )]);
     let algorithm = sequence(&[der(0x06, OID_ECDSA_WITH_SHA256)]);
     let mut serial = [0u8; 9];
-    ring::rand::SecureRandom::fill(&SystemRandom::new(), &mut serial[1..])
+    aws_lc_rs::rand::SecureRandom::fill(&SystemRandom::new(), &mut serial[1..])
         .map_err(|e| SignError(e.to_string()))?;
     let tbs = sequence(&[
         der(0xa0, &der(0x02, &[2])), // v3
@@ -309,8 +307,11 @@ mod tests {
         let raw_signature = &signature[8..];
         // The SubjectPublicKeyInfo ends with the uncompressed point.
         let point = &public_key[public_key.len() - 65..];
-        ring::signature::UnparsedPublicKey::new(&ring::signature::ECDSA_P256_SHA256_ASN1, point)
-            .verify(&signed_data, raw_signature)
-            .expect("signature verifies");
+        aws_lc_rs::signature::UnparsedPublicKey::new(
+            &aws_lc_rs::signature::ECDSA_P256_SHA256_ASN1,
+            point,
+        )
+        .verify(&signed_data, raw_signature)
+        .expect("signature verifies");
     }
 }

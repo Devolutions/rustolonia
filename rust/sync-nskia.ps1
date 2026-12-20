@@ -118,14 +118,14 @@ $lines = @("# Vendored from $origin by rust/sync-nskia.ps1. Do not edit; build.r
     'flate2 = "1"'
     'sha2 = "0.10"'
     'tar = { version = "0.4", default-features = false }'
-    'ureq = { version = "2.12", default-features = false, features = ["tls"] }'
+    'ureq = { version = "3.6", default-features = false, features = ["rustls"] }'
     ''
     '# tests/build_support.rs compiles build_support/native.rs.'
     '[dev-dependencies]'
     'flate2 = "1"'
     'sha2 = "0.10"'
     'tar = { version = "0.4", default-features = false }'
-    'ureq = { version = "2.12", default-features = false, features = ["tls"] }'
+    'ureq = { version = "3.6", default-features = false, features = ["rustls"] }'
 )
 [IO.File]::WriteAllText($manifest, (($lines -join "`n") + "`n"))
 
