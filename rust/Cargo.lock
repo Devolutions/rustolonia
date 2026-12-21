@@ -3359,7 +3359,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "avalonia-sample",
  "chrono",
@@ -3373,7 +3373,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-apk"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "aws-lc-rs",
  "dirs",
@@ -3385,7 +3385,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-bindgen"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "roxmltree 0.21.2",
  "serde",
@@ -3395,7 +3395,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-core"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3419,7 +3419,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-host"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "rfd",
  "rustolonia-core",
@@ -3433,11 +3433,11 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-macros"
-version = "12.2.4"
+version = "12.2.5"
 
 [[package]]
 name = "rustolonia-nskia-sys"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "dirs",
  "flate2",
@@ -3449,7 +3449,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-parity"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "rustolonia-host",
  "rustolonia-sys",
@@ -3458,7 +3458,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-sys"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "dirs",
  "flate2",
@@ -3470,7 +3470,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-theme"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "rustolonia-core",
  "windows-sys 0.59.0",
@@ -3478,7 +3478,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-theme-fluent"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "rustolonia-core",
  "rustolonia-theme",
@@ -3486,7 +3486,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-theme-simple"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "rustolonia-core",
  "rustolonia-theme",

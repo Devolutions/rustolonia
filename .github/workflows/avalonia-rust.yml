@@ -95,9 +95,20 @@ jobs:
       - name: Check static musl-gcc linking
         if: runner.os == 'Linux'
         run: |
-          sudo ./rust/use-ubuntu-mirror.sh
-          sudo apt-get update
-          sudo apt-get install --yes musl-tools
+          apt_sources=$(mktemp -d)
+          trap 'rm -rf "$apt_sources"' EXIT
+          cp -r /etc/apt/sources.list.d "$apt_sources/"
+          if [[ -f /etc/apt/sources.list ]]; then
+            cp /etc/apt/sources.list "$apt_sources/"
+          fi
+          mirror_options=(-o "Dir::Etc::sourcelist=$apt_sources/sources.list" -o "Dir::Etc::sourceparts=$apt_sources/sources.list.d")
+          ./rust/use-ubuntu-mirror.sh "$apt_sources"
+          if ! sudo apt-get "${mirror_options[@]}" update --error-on=any ||
+             ! sudo apt-get "${mirror_options[@]}" install --yes musl-tools; then
+            echo "::warning::Ubuntu mirror failed; retrying with the runner's APT sources."
+            sudo apt-get -o Acquire::Retries=3 update --error-on=any
+            sudo apt-get -o Acquire::Retries=3 install --yes musl-tools
+          fi
           rustup target add x86_64-unknown-linux-musl
           sh ./rust/tests/test-static-musl-link.sh
 

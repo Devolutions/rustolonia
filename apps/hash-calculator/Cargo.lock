@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "rustolonia"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "rustolonia-macros",
  "rustolonia-sys",
@@ -456,11 +456,11 @@ dependencies = [
 
 [[package]]
 name = "rustolonia-macros"
-version = "12.2.4"
+version = "12.2.5"
 
 [[package]]
 name = "rustolonia-sys"
-version = "12.2.4"
+version = "12.2.5"
 dependencies = [
  "dirs",
  "flate2",
