@@ -149,9 +149,10 @@ The instance is loaded again rather than replaced, so these survive:
 When a save fails, the view keeps its previous resources and styles, and the
 next good save reloads it.
 
-The runtime loader compiles with `System.Reflection.Emit`, which NativeAOT
-disables, so only the managed host includes the reloader and the
-`Avalonia.Markup.Xaml.Loader` reference. Set `RUSTOLONIA_AXAML_HOT_RELOAD=0`
+The runtime loader compiles with `System.Reflection.Emit`, so only the
+managed desktop host includes the reloader and the `Avalonia.Markup.Xaml.Loader`
+reference. NativeAOT, Browser, NetWasm, and Android builds leave it out.
+Set `RUSTOLONIA_AXAML_HOT_RELOAD=0`
 to turn it off for a run, or build with `-p:AvaloniaRustAxamlHotReload=false`
 to leave it out.
 
