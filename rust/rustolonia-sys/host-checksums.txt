@@ -3,3 +3,27 @@
 # cargo-rustolonia-apk refuse to use a downloaded host whose hash is not
 # listed here. rust/prepare-release.ps1 fills this in from the release build
 # before the consumer tag or crates are published.
+027c2976cfa3481a96c617f153ed08331c52b2139c28aa042ae326854b89b247  rustolonia-host-12.2.5-android.apk
+3f9e95179222b0f0f60b0dc14fb36e17c23d13fce1956d359dcb21921627d0dc  rustolonia-host-12.2.5-browser-netwasm.tar.gz
+4418137351b4b1f4eee0dac8af1f6674bf4796220fbd724c10f5cdf9cef671b2  rustolonia-host-12.2.5-browser-wasm.tar.gz
+3fba906f6954f820338064ee7f8372bf493b0a7c209e037f0a56a4ad00f4d8f6  rustolonia-host-12.2.5-ios-arm64.tar.gz
+a33e352165da4219903530625dea44652f120e2e95dc097fa3cf61e28af98de7  rustolonia-host-12.2.5-iossimulator-arm64.tar.gz
+cb1508f31329f9bc4c7564181a50ac73f2c4f4f0bfcb2b342567b8545c298f57  rustolonia-host-12.2.5-iossimulator-x64.tar.gz
+0aea2a7f2bff87a58278e2942b4ff933e937ca8a3a1c58222c36be8c70ca3e53  rustolonia-host-12.2.5-linux-arm64-drm-static.tar.gz
+ddadbfc32d3bcc2f11e98f8c1b6d38a776bfa3ba256fc6ecb30edae128170138  rustolonia-host-12.2.5-linux-arm64-drm.tar.gz
+e71fd0aa9f9ca0af490d7f86f0d6bc9f6e02eaba22660245c02ce1cb4bfa941c  rustolonia-host-12.2.5-linux-arm64-static.tar.gz
+1a9ded322c06c3a70085b6e41430b79c0adc073f6b75a38df2494222ff74ca9b  rustolonia-host-12.2.5-linux-arm64.tar.gz
+72dc06955dda330eccfca25d92ced93c399e0731feb61cf109d0b1b3ab2dbfc6  rustolonia-host-12.2.5-linux-musl-arm64-static.tar.gz
+3879a750a59f2259d93cc27c13ebf635e226076b203604927a42234566b2e841  rustolonia-host-12.2.5-linux-musl-x64-static.tar.gz
+32323facb682d6d5976dbf48bc7828673ef085c4dd39d048ef1af10f4cbcb7f7  rustolonia-host-12.2.5-linux-x64-drm-static.tar.gz
+cfe9177c8ea1fd5476ca96a49d6325507c66c183e916d9f3d139075a55c23cbf  rustolonia-host-12.2.5-linux-x64-drm.tar.gz
+130e683f7cf0efcc67dec95433653b91a790b64228af9e724e015d0f907accf5  rustolonia-host-12.2.5-linux-x64-static.tar.gz
+f02631be4af7b9b53f29419fe73582e765b951a10057e1ddfed099ef02b78b24  rustolonia-host-12.2.5-linux-x64.tar.gz
+8b94096ea622c407fc37504bdc39f233958597b5e92bc35c22ce1c8ffdf65182  rustolonia-host-12.2.5-osx-arm64-static.tar.gz
+cff86bb3ab68f4b26aa3cdafa2b900da024c08e606ec7f64d4dbb9959fa83443  rustolonia-host-12.2.5-osx-arm64.tar.gz
+68b0fa05364bb32b9de5904f72a42fb9db61d56149bc6a50b21643f332d4d02c  rustolonia-host-12.2.5-osx-x64-static.tar.gz
+f3afc6f574f444b7275ccc403d6684cbfb1700324806210f27ca40098c9b21f7  rustolonia-host-12.2.5-osx-x64.tar.gz
+5437f8c69298987cd81a33432fd5d3ccfdd93dfbd133c28fe6ced7820e7fc95e  rustolonia-host-12.2.5-win-arm64-static.tar.gz
+fe1239fff73bf077eee807aa1007679167a82520adc30e61f10daa4fca2a95fa  rustolonia-host-12.2.5-win-arm64.tar.gz
+978fd0107725053511a803647c864795d24062440805d1838b5328a8de31f9aa  rustolonia-host-12.2.5-win-x64-static.tar.gz
+321275603c59ee91003730776bf94fc094f63fa71fbd4af99633e9bee974f7be  rustolonia-host-12.2.5-win-x64.tar.gz
